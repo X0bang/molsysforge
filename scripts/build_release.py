@@ -18,8 +18,8 @@ import zipfile
 
 
 ROOT_FILES = (".gitignore", "LICENSE", "pyproject.toml", "README.md", "README.zh-CN.md", "CHANGELOG.md", "RESEARCH.md", "install.sh")
-DOC_FILES = ("docs/INSTALL.md", "docs/ADVANCED.md", "docs/ARCHITECTURE.md", "docs/TESTING.md", "docs/USAGE.md", "docs/RECOVERY.md", "docs/BATCH.md", "docs/SWEEP.md", "docs/PREVIEW.md", "docs/COMPONENTS.md", "docs/I18N-TODO.md", "docs/CONVERSION.md",
-             "docs/INSTALL.zh-CN.md", "docs/ADVANCED.zh-CN.md", "docs/ARCHITECTURE.zh-CN.md", "docs/TESTING.zh-CN.md", "docs/USAGE.zh-CN.md", "docs/RECOVERY.zh-CN.md", "docs/BATCH.zh-CN.md", "docs/SWEEP.zh-CN.md", "docs/PREVIEW.zh-CN.md", "docs/COMPONENTS.zh-CN.md", "docs/I18N-TODO.zh-CN.md", "docs/CONVERSION.zh-CN.md")
+DOC_FILES = ("docs/INSTALL.md", "docs/ADVANCED.md", "docs/ARCHITECTURE.md", "docs/TESTING.md", "docs/USAGE.md", "docs/RECOVERY.md", "docs/BATCH.md", "docs/SWEEP.md", "docs/PREVIEW.md", "docs/COMPONENTS.md", "docs/I18N-TODO.md", "docs/CONVERSION.md", "docs/FEATURES.md",
+             "docs/INSTALL.zh-CN.md", "docs/ADVANCED.zh-CN.md", "docs/ARCHITECTURE.zh-CN.md", "docs/TESTING.zh-CN.md", "docs/USAGE.zh-CN.md", "docs/RECOVERY.zh-CN.md", "docs/BATCH.zh-CN.md", "docs/SWEEP.zh-CN.md", "docs/PREVIEW.zh-CN.md", "docs/COMPONENTS.zh-CN.md", "docs/I18N-TODO.zh-CN.md", "docs/CONVERSION.zh-CN.md", "docs/FEATURES.zh-CN.md")
 SCRIPT_FILES = ("scripts/build_release.py", "scripts/install_user.py")
 EXAMPLE_FILES = ("examples/batch.yaml", "examples/crtw-build.yaml", "examples/membrane-ligand.yaml",
                  "examples/crtw-beta-carotene.yaml", "examples/sweep.yaml", "examples/components.yaml",
