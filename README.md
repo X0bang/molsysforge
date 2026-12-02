@@ -15,8 +15,6 @@
 
 <p align="center"><img src="docs/images/workflow.png" width="880" alt="Workflow: protein and ligand, local checks, CHARMM-GUI, download, validation, simulation-ready system"></p>
 
-The whole path runs as one task. Input errors are caught locally before submission, and every returned system is validated before it is delivered.
-
 ## Quick start
 
 ```bash

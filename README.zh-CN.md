@@ -15,8 +15,6 @@
 
 <p align="center"><img src="docs/images/workflow.zh-CN.png" width="880" alt="工作流程：蛋白与配体、本地预检、CHARMM-GUI、下载、验收、可直接模拟的体系"></p>
 
-整个流程作为一个任务运行。输入错误在提交前即于本地发现，返回的每个体系均经验收后才交付。
-
 ## 快速开始
 
 ```bash
