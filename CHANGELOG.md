@@ -26,6 +26,7 @@
 
 - Make `README.md` English and add a linked Chinese version at `README.zh-CN.md`; regroup both under the same headings, and state the API basis, academic-use terms and CHARMM-GUI citation.
 - Make the guides under `docs/` English, with linked Chinese versions as `docs/*.zh-CN.md`; include the new files in the repository and release allowlists.
+- Add `benchmark/`: an equivalence benchmark of CLI-built systems against systems assembled manually through the CHARMM-GUI web interface, with English and Chinese reports, figures and a de-identified `summary.json`.
 
 ## 0.8.11
 
