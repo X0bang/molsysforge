@@ -1,10 +1,16 @@
 # charmm-gui-cli
 
-通过命令行构建膜蛋白–配体脂膜体系，无需浏览器或手工管理中间文件。独立实验性客户端，非 CHARMM-GUI 官方软件。
+**English** | [中文](README.zh-CN.md)
 
-## 安装
+Build membrane protein–ligand–lipid systems from the command line, without a browser or manual handling of intermediate files. This is an independent, experimental client. It is not official CHARMM-GUI software.
 
-支持 Ubuntu 22.04+ 和 macOS、Python 3.10+，需要 venv。安装器自动安装包括 RDKit 在内的依赖，不修改系统 Python。
+Built on CHARMM-GUI's official REST API; the steps the API does not expose are driven through the web interface. Batch and sweep submissions are throttled (`--max-active`, `--submit-interval`), and the tool performs the same actions a logged-in academic user would perform by hand.
+
+> **Academic use only.** CHARMM-GUI is free for academic and governmental use and does not cover commercial use or collaboration with commercial entities — see [their license](https://www.charmm-gui.org/?doc=license_cgui). Please cite Jo, Kim, Iyer & Im (2008), [J. Comput. Chem. 29:1859–1865](https://doi.org/10.1002/jcc.20945).
+
+## Installation
+
+Requires Ubuntu 22.04+ or macOS, Python 3.10+ and venv. The installer pulls in all dependencies, including RDKit, and leaves the system Python unchanged.
 
 ```bash
 git clone https://github.com/X0bang/charmm-gui-cli.git
@@ -12,30 +18,17 @@ cd charmm-gui-cli
 bash install.sh
 ```
 
-也可从 [GitHub Releases](https://github.com/X0bang/charmm-gui-cli/releases) 下载源码安装包，解压后运行 `bash install.sh`。若找不到命令，执行 `export PATH="$HOME/.local/bin:$PATH"`。
+You can also download the source archive from [GitHub Releases](https://github.com/X0bang/charmm-gui-cli/releases), unpack it and run `bash install.sh`. If the command is not found, run `export PATH="$HOME/.local/bin:$PATH"`.
 
-## 登录与续期
+## Quick start
 
-长任务可使用 `charmm-gui-cli login --remember`：密码仅保存到系统凭据库，令牌到期后重新登录 API 和网页；不重发建模 POST。服务器没有可用凭据库时，可设置 `CHARMM_GUI_PASSWORD_COMMAND` 为返回单行密码的可信命令，再执行 `login --email 邮箱`。命令和密码不写入配置，普通 `login` 不记住密码。`doctor` 显示 JWT 剩余时间（本地解码，不验证服务端状态）；`logout` 清除所选本地会话和对应记住的密码，不删除任务或撤销已发令牌。详见 [会话续期](docs/ADVANCED.md#长任务会话续期)。
-
-## 更新
-
-```bash
-charmm-gui-cli update --check  # 只检查已发布版本
-charmm-gui-cli update          # 校验下载包并更新，不删除旧安装
-```
-
-更新仅使用 GitHub Releases 的最新正式安装包，校验 SHA256；失败不切换命令入口，不修改登录会话或建模数据。旧版更新器仍使用仓库 download 路径时，请从 Releases 下载新版源码，运行一次 `bash install.sh`，或在源码目录运行 `git pull` 后重新安装。自动更新适用于本项目安装器创建的隔离安装；pip 安装请使用原安装方式升级。
-
-## 使用
-
-`charmm-gui-cli -h` 查看常用流程；`--help-all` 列出高级与兼容命令；`build -h` 查看输入和建模参数。
+`charmm-gui-cli -h` shows the common workflow, `--help-all` lists advanced and compatibility commands, and `build -h` covers inputs and modeling parameters.
 
 ```bash
 charmm-gui-cli doctor
 charmm-gui-cli login
 
-# 蛋白与配体必须处于同一结合姿势坐标系
+# The protein and ligand must share the coordinate frame of the bound pose
 charmm-gui-cli build \
   --name receptor-a \
   --protein protein.pdb --ligand bound-ligand.sdf \
@@ -43,30 +36,71 @@ charmm-gui-cli build \
   --salt KCl --salt-concentration 0.10
 ```
 
-已有复合物 PDB，且包含可信 CONECT 键级时：
+If you already have a complex PDB with trusted CONECT bond orders:
 
 ```bash
 charmm-gui-cli build --complex complex.pdb \
   --ligand-resname LIG --accept-conect-bond-orders
 ```
 
-自动完成输入准备、上传、参数化、建膜、下载和验证；登录会话及中间文件由程序管理。
+Input preparation, upload, parameterization, membrane building, download and validation all run automatically. The program manages the login session and intermediate files.
 
-批量清单支持与 build 一致的 v2 分节参数，旧 v1 保持兼容；`batch --name series-a`、`sweep --name scan-a` 为容器命名。CLI dry-run 不登记全局任务列表，实际 resume 时才登记。TTY 的 batch/sweep/status/preview 显示摘要；管道和 `--json` 保持机器输出。修正未提交的本地输入失败后，可用 `batch-resume DIR --retry-failed-local`；已有部分目录或提交证据时不重建。详见 [批量流程](docs/BATCH.md)。
+## Login and session renewal
 
-配体支持 SDF V2000，以及可验证保留化学图和明确立体定义的 V3000/mol2/PDBQT（规范化为 V2000，记录坐标表示舍入）。PDBQT 需 Meeko 内嵌 SMILES/索引，或 `--ligand-smiles` 与明确的原子映射/完整连接；不按距离猜键。多记录或多姿势文件须显式选择，例如 `--ligand-pose 2`；编号从 1 开始，不按分数自动选择。YAML 写作 `input_options: {ligand_pose: 2}`。mol2/PDBQT 部分电荷不等于形式电荷，预检会提示审阅。原始文件不改写，选择、转换、原子名对应和哈希写入输入证据。
+For long jobs, use `charmm-gui-cli login --remember`. The password is stored only in the system credential store, and when the token expires the program logs in again to both the API and the website. It does not resend modeling POSTs. On servers without a usable credential store, set `CHARMM_GUI_PASSWORD_COMMAND` to a trusted command that prints the password on one line, then run `login --email EMAIL`. Neither the command nor the password is written to configuration, and a plain `login` does not remember the password. `doctor` shows the remaining JWT lifetime (decoded locally; server-side state is not checked). `logout` clears the selected local session and the corresponding remembered password; it does not delete tasks or revoke issued tokens. See [session renewal](docs/ADVANCED.md#session-renewal-for-long-jobs).
 
-脂质比例可写为 `--upper POPC:POPE=7:3`。名称先通过本地常用脂质目录检查；目录不含所有官网脂质，特殊名称核对后可使用 `--allow-unknown-lipids`（YAML：`membrane.allow_unknown_lipids: true`）。常用名称参考[官网脂质库](https://www.charmm-gui.org/?doc=archive&lib=lipid)，不代表每个 API 模块都支持全部名称。
+Several CHARMM-GUI accounts, for example a personal and a group account or users of a shared HPC installation: `charmm-gui-cli account add lab` logs one in, `account list` shows all of them, `account use lab` switches, and `--account lab` uses one for a single command. Each task stays with the account that created it. See [multiple accounts](docs/ADVANCED.md#multiple-accounts-and-hpc-deployment).
 
-末端补丁支持按链设置，例如 `--n-terminal A=GLYP,B=NTER`，也可用 `PROA` 等 segment 名；YAML 使用 `preparation.terminals: {A: {n_terminal: GLYP}, B: {n_terminal: NTER}}`。未指定的链使用统一默认值。
+## Updating
 
-主链几何断裂默认拒绝。明确接受分离片段时，可给 `check` / `build` 加 `--split-chain-breaks`，或设置 `input_options: {split_chain_breaks: true}`。坐标和拆分前快照保留，不补缺失片段；先用 `check` 确认生成的链，再用 `fragment:B=ACE` 这类选择器指定新断端。原链设置只作用于首/末片段的外侧末端；每个末端须通过源拓扑和最终归档核验。该入口为实验性，详见[片段设置](docs/ADVANCED.md#显式分离主链断裂)。
+```bash
+charmm-gui-cli update --check  # only check for a published version
+charmm-gui-cli update          # verify the download and update; keeps old installations
+```
 
-终端和报告分别展示请求设置与提交记录；例如 NTER 自动回退为 GLYP 时显示 `NTER → GLYP`。提交结果未知或只有历史记录时会明确标注，不把请求值当作已应用值。`inputs/system-config.json` 保留原始 requested/applied 字段，并新增按链整理的 `parameter_summary`。
+Updates use only the latest official package on GitHub Releases and verify its SHA256. A failed update does not switch the command entry point, and login sessions and modeling data are never modified. If your older updater still uses the repository's `download` path, get the new source from Releases and run `bash install.sh` once, or run `git pull` in the source directory and reinstall. Automatic updates apply to isolated installations created by this project's installer; pip installations should be upgraded the way they were installed.
 
-`check` 显示失败原因、自动修复和结构审阅项，`check --full` 显示完整证据；`--json`、`--lang`、`--foreground` 可放在子命令前后。直接 `build` 的初次本地准备失败不会占住任务名；显式命名的预检则保留失败目录和记录，便于检查原因。
+## Usage
 
-### 先预检，再继续同一任务
+### Ligand formats and bound poses
+
+Ligands may be SDF V2000, or V3000/mol2/PDBQT when the chemical graph and explicit stereochemistry can be verifiably preserved (they are normalized to V2000, and coordinate rounding is recorded). PDBQT needs Meeko's embedded SMILES/indices, or `--ligand-smiles` with an explicit atom mapping/complete connectivity; bonds are never guessed from distances. For multi-record or multi-pose files you must choose explicitly, for example `--ligand-pose 2`. Numbering starts at 1, and nothing is selected by score. In YAML, write `input_options: {ligand_pose: 2}`. Partial charges in mol2/PDBQT are not formal charges, and the precheck asks you to review them. Original files are not rewritten; the selection, conversion, atom-name mapping and hashes are recorded in the input evidence.
+
+### Lipids, termini and fragments
+
+Lipid ratios can be written as `--upper POPC:POPE=7:3`. Names are first checked against a local catalog of common lipids. The catalog does not contain every lipid on the website; after checking an unusual name, use `--allow-unknown-lipids` (YAML: `membrane.allow_unknown_lipids: true`). For common names, see the [CHARMM-GUI lipid library](https://www.charmm-gui.org/?doc=archive&lib=lipid); not every API module supports every name.
+
+Terminal patches can be set per chain, for example `--n-terminal A=GLYP,B=NTER`; segment names such as `PROA` also work. In YAML, use `preparation.terminals: {A: {n_terminal: GLYP}, B: {n_terminal: NTER}}`. Chains that are not listed use the common default.
+
+Geometric backbone breaks are rejected by default. To explicitly accept separate fragments, add `--split-chain-breaks` to `check` / `build`, or set `input_options: {split_chain_breaks: true}`. Coordinates and a pre-split snapshot are kept, and missing segments are not filled in. Run `check` first to confirm the generated chains, then set the new ends with a selector such as `fragment:B=ACE`. Settings on the original chain apply only to the outer ends of its first/last fragments, and every end must pass source-topology and final-archive verification. This feature is experimental; see [fragment settings](docs/ADVANCED.md#explicitly-separating-backbone-breaks).
+
+### Input repair and rejection rules
+
+Input preparation automatically repairs protein atom serials that can be safely renumbered, element columns that can be inferred, and blank chain IDs. Repairs are recorded in `check.json` and the preparation report, and original inputs are not modified. Duplicate serials involving ambiguous CONECT records still raise an error. Gly/Pro termini support `GLYP`/`PROP`; when the default `NTER` is unavailable, it is adjusted according to the options offered by the website and recorded.
+
+Crystal waters are removed by default. MSE is converted to MET by default (Se→S, coordinates unchanged). Altlocs are resolved per residue by choosing the complete conformation with the highest occupancy and keeping the shared atoms. Repair records go into `check.json` and the `inputs/input-manifest.json` that is actually prepared; `check`, `build`, batch and sweep use the same rules.
+
+```bash
+charmm-gui-cli check --protein protein.pdb --ligand bound-ligand.sdf --altloc B
+charmm-gui-cli check --protein protein.pdb --ligand bound-ligand.sdf --drop-hetero ZN
+charmm-gui-cli build --protein protein.pdb --ligand bound-ligand.sdf --model 2 --drop-additives --name receptor-a
+```
+
+`--drop-hetero` takes residue names one at a time; wildcard removal is not supported. Metals/cofactors still need explicit handling: a failed precheck lists their positions, coordinating atoms or closest distances, and writes a `retained-components/` draft to the check directory. You must supply a reliable SDF, charges and parameters; the draft itself cannot be submitted. `--keep-mse` keeps the selenium, but the ordinary remote workflow rejects it; other modified residues are not converted automatically. Altlocs are chosen independently across residues, so check correlated conformations. Backbone C–N distances above 2.0 Å, unknown residues, elements unsupported by CGenFF, reserved-ligand-name conflicts and protein–ligand contacts below 2.2 Å are all blocked locally; LINK bonds/coordination need a dedicated workflow.
+
+### Using a YAML configuration file
+
+You can also copy the [default configuration template](examples/default-build.yaml) and edit the input paths, lipid ratios and other parameters:
+
+```bash
+cp examples/default-build.yaml system.yaml
+# edit system.yaml, then run
+charmm-gui-cli build system.yaml --name receptor-a
+```
+
+The configuration file must be passed explicitly and cannot be combined with structure/model options such as `--protein` and `--upper`. For the template, a complete parameter example, local checks and recovery steps, see the [configuration file tutorial](docs/ADVANCED.md#building-with-a-yaml-configuration-file).
+
+### Precheck, then continue the same task
 
 ```bash
 charmm-gui-cli check --name receptor-a \
@@ -77,124 +111,112 @@ charmm-gui-cli build --from-check receptor-a \
 charmm-gui-cli jobs watch receptor-a
 ```
 
-命名预检无需登录，在 `./receptor-a/` 保存检查结果、预览和准备好的输入。后续建模直接使用这些文件，不重新处理原始结构，也不再创建第二个任务。`check --out DIR` 可选定任务目录；`build --from-check` 不再传结构文件、输入处理选项或另一输出位置。
+A named precheck needs no login and saves the check results, previews and prepared inputs in `./receptor-a/`. The later build uses these files directly; it does not reprocess the original structures or create a second task. `check --out DIR` selects the task directory. `build --from-check` takes no structure files, input-processing options or other output location.
 
-首次 `build --from-check`（包括 `--dry-run`）会固定建模参数，之后只能用同一设置恢复；要更换设置，请新建任务。直接 `jobs resume receptor-a` 会选用默认建模参数，因此需要自定义脂质、盐或末端时应先执行上面的 `build --from-check`。详见[预检与恢复](docs/USAGE.md#6-本地预检与恢复)。
+The first `build --from-check` (including `--dry-run`) fixes the modeling parameters, and the task can only be resumed with the same settings; to change them, create a new task. Running `jobs resume receptor-a` directly selects the default modeling parameters, so if you need custom lipids, salt or termini, run the `build --from-check` above first. See [precheck and recovery](docs/USAGE.md#6-local-precheck-and-recovery).
 
-常见配置和路径错误会指出具体文件及本地复查方式，不回显 YAML 内容。直接参数错误给出的默认基线检查不替代自定义设置；修正参数后再用 `build --dry-run` 核对。
+A named precheck and the later build share one task directory. Standalone prechecks without `--name` keep their original behavior: they default to `charmm-gui-checks/<timestamp>/` and cannot be continued with `--from-check`. `check --open` opens the PNG previews.
 
-预检还会按模型、TER、链和 segment 列出组成，提示核酸、糖链及 LINK 连接，避免误把它们当作蛋白或普通可删除配体。输入已明确指定的残基状态会记录在准备证据中，不自动选择 pH 或改变原始坐标。构建时先核验官网源 PDB/PSF 中的相应原子类型、电荷和连接，再提交建膜；验收时再次核对最终组装。不能唯一对应服务器表单或无法验证状态时停止，保留证据，不降级成普通残基继续提交。
+`check` shows failure reasons, automatic repairs and items for structural review; `check --full` shows the full evidence. `--json`, `--lang` and `--foreground` can go before or after the subcommand. If the initial local preparation of a direct `build` fails, the task name is not taken; an explicitly named precheck keeps its failed directory and records so you can inspect the cause.
 
-### 后台运行与恢复
+Common configuration and path errors name the specific file and how to recheck it locally, without echoing YAML content. The default baseline check suggested for direct-parameter errors does not stand in for your custom settings; after fixing the parameters, verify them with `build --dry-run`.
 
-`build`、`build-resume` 和 `jobs resume` 默认在后台运行。启动前在前台完成本地准备和登录检查；启动后显示任务名、PID、日志和查看命令。关闭终端不影响任务，退出 `watch` 也不会停止建模。
+The precheck also lists the composition by model, TER, chain and segment, and flags nucleic acids, glycans and LINK connections so that they are not mistaken for protein or for ordinary removable ligands. Residue states explicitly given in the input are recorded in the preparation evidence; no pH is chosen automatically and original coordinates are unchanged. During a build, the corresponding atom types, charges and connectivity in the website's source PDB/PSF are verified before the membrane build is submitted, and the final assembly is verified again at acceptance. If a state cannot be matched uniquely to the server form or cannot be verified, the build stops and keeps the evidence; it does not fall back to submitting an ordinary residue.
+
+### Running in the background
+
+`build`, `build-resume` and `jobs resume` run in the background by default. Local preparation and the login check happen in the foreground first; after launch, the task name, PID, log and viewing command are shown. Closing the terminal does not affect the task, and leaving `watch` does not stop modeling.
 
 ```bash
 charmm-gui-cli jobs list
-charmm-gui-cli jobs watch receptor-a   # Ctrl-C 仅退出查看
+charmm-gui-cli jobs watch receptor-a   # Ctrl-C only exits the viewer
 charmm-gui-cli jobs status receptor-a
 charmm-gui-cli --foreground build system.yaml --name receptor-b
-charmm-gui-cli --foreground jobs resume receptor-b  # 脚本/Slurm：等待并返回最终退出码
+charmm-gui-cli --foreground jobs resume receptor-b  # scripts/Slurm: wait and return the final exit code
 ```
 
-`jobs status/list` 区分本地进程与远端记录：没有活动运行锁时，不把旧的 `running` 阶段当成当前仍在执行；未查询官网时，远端阶段标为“上次记录”。旧错误记录也按类别区分远端失败、本地失败、暂停与未知提交。JSON 保留原字段，新增 `execution_summary` 和只读 `submission_evidence`；诊断不修改提交意图或重发请求。
+`jobs status/list` separates local processes from remote records. Without an active run lock, an old `running` stage is not treated as currently running; if the website was not queried, the remote stage is labeled "last recorded". Old error records are also classified as remote failure, local failure, paused or unknown submission. JSON keeps the original fields and adds `execution_summary` and the read-only `submission_evidence`; diagnostics do not modify submission intents or resend requests.
 
-移动任务时保留整个目录（包括隐藏的 `.charmm-gui/`）。找不到原位置时，程序按任务身份在当前目录及其子目录查找；其他位置可显式关联：
+When a background process ends, macOS attempts a system notification, and Linux desktops use `notify-send` when available. Notifications contain no account or structure content. A missing notification service, a headless server or a failed notification does not affect the task result. On a server, follow progress with `jobs watch NAME` or `tail -f NAME/run.log`; email and webhooks are not supported yet.
+
+### Moving a task
+
+When you move a task, keep the whole directory (including the hidden `.charmm-gui/`). If the original location is missing, the program looks up the task by identity in the current directory and its subdirectories; other locations can be linked explicitly:
 
 ```bash
 charmm-gui-cli jobs relink receptor-a /new/path/receptor-a
 ```
 
-新任务内部保存相对路径；旧记录兼容读取，不自动迁移。多个副本不会自动选择，关联也不会重新提交任务。
+New tasks store relative paths internally; old records remain readable and are not migrated automatically. Multiple copies are never chosen automatically, and linking does not resubmit a task.
 
-网页建模 POST 默认读取超时 900 秒，等待期间每 30 秒记录心跳；可用 `--post-timeout 1800` 调整。GET 单次超时不变，建模期间短暂断网会退避重试，默认最长 20 分钟；`jobs status` 可查看网络等待。可用 `CHARMM_GUI_GET_RETRY_SECONDS=600` 调为 10 分钟（范围 0–1800，0 使用短重试）。独立查询仍使用短重试，结果不明的 POST 不自动重发。
+### Network interruptions and submission reconciliation
 
-官网压缩归档时先以 20–30 秒间隔查询，再逐步退避，遵守更长的服务器等待时间。终端和 `jobs watch` 显示下载字节进度；失败响应留在 `.charmm-gui/downloads/`，不会散落在任务根目录。转换提速仍处于[等价性验证](docs/CONVERSION.md)阶段，常规建模未关闭官网转换。
+Web modeling POSTs use a default read timeout of 900 seconds and log a heartbeat every 30 seconds while waiting; adjust this with `--post-timeout 1800`. The single-request GET timeout is unchanged, and short outages during modeling are retried with backoff for up to 20 minutes by default; `jobs status` shows network waits. Set `CHARMM_GUI_GET_RETRY_SECONDS=600` for 10 minutes (range 0–1800; 0 uses short retries). Standalone queries still use short retries, and POSTs with an unknown outcome are never resent automatically.
+
+While the website is compressing an archive, it is polled at 20–30 second intervals, then with increasing backoff, honoring longer server-provided waits. The terminal and `jobs watch` show byte-level download progress; failed responses stay in `.charmm-gui/downloads/` and do not clutter the task root. Conversion speedups are still in [equivalence validation](docs/CONVERSION.md), and ordinary modeling does not disable the website's conversion.
 
 ```bash
-charmm-gui-cli jobs reconcile receptor-a  # 仅 GET 核对提交结果
-# 仅在人工确认官网未接收提交后使用：
+charmm-gui-cli jobs reconcile receptor-a  # check the submission outcome with GET only
+# Use only after confirming manually that the website did not receive the submission:
 charmm-gui-cli jobs reconcile receptor-a --confirm-not-submitted
 ```
 
-核对成功后再 `jobs resume`。上传响应完全丢失源任务 ID 时，先在官网确认，再加 `--source-jobid ID`。无法判断时保留意图并显示官网链接；旧意图归档保留，不删除。
+After reconciliation succeeds, run `jobs resume`. If the upload response lost the source job ID entirely, confirm it on the website first, then add `--source-jobid ID`. When the outcome cannot be determined, the intent is kept and the website link is shown; old intents are archived, not deleted.
 
-命名预检和后续建模共用任务目录；不指定 `--name` 的独立预检保持原行为，默认位于 `charmm-gui-checks/<时间戳>/`，不能直接用 `--from-check` 接续。`check --open` 可打开 PNG 预览。
+### Task directory and results
 
-### 一个任务，一个目录
-
-新任务在运行命令的当前目录创建 `./<任务名>/`，`--out DIR` 可指定完整任务目录。压缩包和解压模型各只存一份，直接下载和验收到这个目录，不另建 `charmm-gui-runs/<任务名>/`，不在完成时复制一遍。
+A new task creates `./<task-name>/` in the directory where the command runs; `--out DIR` sets the full task directory. The archive and the extracted model are each stored once, downloaded and validated directly in that directory. There is no separate `charmm-gui-runs/<task-name>/`, and nothing is copied again on completion.
 
 ```text
 receptor-a/
-  charmm-gui.tgz       官网原始压缩包
-  model/              解压模型和模拟输入
-  previews/           自动生成的 PNG 预览，不再复制一份模型坐标
-  report.txt          验收结论
-  inputs/             实际上传的结构；system-config.json 区分 requested/applied
-  run.log             完整日志，可以 tail -f
+  charmm-gui.tgz       original website archive
+  model/              extracted model and simulation inputs
+  previews/           generated PNG previews; model coordinates are not copied
+  report.txt          acceptance result
+  inputs/             structures actually uploaded; system-config.json separates requested/applied
+  run.log             full log; can be followed with tail -f
   README.txt
-  .charmm-gui/        状态、提交意图、快照、下载回执和哈希证据
+  .charmm-gui/        state, submission intents, snapshots, download receipts and hash evidence
 ```
 
-完成摘要显示任务目录。请保留整个目录，删除唯一的归档或内部证据会使验收报告无法复核。全局任务索引单独保存在 `~/.local/share/charmm-gui-cli/index/`（遵循 `XDG_DATA_HOME`）；登录会话仍在 `~/.config/charmm-gui-cli/`。索引不包含账户或结构副本，`jobs` 可在任意目录查询。旧任务仍按原布局读取，不自动搬迁。
+The completion summary shows the task directory. Keep the whole directory: deleting the only archive or the internal evidence makes the acceptance report unverifiable. The global task index is stored separately in `~/.local/share/charmm-gui-cli/index/` (honoring `XDG_DATA_HOME`); login sessions remain in `~/.config/charmm-gui-cli/`. The index contains no account data or structure copies, and `jobs` can be queried from any directory. Old tasks are still read with their original layout and are not moved automatically.
+
+```bash
+charmm-gui-cli -h            # quick guide
+charmm-gui-cli build -h      # input combinations and modeling parameters
+charmm-gui-cli jobs          # tasks and result locations
+charmm-gui-cli jobs status receptor-a
+charmm-gui-cli jobs resume receptor-a
+charmm-gui-cli jobs report receptor-a
+charmm-gui-cli jobs report receptor-a --format text
+charmm-gui-cli jobs report receptor-a --format html --out result.html
+charmm-gui-cli build-resume  # continue the most recent task
+```
+
+The main outputs are `charmm-gui.tgz`, `model/` and `report.txt` in the task directory; the full JSON acceptance evidence is in `.charmm-gui/results/validation.json`. If GROMACS is detected, an input compilation check runs automatically. No MD is run.
+
+The terminal and reports show requested settings and submission records separately; for example, an automatic fallback from NTER to GLYP is shown as `NTER → GLYP`. Unknown submission results or history-only records are labeled as such, and requested values are not presented as applied. `inputs/system-config.json` keeps the original requested/applied fields and adds a per-chain `parameter_summary`.
+
+### Exporting and cleaning up
 
 ```bash
 charmm-gui-cli jobs export receptor-a
 charmm-gui-cli jobs export receptor-a --to ./my-model
 ```
 
-新任务 `jobs export NAME` 只更新人类可读报告，不复制大文件；显式 `--to` 才创建独立结果副本。改过的 `report.txt` 和 `README.txt` 会先保留为 `.user-edited` 文件，再生成新报告。模型和输入配置的改动不会被覆盖。旧任务 `export` 保留原有独立导出行为。`--to` 指定目录本身，不是父目录；其他任务的目录或用户改动过的独立导出文件不会被覆盖。
+For new tasks, `jobs export NAME` only updates the human-readable report and does not copy large files; only an explicit `--to` creates a separate copy of the results. An edited `report.txt` or `README.txt` is first saved as a `.user-edited` file before a new report is generated. Changes to the model and input configuration are not overwritten. For old tasks, `export` keeps its original separate-export behavior. `--to` names the directory itself, not its parent; directories of other tasks and independently exported files you have edited are not overwritten.
 
-不再需要的本地索引可用 `jobs forget NAME` 查看计划，确认后加 `--yes` 归档；任务文件全部保留。可用 `jobs relink NAME /path/to/NAME` 恢复注册。运行中或提交结果不明的任务不能清理索引；此命令不取消官网任务，也不释放模型占用的磁盘空间。
+Exports of old tasks keep the original acceptance version in the report. They still verify the archive, inputs, parameters and compilation products, but this does not count as re-acceptance by the new version.
 
-需要连同任务目录一起整理时，`jobs clean NAME` 默认只预览，`--yes` 才将整个不活动任务移到旁边的 `.charmm-gui-trash/<操作编号>/task/`，不复制或永久删除文件。`jobs restore 操作编号` 预览恢复，确认后加 `--yes`；`--to 新目录 --no-register` 可在原位置或名称被占用时只恢复文件。隔离不会释放磁盘空间，不取消官网任务；活动任务、未知提交和未完成批次成员会被保护。详细限制见[恢复说明](docs/RECOVERY.md)。
+Tasks that fail acceptance can still deliver a diagnostic report; the report and terminal clearly show the failure and never mark it as passed. Tasks whose download and acceptance are unfinished cannot be exported. After a successful download, this run's `.download-*` and `.normalized-*` files are removed; export and download recovery also remove historical temporary copies whose bytes exactly match the verified archive. Failed or mismatched responses are kept for diagnosis, and no whole-directory cleanup is done.
 
-旧任务导出保留报告中的原验收版本，仍核对归档、输入、参数和编译产物，不视为新版重新验收。
+For a local index entry you no longer need, `jobs forget NAME` shows the plan, and adding `--yes` after confirmation archives it; all task files are kept. Use `jobs relink NAME /path/to/NAME` to restore the registration. Indexes of running tasks or tasks with an unknown submission outcome cannot be cleaned. This command does not cancel website jobs or free the disk space used by models.
 
-验收未通过的任务也可交付诊断报告，报告和终端仍明确显示失败，不会标成通过。尚未完成下载及验收的任务不能导出。成功下载后清理本次 `.download-*` 与 `.normalized-*`；导出及下载恢复时，也会清理与已验证归档字节完全匹配的历史临时副本。失败或不匹配的响应保留用于诊断，不做全目录清理。
+To tidy up the task directory as well, `jobs clean NAME` only previews by default; `--yes` moves the whole inactive task to `.charmm-gui-trash/<operation-id>/task/` alongside it, without copying or permanently deleting files. `jobs restore OPERATION_ID` previews the restore, and `--yes` performs it; `--to NEW_DIR --no-register` restores only the files when the original location or name is taken. Quarantine does not free disk space or cancel website jobs; active tasks, unknown submissions and members of unfinished batches are protected. For detailed limits, see [recovery](docs/RECOVERY.md).
 
-批次和扫描是多任务容器，默认放入当前目录 `charmm-gui-runs/`，每个子任务内使用同样的单目录布局；独立 `preview` 输出在 `charmm-gui-previews/`。批次调度保持前台运行方式。
+### Batches, sweeps and multi-component systems
 
-输入准备自动修复可安全重编号的蛋白原子序号、可推断的元素列、空链 ID；记录写入 `check.json` 和准备报告，不修改原始输入。涉及歧义 CONECT 的重复序号仍报错。Gly/Pro 末端支持 `GLYP`/`PROP`，默认 `NTER` 不可用时依据官网选项调整并记录。
-
-结晶水默认删除；MSE 默认转换为 MET（Se→S，坐标不变）；altloc 按残基选择占有率最高的完整构象，保留共有原子。修复记录写入 `check.json` 和实际准备的 `inputs/input-manifest.json`，`check`、`build`、batch 和 sweep 使用同一套规则。
-
-```bash
-charmm-gui-cli check --protein protein.pdb --ligand bound-ligand.sdf --altloc B
-charmm-gui-cli check --protein protein.pdb --ligand bound-ligand.sdf --drop-hetero ZN
-charmm-gui-cli build --protein protein.pdb --ligand bound-ligand.sdf --model 2 --drop-additives --name receptor-a
-```
-
-`--drop-hetero` 只能逐个指定残基名，不支持通配删除。金属/辅因子仍需明确处理：失败预检会列出位置、配位原子或最近距离，并在检查目录生成 `retained-components/` 草稿；须补全可靠 SDF、电荷及参数，草稿本身不能直接提交。`--keep-mse` 保留硒，但普通远端流程会拒绝；其他修饰残基不自动转换。跨残基 altloc 独立选择，请核对关联构象。主链 C–N 距离超过 2.0 Å、未知残基、不支持的 CGenFF 元素、配体保留名称冲突及小于 2.2 Å 的蛋白–配体接触均在本地拦截；LINK 连接/配位需要专用流程。
-
-也可复制 [默认配置模板](examples/default-build.yaml)，修改输入路径、脂质比例和其他参数：
-
-```bash
-cp examples/default-build.yaml system.yaml
-# 编辑 system.yaml 后运行
-charmm-gui-cli build system.yaml --name receptor-a
-```
-
-配置文件必须显式传入；不与 `--protein`、`--upper` 等结构/模型选项混用。模板下载、完整参数示例、本地检查与恢复步骤见 [配置文件建模教程](docs/ADVANCED.md#用-yaml-配置文件建模)。
-
-```bash
-charmm-gui-cli -h            # 快速引导
-charmm-gui-cli build -h      # 输入组合和建模参数
-charmm-gui-cli jobs          # 任务及结果位置
-charmm-gui-cli jobs status receptor-a
-charmm-gui-cli jobs resume receptor-a
-charmm-gui-cli jobs report receptor-a
-charmm-gui-cli jobs report receptor-a --format text
-charmm-gui-cli jobs report receptor-a --format html --out result.html
-charmm-gui-cli build-resume  # 继续最近任务
-```
-
-主要输出为任务目录内的 `charmm-gui.tgz`、`model/` 和 `report.txt`；完整 JSON 验收证据在 `.charmm-gui/results/validation.json`。检测到 GROMACS 时自动执行输入编译检查，不运行 MD。
-
-后台进程结束时，macOS 尝试系统通知，Linux 桌面在可用时使用 `notify-send`。通知不发送账户或结构内容；缺少通知服务、无桌面的服务器或发送失败均不影响任务结果。服务器上可用 `jobs watch NAME` 或 `tail -f NAME/run.log` 查看进度；暂不发送邮件或 webhook。
-
-批量建模使用 [清单示例](examples/batch.yaml)：
+For batch modeling, use the [manifest example](examples/batch.yaml):
 
 ```bash
 charmm-gui-cli batch batch.yaml --out runs/campaign --dry-run
@@ -202,9 +224,11 @@ charmm-gui-cli batch-resume runs/campaign --max-active 2
 charmm-gui-cli batch-status runs/campaign
 ```
 
-每项自动验收，批次自动生成 JSON/CSV 汇总。
+Each item is validated automatically, and the batch generates a JSON/CSV summary.
 
-新增本地预检、三视图 PNG 和参数扫描：
+Batch manifests support the same v2 sectioned parameters as `build`; the old v1 format stays compatible. `batch --name series-a` and `sweep --name scan-a` name the container. A CLI dry-run is not registered in the global task list; it is registered only on an actual resume. On a TTY, batch/sweep/status/preview show summaries; pipes and `--json` keep machine output. After fixing a local input failure that was never submitted, use `batch-resume DIR --retry-failed-local`; items with partial directories or submission evidence are not rebuilt. See [batch workflow](docs/BATCH.md).
+
+Local prechecks, three-view PNGs, parameter sweeps and multi-component systems:
 
 ```bash
 charmm-gui-cli check --protein protein.pdb --ligand bound-ligand.sdf
@@ -214,38 +238,70 @@ charmm-gui-cli sweep-resume SCAN_DIR --max-active 2
 charmm-gui-cli build --complex bound.pdb --components components.yaml
 ```
 
-扫描使用 [清单示例](examples/sweep.yaml)，复用核验过的前处理；[多组分清单](examples/components.yaml) 为实验性入口。不在本地自动运行最小化、平衡或生产模拟。
+Sweeps use the [manifest example](examples/sweep.yaml) and reuse verified preprocessing; the [multi-component manifest](examples/components.yaml) is an experimental entry point. Minimization, equilibration and production simulation are never run locally.
 
-## 语言与输出
+Batches and sweeps are multi-task containers, placed by default in the current directory as `./<name>/` (or `./batch-…/` / `./sweep-…/` when unnamed), with the same single-directory layout inside each child task. Standalone `preview` output goes to `charmm-gui-previews/`. Batch scheduling runs in the foreground.
 
-支持中文与英文，默认英文。自动检测优先级为 `--lang` > `CHARMM_GUI_CLI_LANG` > `LANGUAGE`（按冒号分隔顺序）> `LC_ALL` > `LC_MESSAGES` > `LANG`。中文区域映射为中文，其他语言映射为英文；空值、`C`、`POSIX`（包括 `C.UTF-8`）跳过并继续检测。
+## Language and output
+
+Chinese and English are supported; the default is English. The language is detected in the order `--lang` > `CHARMM_GUI_CLI_LANG` > `LANGUAGE` (in colon-separated order) > `LC_ALL` > `LC_MESSAGES` > `LANG`. Chinese locales map to Chinese and other languages to English; empty values, `C` and `POSIX` (including `C.UTF-8`) are skipped and detection continues.
 
 ```bash
 charmm-gui-cli --lang zh login
 charmm-gui-cli --lang en build -h
 charmm-gui-cli --json jobs status receptor-a
 
-# 手动固定当前终端语言，不改系统 locale
-export CHARMM_GUI_CLI_LANG=zh  # 中文；改为 en 切换英文
-# unset CHARMM_GUI_CLI_LANG   # 恢复按系统语言自动检测
+# Fix the language for this terminal without changing the system locale
+export CHARMM_GUI_CLI_LANG=zh  # Chinese; use en for English
+# unset CHARMM_GUI_CLI_LANG   # restore detection from the system locale
 ```
 
-全局参数可放在子命令前或后。login、check、build/build-resume、status、update 和 jobs list/status/resume 在交互终端显示易读摘要；重定向、管道、未注册摘要的命令及 `--json` 保持 JSON 输出。JSON 字段名、结构及错误 category 不翻译。`jobs report --format text/html` 可显式选择报告格式。服务器语言为 C 或英文时，可在 `~/.bashrc` 设置 `export CHARMM_GUI_CLI_LANG=zh`，再打开新终端。尚未迁移的旧英文文案见 [清单](docs/I18N-TODO.md)。
+Global options can go before or after the subcommand. In an interactive terminal, login, check, build/build-resume, status, update and jobs list/status/resume show readable summaries; redirection, pipes, commands without a registered summary and `--json` keep JSON output. JSON field names, structure and error categories are not translated. `jobs report --format text/html` selects the report format explicitly. If the server locale is C or English, add `export CHARMM_GUI_CLI_LANG=zh` to `~/.bashrc` and open a new terminal to use Chinese. Older English messages that have not been migrated are in [this list](docs/I18N-TODO.md).
 
-## 科学边界
+## Scientific scope
 
-本工具不做分子对接、不自动选择质子化状态或修补缺失片段；配体需要可靠的化学定义。格式修复不等于修复化学结构。验收和 GROMACS 输入编译通过，不代表体系已充分最小化、平衡或完成生产模拟。使用者须审核结构、力场参数和模拟设置；官网接口变化可能需要适配。
+This tool does not dock molecules, choose protonation states automatically or repair missing segments; ligands need a reliable chemical definition. Fixing a format is not fixing a chemical structure. Passing acceptance and GROMACS input compilation does not mean a system has been adequately minimized, equilibrated or run through production simulation. Users must review structures, force-field parameters and simulation settings, and changes to the website interface may require updates.
 
-## 开发目录
+## Benchmark
 
-`commands/` 放子命令处理，`pipeline/` 放建模流程，`remote/` 放官网访问，`chem/` 放结构规范化和化学检查，`store/` 放任务、索引、交付和会话管理，`locales/` 放双语文案。包顶层旧模块仅保留兼容导入入口。发行安装包仅放 GitHub Releases；版本历史见 [CHANGELOG](CHANGELOG.md)。
+Systems assembled by the CLI were compared with systems assembled manually through the CHARMM-GUI web interface from identical input, in seven registered pairs. Protein identity, placement and membrane environment agree within tolerance, with a Cα RMSD of 0.10–0.14 Å. System size follows the membrane input mode: the API takes a lateral margin rather than lipid counts, so the CLI systems are 3–17% larger at the same packing density. In all eight CLI systems the ligand reproduces the input bond graph and double-bond configuration, with a pose RMSD of 0.12–0.43 Å. Five builds from two accounts yield identical lipid counts and box dimensions. Interrupted tasks resumed without resubmission. Figures, tables and data are in [benchmark/README.md](benchmark/README.md).
 
-## 免责声明与负责任使用
+## Documentation
 
-本项目面向科研与教学，属于实验性工具，非 CHARMM-GUI 官方软件。建模结果须由使用者独立审核，不构成医疗、临床或其他专业建议，也不保证适用于任何特定目的。
+Each guide under `docs/` has a Chinese version, linked at the top of the page.
 
-使用者应自行确保具有账户、输入数据及第三方服务的合法使用权限，遵守适用法律、科研伦理和 CHARMM-GUI 等服务的使用条款。不得从事违法、未经授权的访问、绕过访问限制、损害第三方权益或干扰服务运行等滥用行为。使用者对其输入、操作、结果应用及相关后果自行负责；作者及维护者不认可或授权任何违法或不当使用。
+| Document | Contents |
+| --- | --- |
+| [INSTALL](docs/INSTALL.md) | Installation, offline installation, upgrades, release builds |
+| [USAGE](docs/USAGE.md) | Full user guide |
+| [ADVANCED](docs/ADVANCED.md) | YAML configuration, fragments, session renewal, standalone validation |
+| [BATCH](docs/BATCH.md) / [SWEEP](docs/SWEEP.md) | Batch modeling / parameter sweeps |
+| [COMPONENTS](docs/COMPONENTS.md) | Multiple ligands and organic cofactors (experimental) |
+| [PREVIEW](docs/PREVIEW.md) | Precheck, previews and reports |
+| [RECOVERY](docs/RECOVERY.md) | Named tasks, error categories and recovery |
+| [CONVERSION](docs/CONVERSION.md) | Simulation input conversion and equivalence validation |
+| [TESTING](docs/TESTING.md) | Testing methods and acceptance boundaries |
+| [ARCHITECTURE](docs/ARCHITECTURE.md) | Package boundaries |
+| [RESEARCH](RESEARCH.md) / [CHANGELOG](CHANGELOG.md) | API research (Chinese) / version history (English) |
 
-本软件按“现状”提供，不作任何明示或默示保证。在适用法律允许的最大范围内，作者及维护者不对使用或无法使用本软件造成的损失承担责任，包括数据丢失、结果错误、服务中断及其他损害。
+## Development
 
-许可证：[GPL-3.0-only](LICENSE)。Copyright (c) 2026 X0bang.
+`commands/` holds subcommand handlers, `pipeline/` the modeling workflow, `remote/` website access, `chem/` structure normalization and chemistry checks, `store/` task, index, delivery and session management, `presentation/` terminal summaries and reports, and `locales/` bilingual text. Old top-level modules in the package remain only as compatibility import entry points. Release packages are published only on GitHub Releases; for version history, see the [CHANGELOG](CHANGELOG.md).
+
+```bash
+python -m pip install '.[chem]'
+CHARMM_GUI_CLI_LANG=en python -m unittest discover -s tests -q
+CHARMM_GUI_CLI_LANG=zh python -m unittest discover -s tests -q
+```
+
+## Disclaimer and responsible use
+
+This project is intended for research and teaching. It is experimental and is not official CHARMM-GUI software. Users must review modeling results independently. They are not medical, clinical or other professional advice and come with no guarantee of fitness for any particular purpose.
+
+Users are responsible for having lawful permission to use accounts, input data and third-party services, and for complying with applicable law, research ethics and the terms of use of services such as CHARMM-GUI. Illegal use, unauthorized access, bypassing access restrictions, harming third-party rights, interfering with service operation and other abuse are not allowed. Users are solely responsible for their inputs, operations, use of results and any consequences; the authors and maintainers do not endorse or authorize any illegal or improper use.
+
+This software is provided "as is", without warranty of any kind, express or implied. To the maximum extent permitted by applicable law, the authors and maintainers are not liable for any loss arising from the use of, or inability to use, this software, including data loss, incorrect results, service interruption and other damages.
+
+## License
+
+[GPL-3.0-only](LICENSE). Copyright (c) 2026 X0bang.

@@ -4,6 +4,7 @@ from contextlib import ExitStack
 import hashlib
 import itertools
 import json
+import shlex
 from pathlib import Path
 from ..store.paths import read_value, portable, root_for
 from urllib.parse import parse_qs, urlparse
@@ -85,8 +86,28 @@ def expand(path):
         raise ToolError("A bare remote job ID is not preparation reuse evidence.")
     return {"version": 1, "source": str(path), "source_sha256": _digest(path),
             "conditions": size, "axes": normalized,
-            "source_run": str((path.parent / Path(source).expanduser()).resolve()) if source else None,
+            "source_run": str(_source_location(path.parent / Path(source).expanduser())) if source else None,
             "batch": {"version": 1, "reuse_preparation": True, "defaults": {**inputs, **defaults}, "jobs": jobs}}
+
+
+def _source_location(path):
+    """Accept a task root as well as its internal run directory."""
+    path = Path(path).resolve()
+    internal = path / ".charmm-gui"
+    return internal if not (path / "full-run.json").exists() and (internal / "full-run.json").is_file() else path
+
+
+def _explicit_source(batch_directory):
+    """The saved source_run of the sweep owning this batch, if any."""
+    batch_directory = Path(batch_directory).resolve()
+    path = batch_directory.parent / "sweep.json"
+    if not path.is_file():
+        return None
+    metadata = _json(path)
+    expanded = metadata.get("expanded")
+    if not isinstance(expanded, dict) or Path(str(metadata.get("batch_directory"))).resolve() != batch_directory:
+        return None
+    return expanded.get("source_run")
 
 
 def prepare(path, directory, *, register=True, progress=None):
@@ -194,7 +215,7 @@ def preparation_identity(directory, manifest=None):
                 or manifest.get("components") or manifest.get("chemistry_groups")
                 or manifest.get("inputs", {}).get("components") or manifest.get("inputs", {}).get("chemistry_groups")):
             raise ToolError("Preparation reuse currently supports one ligand chemistry only; multi-component builds remain supported without sweep reuse.")
-        mapping(config, ("version", "protein", "ligand", "ligand_resname", "ligand_hydrogens", "preparation", "membrane", "ions", "input_options"), "sealed preparation configuration")
+        mapping(config, ("version", "protein", "ligand", "ligand_resname", "ligand_hydrogens", "preparation", "membrane", "ions", "input_options", "ligand_smiles"), "sealed preparation configuration")
         from .build_config import validate_preparation
         preparation = validate_preparation(config["preparation"], allow_fragments=fragment is not None)
         settings = {key: preparation[key] for key in ("orientation", "n_terminal", "c_terminal")}
@@ -440,6 +461,30 @@ def bind_ready_sources(batch_directory, manifest):
         for row in manifest["jobs"]:
             row["reuse_waiting"] = False
         return {"bound": 0, "waiting": 0}
+    explicit = _explicit_source(batch_directory)
+    if explicit is not None:
+        # Every untouched child, including locally retried ones, reuses the
+        # named source or stops. It must never become a fresh upload.
+        bound, certified = 0, certify_source(explicit)  # An unusable source stops every row.
+        for row in manifest["jobs"]:
+            row["reuse_waiting"] = False
+            if row["directory"] not in candidates or row["state"] in ("pending", "preparing_local", "waiting_index"):
+                continue
+            directory = batch._task_directory(row)
+            if preparation_identity(directory) != certified["identity"]:
+                problem = ToolError(key="sweep.source_unbound", next_step="charmm-gui-cli sweep-status " + shlex.quote(str(Path(batch_directory).parent)))
+                row.update(state="local_failed", started=False, error=str(problem), error_detail=problem.as_dict(), local_failure_phase="binding")
+                continue
+            try:
+                bind_source(directory, explicit)
+            except ToolError as error:
+                if error.category != "lock_busy":
+                    raise
+                row.update(state="waiting_preparation", reuse_waiting=True)
+                continue
+            row.update(state="prepared_reused", source_job_id=_json(directory / "full-run.json")["source_job_id"], started=False, preparation_reused=True)
+            bound += 1
+        return {"bound": bound, "waiting": sum(row["reuse_waiting"] for row in manifest["jobs"])}
     groups = {}
     for row in manifest["jobs"]:
         if row["state"] == "local_failed":
@@ -453,7 +498,7 @@ def bind_ready_sources(batch_directory, manifest):
             for row in rows:
                 row["reuse_waiting"] = False
             continue
-        source = None
+        source = unfinished = None
         for row in rows:
             current = _json(batch._task_directory(row) / "full-run.json")
             if current.get("reused_preparation"):
@@ -462,10 +507,19 @@ def bind_ready_sources(batch_directory, manifest):
                 source = str(source_directory(current["reused_preparation"]["certificate"]))
                 break
             if current.get("source_job_id") and current.get("preparation_page_state") == "ready":
-                certify_source(batch._task_directory(row))
+                try:
+                    certify_source(batch._task_directory(row))
+                except ToolError:
+                    # The leader may still finish its own proof GETs. Keep the
+                    # followers waiting; a finished leader must certify.
+                    if row["state"] in batch.TERMINAL:
+                        raise
+                    unfinished = row
+                    break
                 source = str(batch._task_directory(row))
                 break
-        leader = next((row for row in rows if row["state"] not in batch.TERMINAL), None)
+        # Never elect a second uploader while an existing source is unproven.
+        leader = unfinished or next((row for row in rows if row["state"] not in batch.TERMINAL), None)
         for row in rows:
             row["reuse_waiting"] = False
             directory = batch._task_directory(row)

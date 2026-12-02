@@ -87,6 +87,18 @@ def _long_request(session, method, url, policy, **kwargs):
             _notify(policy, event="finished", state="waiting_network")
 
 
+def keep_headers(request):
+    """Session auth that adds nothing: ~/.netrc must not replace our own
+    Authorization header or send unrelated credentials to any host."""
+    return request
+
+
+def new_session():
+    session = requests.Session()
+    session.auth = keep_headers
+    return session
+
+
 def transient_exception(error):
     return isinstance(error, (requests.ConnectionError, requests.Timeout,
                               requests.exceptions.ChunkedEncodingError)) and not isinstance(error, requests.exceptions.SSLError)

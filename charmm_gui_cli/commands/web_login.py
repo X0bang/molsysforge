@@ -7,6 +7,7 @@ def execute(args):
     from charmm_gui_cli.store.auth import ToolError
     from charmm_gui_cli.locales.i18n import t
     from getpass import getpass
+    from ..presentation.prompts import ask
     from charmm_gui_cli.remote.web import WebClient
     from ..store.auth import default_token_path
     from ..remote.sessions import SessionManager, bind
@@ -19,15 +20,21 @@ def execute(args):
     if args.command != "web-login" and paired:
         bind(web_client, str(manager.path), cookies, manager)
     if args.command == "web-login":
-        result = web_client.login(args.email or input(t("prompt.email")), getpass(t("prompt.password")))
+        result = web_client.login(args.email or ask(t("prompt.email")), getpass(t("prompt.password")))
         web_client.cookie_path = cookies
         web_client.save_cookies()
     elif args.command == "web-upload":
         result = web_client.upload_structure(args.pdb, args.out, args.project)
     elif args.command == "web-step":
         try:
-            fields = dict(value.split("=", 1) for value in args.fields)
-            files = dict(value.split("=", 1) for value in args.files)
+            fields, files = {}, {}
+            for name, value in (item.split("=", 1) for item in args.fields):
+                # Repeated form names are distinct rows, never overrides.
+                fields[name] = value if name not in fields else [*(fields[name] if isinstance(fields[name], list) else [fields[name]]), value]
+            for name, value in (item.split("=", 1) for item in args.files):
+                if name in files:
+                    raise ValueError
+                files[name] = value
         except ValueError:
             raise ToolError(key="cli.fields") from None
         result = web_client.submit_snapshot(args.snapshot, args.out, fields, files)

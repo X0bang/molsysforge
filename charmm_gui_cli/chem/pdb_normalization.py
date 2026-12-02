@@ -108,8 +108,12 @@ def normalize_lines(path, report=None, *, options=None, role="generic"):
     conflicts = len(set(preferred.values())) != len(preferred)
     mapping = {}
     if "" in groups:
-        mapping[""] = "A"
-        occupied.add("A")
+        # Never merge unlabelled records into an existing labelled chain.
+        chain = "A" if "A" not in occupied else next((value for value in _CHAIN_IDS if value not in occupied), None)
+        if chain is None:
+            raise ToolError(key="input.chains_exhausted", next_step=t("input.inspect"))
+        mapping[""] = chain
+        occupied.add(chain)
     for segment in groups:
         if not segment:
             continue
@@ -120,17 +124,26 @@ def normalize_lines(path, report=None, *, options=None, role="generic"):
             raise ToolError(key="input.chains_exhausted", next_step=t("input.inspect"))
         mapping[segment] = chain
         occupied.add(chain)
+    from .residues import SIDECHAINS, ALIASES, MODIFIED
+    from .structure_inventory import NUCLEIC_NAMES
+    inferable = set(SIDECHAINS) | set(ALIASES) | set(MODIFIED) | NUCLEIC_NAMES
     elements = 0
     chain_counts = Counter()
     residue_atoms = Counter((lines[i][17:27], lines[i][72:76]) for i in indexes)
+    original_chain_blank = {i: not lines[i][21:22].strip() for i in retained_indexes}
     for i in retained_indexes:
         line = lines[i].ljust(80)
         if not line[76:78].strip():
             name = line[12:16].strip()
-            if line.startswith("ATOM  "):
+            resname = line[17:21].strip()
+            if line.startswith("ATOM  ") and resname in inferable:
+                # The first letter is an element only inside known polymers;
+                # ligand names such as CL1, SI1 or SE must stay explicit.
                 element = re.sub(r"[0-9]", "", name)[:1].upper()
-                if element not in "CNOSH" or not element:
+                if element not in tuple("CNOSHP"):
                     element = None
+                if resname in ("MSE", "SEC") and name.upper() == "SE":
+                    element = "Se"
             else:
                 element = _IONS.get(line[17:21].strip().upper()) if residue_atoms[(lines[i][17:27], lines[i][72:76])] == 1 else None
                 if line[17:21].strip() in WATERS and name[:1].upper() in ("O", "H", "D"):
@@ -149,6 +162,22 @@ def normalize_lines(path, report=None, *, options=None, role="generic"):
             chain_counts[segment] += 1
         # Keep byte-identical atom text when no fixed-column repair is needed.
         lines[i] = line if line != lines[i].ljust(80) else lines[i]
+    if mapping:
+        # SSBOND has no segid: follow the same unique residue relabelling.
+        cysteines = {}
+        for i in retained_indexes:
+            if original_chain_blank.get(i) and lines[i][17:20] in ("CYS", "CYX", "CYM"):
+                cysteines.setdefault(lines[i][22:27], set()).add(lines[i][21:22])
+        for i, line in enumerate(lines):
+            if line.startswith("SSBOND"):
+                line = line.ljust(36)
+                for chain_at, residue_at in ((15, 17), (29, 31)):
+                    targets = cysteines.get(line[residue_at:residue_at + 5], set())
+                    if not line[chain_at].strip() and targets:
+                        if len(targets) != 1:
+                            raise ToolError(key="input.ssbond_chain", params={"line": line_numbers[i]}, next_step=t("input.inspect"))
+                        line = line[:chain_at] + next(iter(targets)) + line[chain_at + 1:]
+                lines[i] = line if line != lines[i].ljust(36) else lines[i]
     if elements:
         repairs.append(finding("input.elements_added", count=elements))
     for segment, count in chain_counts.items():

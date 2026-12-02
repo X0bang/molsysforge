@@ -1,12 +1,14 @@
 # charmm-gui-cli
 
-从原始结构直接构建**膜蛋白–配体脂膜体系**，无需浏览器，也无需手工拆分结构、编写 YAML 或管理 token 和中间文件。
+**English** | [中文](USAGE.zh-CN.md)
 
-独立实验性客户端，非 CHARMM-GUI 官方软件。结构上传/参数化使用官网 HTTP 表单，建膜使用官方 Quick Bilayer API；官网变化可能需要适配。本程序不做 docking，不替用户选择质子化状态，不宣称输出已充分平衡。
+Build **membrane protein–ligand–lipid systems** directly from raw structures, without a browser and without manually splitting structures, writing YAML or managing tokens and intermediate files.
 
-## 1. Ubuntu 22.04+ / macOS 安装
+This is an independent, experimental client, not official CHARMM-GUI software. Structure upload/parameterization uses the website's HTTP forms, and the membrane is built with the official Quick Bilayer API; website changes may require updates. The program does not dock, does not choose protonation states for you, and does not claim that its output is adequately equilibrated.
 
-克隆仓库并安装：
+## 1. Installing on Ubuntu 22.04+ / macOS
+
+Clone the repository and install:
 
 ```bash
 git clone https://github.com/X0bang/charmm-gui-cli.git
@@ -14,43 +16,43 @@ cd charmm-gui-cli
 bash install.sh
 ```
 
-也可以下载并解压发布源码包，在解压目录运行：
+You can also download and unpack the release source archive, then run this in the unpacked directory:
 
 ```bash
 bash install.sh
 ```
 
-也可在本项目源码目录直接运行同一命令。需要 Python 3.10+ 和 venv；缺少时安装器会给出对应系统包提示，不擅自运行 sudo/apt。首次安装联网下载依赖，包括 RDKit。软件安装到用户的 `~/.local`，不改系统 Python，不需要激活虚拟环境；升级保留旧版本。
+The same command also works directly in this project's source directory. Python 3.10+ and venv are required; if either is missing, the installer names the matching system package and never runs sudo/apt on its own. The first installation downloads dependencies, including RDKit, so it needs network access. The software is installed under your `~/.local`; the system Python is not changed, no virtual environment needs activating, and upgrades keep old versions.
 
 ```bash
-# 如果 ~/.local/bin 尚未在 PATH 中，当前终端执行：
+# If ~/.local/bin is not on PATH yet, run this in the current terminal:
 export PATH="$HOME/.local/bin:$PATH"
 
 charmm-gui-cli doctor
 charmm-gui-cli -h
 ```
 
-真实 Ubuntu 22.04 / Python 3.10 非 root 安装已经测试。详细安装、离线 wheelhouse、自定义目录和升级说明见 [docs/INSTALL.md](INSTALL.md)。安装器不安装 GROMACS；它是可选的本地输入编译检查工具，远端建模不依赖它。
+A real non-root installation on Ubuntu 22.04 / Python 3.10 has been tested. For detailed installation, offline wheelhouses, custom directories and upgrades, see [docs/INSTALL.md](INSTALL.md). The installer does not install GROMACS, which is an optional local tool for input compilation checks; remote modeling does not depend on it.
 
-正式命令是小写 `charmm-gui-cli`，不是 `C1i`。不要把整个开发工作区当作安装包分发；发布包不包含用户结构、账号、token、Cookie、历史任务或模型归档。
+The official command is lowercase `charmm-gui-cli`, not `C1i`. Do not distribute an entire development workspace as an installation package; release packages contain no user structures, accounts, tokens, cookies, past tasks or model archives.
 
-## 2. 登录一次
+## 2. Logging in once
 
 ```bash
 charmm-gui-cli login
 ```
 
-按提示输入邮箱和密码。程序同时建立 API 和官网会话，并保存到 `~/.config/charmm-gui-cli/`，凭据文件权限为 0600，密码不保存。换工作目录仍可使用，过期后重新 `login` 即可。
+Enter your email and password when prompted. The program establishes both the API and website sessions and saves them to `~/.config/charmm-gui-cli/`; credential files have mode 0600 and the password is not saved. The session keeps working from other directories. When it expires, run `login` again.
 
 ```bash
 charmm-gui-cli auth
 ```
 
-`auth` 默认只查看本地状态，不打印凭据。`web_session_saved` 不等于服务器会话一定仍有效。官方 token 的高级复用方式见 [docs/ADVANCED.md](ADVANCED.md)。
+By default `auth` only inspects local state and does not print credentials. `web_session_saved` does not mean the server session is still valid. For advanced reuse of an official token, see [docs/ADVANCED.md](ADVANCED.md).
 
-## 3. 提供原始结构，直接建模
+## 3. Building directly from raw structures
 
-### A. 蛋白 PDB + 已结合的配体 SDF（推荐）
+### A. Protein PDB + bound ligand SDF (recommended)
 
 ```bash
 charmm-gui-cli build \
@@ -60,20 +62,20 @@ charmm-gui-cli build \
   --salt KCl --salt-concentration 0.10
 ```
 
-两个文件必须在**同一个结合姿势坐标系**中。配体需提供可靠的键级和形式电荷。支持 SDF V2000、可保留化学定义的 V3000 和 mol2；后两者规范化为 V2000，转换产生的坐标字段舍入会记录，不旋转、平移或优化结合姿势。程序默认按化学定义补缺失氢，不预测 pH/互变异构体。
+Both files must share the **same bound-pose coordinate frame**. The ligand needs reliable bond orders and formal charges. SDF V2000 is supported, as are V3000 and mol2 whose chemical definition can be preserved; the latter two are normalized to V2000. Rounding of coordinate fields caused by the conversion is recorded, and the bound pose is not rotated, translated or optimized. By default, missing hydrogens are added according to the chemical definition; pH/tautomers are not predicted.
 
-多记录文件不能默认使用第一条，也不会按对接分数选构象；先查看预检列出的名称和分数，再明确指定记录（从 1 开始）：
+Multi-record files never default to the first record, and no conformation is selected by docking score. Look at the names and scores listed by the precheck, then select a record explicitly (starting from 1):
 
 ```bash
 charmm-gui-cli check --protein protein.pdb --ligand poses.sdf --ligand-pose 2
 charmm-gui-cli build --name receptor-a --protein protein.pdb --ligand poses.sdf --ligand-pose 2
 ```
 
-mol2 原子类型须可被 RDKit 识别；部分电荷与形式电荷分别报告，普通价态缺失氢也需审阅。转换不支持超过 999 个原子/键、查询结构、同位素、自由基、特殊键或增强立体组，不会静默丢弃这些定义。PDBQT 可使用 Meeko 内嵌 SMILES/索引，或 `--ligand-smiles` 提供显式 serial 映射；没有映射时必须有完整 CONECT 且图对应唯一。`--ligand-pose N` 选择其第 N 个姿势，不按分数自动选择。详见 [PDBQT 化学定义](ADVANCED.md#pdbqt-化学定义与结合姿势)。
+mol2 atom types must be recognizable by RDKit; partial and formal charges are reported separately, and missing hydrogens inferred from ordinary valence also need review. Conversion does not support more than 999 atoms/bonds, query structures, isotopes, radicals, special bonds or enhanced stereo groups, and never silently drops such definitions. PDBQT can use Meeko's embedded SMILES/indices, or `--ligand-smiles` with an explicit serial mapping; without a mapping, complete CONECT records and a unique graph correspondence are required. `--ligand-pose N` selects its Nth pose and never selects by score. See [PDBQT chemical definitions](ADVANCED.md#pdbqt-chemical-definitions-and-bound-poses).
 
-### B. 已结合好的复合物 PDB
+### B. An already bound complex PDB
 
-如果该 PDB 包含可靠的 CONECT 键级和电荷信息：
+If the PDB contains reliable CONECT bond orders and charge information:
 
 ```bash
 charmm-gui-cli build \
@@ -83,13 +85,13 @@ charmm-gui-cli build \
   --salt KCl --salt-concentration 0.10
 ```
 
-程序自动选取配体、拆分蛋白/配体、生成化学输入并建模。无需先执行 `split` 或手工生成 SDF。
+The program selects the ligand, splits protein/ligand, generates the chemical input and builds the model. There is no need to run `split` or create an SDF by hand first.
 
-**`--accept-conect-bond-orders` 是化学信息来源的明确确认，不是“忽略检查”。** 普通 PDB 往往没有可靠键级，仅凭坐标不能保证化学结构正确。没有可信 CONECT 时，不要为了通过检查而添加此选项；应使用下一种方式补充化学定义。
+**`--accept-conect-bond-orders` explicitly confirms the source of the chemical information; it does not mean "ignore checks".** Ordinary PDBs often lack reliable bond orders, and coordinates alone cannot guarantee a correct chemical structure. Without trusted CONECT records, do not add this option just to pass the checks; supply the chemical definition in one of the ways below.
 
-### C. 蛋白 PDB + 配体 PDB；或再提供结合好的 PDB
+### C. Protein PDB + ligand PDB, optionally with a bound PDB
 
-带可靠 CONECT 的配体 PDB：
+A ligand PDB with reliable CONECT records:
 
 ```bash
 charmm-gui-cli build \
@@ -97,7 +99,7 @@ charmm-gui-cli build \
   --accept-conect-bond-orders
 ```
 
-三个文件一起提供：
+All three files together:
 
 ```bash
 charmm-gui-cli build \
@@ -106,11 +108,11 @@ charmm-gui-cli build \
   --accept-conect-bond-orders
 ```
 
-提供 `--complex` 后，最终结合坐标取自复合物，不使用独立配体的游离构象。蛋白输入必须与复合物中的蛋白身份和坐标一致；独立配体的原子名称、元素和连接必须可明确对应，不会忽略不一致的文件。
+When `--complex` is given, the final bound coordinates come from the complex, not from the free conformation of the separate ligand. The protein input must match the protein identity and coordinates in the complex. Atom names, elements and connectivity of the separate ligand must correspond unambiguously; inconsistent files are not ignored.
 
-若 PDB 有连接图、但没有可信键级，可提供 `--ligand-smiles '...'` 定义键级和电荷。要求元素/连接图到模板存在唯一映射；无连接图或对称性歧义时不会按距离猜键、不会任意选择第一种映射。指定立体化学的复杂转移请用已结合的 SDF。
+If the PDB has a connectivity graph but no trusted bond orders, use `--ligand-smiles '...'` to define bond orders and charges. A unique mapping from the element/connectivity graph to the template is required. With no connectivity graph or with symmetric ambiguity, bonds are not guessed from distances and the first mapping is not chosen arbitrarily. For complex transfers with specified stereochemistry, use a bound SDF.
 
-### D. 复合物 PDB + 明确命名的化学 SDF
+### D. Complex PDB + chemical SDF with explicit names
 
 ```bash
 charmm-gui-cli build \
@@ -118,82 +120,82 @@ charmm-gui-cli build \
   --ligand-resname LIG
 ```
 
-此时坐标取复合物，化学定义取 SDF。SDF 必须含 `PDB_ATOM_NAMES` 属性，按 SDF 原子顺序列出对应 PDB 原子名；名称唯一，原子集合及元素一致（包括显式氢）。复合物不含 CONECT 时，使用明确提供的 SDF 化学图；若有 CONECT，则必须一致。未对应的氢、模糊映射和未经核对的立体化学转移会明确拒绝。
+Here the coordinates come from the complex and the chemical definition from the SDF. The SDF must have a `PDB_ATOM_NAMES` property listing the corresponding PDB atom names in SDF atom order; names must be unique, and the atom set and elements must match (including explicit hydrogens). If the complex has no CONECT records, the explicitly supplied SDF chemical graph is used; if it has CONECT records, they must agree. Unmatched hydrogens, ambiguous mappings and unverified stereochemistry transfers are explicitly rejected.
 
-不能提供可靠映射时，直接使用方式 A 的已结合 SDF；工具不会把名字相似当作化学对应已成立。
+If you cannot provide a reliable mapping, use the bound SDF of option A directly. The tool does not treat similar names as an established chemical correspondence.
 
-## 4. 参数及默认行为
+## 4. Parameters and defaults
 
-| 参数 | 默认值 / 含义 |
+| Parameter | Default / meaning |
 | --- | --- |
-| `--upper` / `--lower` | `POPC=1`；也可 `POPC:CHL1=3:1`，为比例而非精确分子数 |
-| `--salt` | `KCl`；直接模式自动验收支持 KCl、NaCl |
+| `--upper` / `--lower` | `POPC=1`; `POPC:CHL1=3:1` also works. These are ratios, not exact molecule counts |
+| `--salt` | `KCl`; automatic acceptance in direct mode supports KCl and NaCl |
 | `--salt-concentration` | 0.15 mol/L |
-| `--margin` | 20 Å，膜侧向边界 |
-| `--water-padding` | 22.5 Å，Z 方向水层边界 |
-| `--orientation` | `ppm`；`prepared` 要求输入已有正确膜取向 |
-| `--n-terminal` / `--c-terminal` | NTER / CTER，统一应用于蛋白链 |
-| `--hydrogens` | `add_missing`；可用 `preserve` 保留已有氢 |
-| `--ligand-resname` | LIG；必须明确选择一个配体残基 |
-| `--out` | 可省略，自动创建任务目录；指定时必须是新目录 |
-| `--name` | 可选的唯一任务名；使用 `jobs status/resume/report NAME` |
-| `--foreground` | 等待本地流程返回结果退出码；默认后台运行，用 `jobs watch NAME` 查看 |
-| `--interval` | 常规轮询间隔，秒；默认 30、最小 10；退避或服务器 Retry-After 可延长 |
-| `--max-wait` | 本地等待循环的轮询预算，秒；默认 21600（6 小时），不是远端取消或硬性总超时 |
-| `--dry-run` | 仅本地准备和检查；不登录、不上传，可随后恢复 |
-| `--grompp` / `--no-grompp` | 默认检测到 gmx 就编译；前者要求必须编译，后者跳过编译 |
-| `--gmx` | 默认 `gmx`，可指定可执行文件路径 |
+| `--margin` | 20 Å, lateral membrane margin |
+| `--water-padding` | 22.5 Å, water layer margin along Z |
+| `--orientation` | `ppm`; `prepared` requires the input to have the correct membrane orientation already |
+| `--n-terminal` / `--c-terminal` | NTER / CTER for all protein chains, or per chain as `A=GLYP,B=NTER`; repeated per-chain options are joined |
+| `--hydrogens` | `add_missing`; use `preserve` to keep existing hydrogens |
+| `--ligand-resname` | LIG; exactly one ligand residue must be selected explicitly |
+| `--out` | Optional; a task directory is created automatically. If given, it must be a new directory |
+| `--name` | Optional unique task name; use `jobs status/resume/report NAME` |
+| `--foreground` | Wait for the local workflow and return its exit code; the default runs in the background, viewed with `jobs watch NAME` |
+| `--interval` | Regular polling interval in seconds; default 30, minimum 10; backoff or a server Retry-After may lengthen it |
+| `--max-wait` | Polling budget of the local wait loop in seconds; default 21600 (6 hours). It is not remote cancellation or a hard total timeout |
+| `--dry-run` | Local preparation and checks only; no login or upload; can be resumed later |
+| `--grompp` / `--no-grompp` | By default, compile if gmx is detected; the former requires compilation, the latter skips it |
+| `--gmx` | Default `gmx`; can be the path of an executable |
 
-这些默认参数不是针对任意膜蛋白的科学建议。多配体/有机辅因子使用实验性 `--components` 入口，见 [组分说明](COMPONENTS.md)；不支持共价配体、复杂金属配位、自动缺失片段修补或自动 pH 选择。默认删除结晶水，按完整性和占有率选择 altloc，转换 MSE→MET，并保守补全可推断的元素和链 ID；修复会记入检查与输入证据，原文件不改。多模型须显式选择；其他金属、辅因子和未知残基仍需明确处理。
+These defaults are not scientific recommendations for arbitrary membrane proteins. Multiple ligands/organic cofactors use the experimental `--components` entry point; see [components](COMPONENTS.md). Covalent ligands, complex metal coordination, automatic repair of missing segments and automatic pH selection are not supported. By default, crystal waters are removed, altlocs are chosen by completeness and occupancy, MSE is converted to MET, and inferable elements and chain IDs are filled in conservatively. Repairs are recorded in the check and input evidence, and original files are unchanged. Multi-model files need an explicit selection; other metals, cofactors and unknown residues still need explicit handling.
 
-过近或远离的配体会被拒绝，例如蛋白–配体重原子距离小于 2.2 Å 或单配体输入整体远于 6 Å。小于 0.8 Å 属于严重重叠，2.2 Å 内可能是共价连接或坐标错误；当前流程不支持共价配体。
+Ligands that are too close or too far away are rejected, for example when a protein–ligand heavy-atom distance is below 2.2 Å or the whole ligand of a single-ligand input is more than 6 Å away. Below 0.8 Å is a severe overlap; within 2.2 Å may be a covalent connection or a coordinate error. The current workflow does not support covalent ligands.
 
-环境验收检查请求的脂质种类、水、离子种类及浓度直接证据。0.4.0 进一步核对上下叶层的最终脂质种类、数量与请求比例，证据来自尺寸流、packing head、最终坐标及 PSF；每种允许一个分子的离散舍入偏差。支持明确 P 头基的磷脂和 CHL1/O3；缺少可靠证据、未知头基或改变过的坐标约定会阻断验收。SMILES 转换还会拒绝同位素、自由基和配位键，避免悄悄改变化学定义。
+Environment acceptance checks direct evidence of the requested lipid types, water, ion types and concentration. Version 0.4.0 additionally checks the final lipid types, counts and requested ratios of the upper and lower leaflets, using evidence from the size stream, packing heads, final coordinates and PSF; a discrete rounding deviation of one molecule per type is allowed. Phospholipids with an explicit P head group and CHL1/O3 are supported; missing reliable evidence, unknown head groups or a changed coordinate convention block acceptance. SMILES conversion also rejects isotopes, radicals and dative bonds, to avoid silently changing the chemical definition.
 
-## 5. 自动任务管理与结果
+## 5. Automatic task management and results
 
-默认 `build` 自动完成：
+By default `build` automatically runs:
 
-输入检查/化学转换 → 补氢与合并 → 上传 → CGenFF 参数化 → PPM/脂膜构建 → 下载 → 拓扑、环境和相对位姿验证。
+input checks/chemical conversion → hydrogen addition and merging → upload → CGenFF parameterization → PPM/bilayer building → download → topology, environment and relative-pose validation.
 
-处理进度显示在 stderr；终端 stdout 显示易读摘要，管道或 `--json` 输出机器可读 JSON。结果给出任务、归档和完整报告位置。安装了 GROMACS 时自动使用原始最小化 MDP 执行 `grompp -maxwarn 0`，不运行 MD；未安装时会明确显示未编译。
+Progress is shown on stderr. Terminal stdout shows a readable summary, while pipes or `--json` produce machine-readable JSON. Results give the task, archive and full report locations. If GROMACS is installed, `grompp -maxwarn 0` runs automatically with the original minimization MDP; no MD is run. If it is not installed, the output clearly states that nothing was compiled.
 
 ```bash
-# 最近任务，无需记住中间文件路径
+# Most recent task; no need to remember intermediate paths
 charmm-gui-cli jobs
 charmm-gui-cli build-resume
 
-# 多任务时，也可指定任务目录
+# With several tasks, you can also name a task directory
 charmm-gui-cli build-resume /path/to/run
 
-# 默认后台运行，按需查看日志
+# Runs in the background by default; view the log as needed
 charmm-gui-cli build --name receptor-a --protein protein.pdb --ligand bound.sdf
 charmm-gui-cli jobs watch receptor-a
 ```
 
-建模默认在后台运行，任务只占当前目录下的 `./<任务名>/`，`--out DIR` 可指定其他位置，日志为该目录的 `run.log`；用 `jobs watch NAME` 跟踪，Ctrl-C 只退出查看。脚本和 Slurm 使用 `charmm-gui-cli --foreground build ...` 获取最终退出码。旧任务位置不迁移，`jobs` 仍通过全局索引查找。主要结果是：
+Modeling runs in the background by default. A task only occupies `./<task-name>/` in the current directory, `--out DIR` can select another location, and the log is `run.log` in that directory. Follow it with `jobs watch NAME`; Ctrl-C only exits the viewer. Scripts and Slurm use `charmm-gui-cli --foreground build ...` to obtain the final exit code. Locations of old tasks are not migrated; `jobs` still finds them through the global index. The main results are:
 
-- `charmm-gui.tgz`：完整 CHARMM-GUI 模型归档，仅保留一份。
-- `model/`：解压后的模型和模拟输入，仅保留一份。
-- `report.txt`：可直接阅读的验收结论；详细证据保存在 `.charmm-gui/results/validation.json`。
-- `inputs/`：实际使用的输入，`system-config.json` 区分 requested 和 applied 参数。
+- `charmm-gui.tgz`: the complete CHARMM-GUI model archive; only one copy is kept.
+- `model/`: the extracted model and simulation inputs; only one copy is kept.
+- `report.txt`: a directly readable acceptance result; detailed evidence is in `.charmm-gui/results/validation.json`.
+- `inputs/`: the inputs actually used; `system-config.json` separates requested and applied parameters.
 
-程序不会覆盖已有任务或删除原始结构。新任务的本地准备失败时，仅撤销本次创建的暂存内容，可修正后使用同名重新建模；远端任务、提交意图和未知 POST 不会因此被清除。报告缓存核对归档、实际模型、输入、配置和编译产物。升级后可查看历史报告及其原验收版本；显式重新验收使用当前版本。
+The program does not overwrite existing tasks or delete original structures. When the local preparation of a new task fails, only the staged content created by that run is withdrawn, and you can rebuild under the same name after fixing the problem; remote tasks, submission intents and unknown POSTs are not cleared because of this. The report cache verifies the archive, the actual model, inputs, configuration and compilation products. After an upgrade you can view historical reports with their original acceptance version; an explicit re-acceptance uses the current version.
 
-模型解压完成后才交付为 `model/`，中断可恢复。修改模型会使旧验收结论失效。新任务原地更新报告时，用户编辑过的 `report.txt` 和 `README.txt` 会先保存为 `.user-edited`（必要时带编号），再生成报告；这些备注不影响验收证据。修改过的模型、`inputs/system-config.json` 和已有独立导出副本仍不会被覆盖，需自行保留修改或导出到新的 `--to` 目录。
+The model is delivered as `model/` only after extraction is complete, so interruptions are recoverable. Modifying the model invalidates the old acceptance result. When the report of a new task is updated in place, user-edited `report.txt` and `README.txt` are first saved as `.user-edited` (numbered if necessary) before the reports are generated; these notes do not affect acceptance evidence. A modified model, `inputs/system-config.json` and existing separate exports are still not overwritten; keep your changes yourself or export to a new `--to` directory.
 
-等待循环默认轮询预算 6 小时，常规查询间隔 30 秒；`--max-wait` 和 `--interval` 可调整。同步 POST、退避和本地验收不受这个预算硬性打断，预算到时也不取消远端任务；使用 `jobs resume NAME` 继续同一任务。
+The wait loop has a default polling budget of 6 hours and a regular query interval of 30 seconds, adjustable with `--max-wait` and `--interval`. Synchronous POSTs, backoff and local acceptance are not hard-interrupted by this budget, and remote tasks are not canceled when it runs out; continue the same task with `jobs resume NAME`.
 
-后台启动返回码 0 只表示已启动；`jobs status NAME` 查看当前状态。前台模式返回码 0 也可能是 `--no-wait` 下的运行中状态。完整完成需看到 `state: validated`；2 表示错误或验证失败，130 表示中断或退出查看。
+Exit code 0 of a background launch only means that it started; `jobs status NAME` shows the current state. In foreground mode, exit code 0 may also be a running state under `--no-wait`. A full completion shows `state: validated`; 2 means an error or failed validation, and 130 means an interruption or leaving the viewer.
 
-`--wait/--no-wait` 是保留的兼容选项，常用帮助不再展示。它们与 `--foreground` 作用不同：`--no-wait` 只推进一轮，可能在建膜仍运行时返回，之后要显式 resume；不建议用它代替默认后台运行。`--foreground` 在默认等待模式下才适合脚本等待最终结果。
+`--wait/--no-wait` are retained compatibility options and no longer appear in the common help. They differ from `--foreground`: `--no-wait` advances only one round and may return while the membrane is still being built, after which an explicit resume is needed; it is not recommended as a substitute for the default background run. `--foreground` is suitable for scripts waiting for a final result only in the default waiting mode.
 
-## 6. 本地预检与恢复
+## 6. Local precheck and recovery
 
-推荐给预检命名，然后继续同一任务：
+We recommend naming the precheck and then continuing the same task:
 
 ```bash
-# 无需登录；默认创建 ./receptor-a/，也可加 --out DIR 指定任务目录
+# No login needed; creates ./receptor-a/ by default, or use --out DIR for the task directory
 charmm-gui-cli check --name receptor-a \
   --protein protein.pdb --ligand bound-ligand.sdf
 charmm-gui-cli jobs status receptor-a
@@ -207,15 +209,15 @@ charmm-gui-cli build --from-check receptor-a \
 charmm-gui-cli jobs watch receptor-a
 ```
 
-`inputs/` 保留实际准备的上传文件，`check.json` 和 `previews/` 可直接查看，日志位于 `run.log`，检查及请求证据位于隐藏的 `.charmm-gui/`。预检成功后不再依赖原始文件的位置；`build --from-check NAME` 或 `--from-check /path/to/task` 不重新转换化学结构或添加氢，也不会复制出另一套输入。移动时保留整个任务目录，再用 `jobs relink` 关联新位置。
+`inputs/` keeps the upload files actually prepared, `check.json` and `previews/` can be viewed directly, the log is `run.log`, and check and request evidence is in the hidden `.charmm-gui/`. After a successful precheck, the locations of the original files no longer matter; `build --from-check NAME` or `--from-check /path/to/task` does not reconvert the chemical structure or add hydrogens again, and does not copy out another set of inputs. When moving, keep the whole task directory, then link the new location with `jobs relink`.
 
-输入选择、配体姿势、氢处理及断链策略在预检时固定。接续时仅传建模参数，不混用 YAML、原始结构、`--hydrogens` 或输入处理选项；不能改任务名或输出目录。第一次 `build --from-check`（即使加了 `--dry-run`，或随后登录检查失败）就会固定膜、离子和末端等设置。相同设置可以重试；不同设置需要新任务。若直接 `jobs resume NAME`，会固定默认设置；需要自定义时先用 `build --from-check`。
+Input selection, ligand pose, hydrogen handling and the chain-break policy are fixed at precheck time. When continuing, pass only modeling parameters; do not mix in YAML, raw structures, `--hydrogens` or input-processing options, and the task name or output directory cannot be changed. The first `build --from-check` (even with `--dry-run`, or if the login check then fails) fixes the membrane, ion, terminus and other settings. The same settings can be retried; different settings need a new task. A direct `jobs resume NAME` fixes the default settings, so use `build --from-check` first if you need custom ones.
 
-预检失败或中断会保留命名任务及诊断，不静默重做或覆盖。修正原文件后使用新的任务名/目录重新预检；不要直接编辑封存的 `inputs/` 或隐藏证据。`jobs clean/restore` 可以可恢复地整理这类任务，但不会把失败预检变成可提交任务。建模前的 `jobs report` 只报告本地检查，预览也是输入结构，不是最终模型；取得最终模型后才可 `jobs export`。
+A failed or interrupted precheck keeps the named task and its diagnostics and is never silently redone or overwritten. After fixing the original files, precheck again with a new task name/directory; do not edit the sealed `inputs/` or hidden evidence directly. `jobs clean/restore` can recoverably tidy such tasks but does not turn a failed precheck into a submittable one. Before modeling, `jobs report` only reports the local check and previews show the input structure rather than the final model; `jobs export` is available only once the final model has been obtained.
 
-不指定 `check --name` 时，仍使用独立预检目录（默认 `charmm-gui-checks/<时间戳>/`）；这种旧式预检不能用 `--from-check` 接续。YAML、batch、sweep 仍走各自已有的准备/恢复流程，暂不支持把独立预检作为输入引用。
+Without `check --name`, the separate precheck directory is still used (default `charmm-gui-checks/<timestamp>/`); such a legacy precheck cannot be continued with `--from-check`. YAML, batch and sweep still use their own preparation/recovery workflows and do not yet support referencing a separate precheck as input.
 
-主链断裂默认阻断。明确接受独立片段时，给命名 `check` 加 `--split-chain-breaks`，后续 `build --from-check` 自动继承，不重复传该选项。若分别运行独立的 `check` 和直接 `build`，则两者都需显式声明；配置文件用 `input_options.split_chain_breaks: true`。先查看生成的链标识，再设置逐片段末端；这不会补齐缺失片段。详见[片段设置](ADVANCED.md#显式分离主链断裂)。
+Backbone breaks are blocked by default. To explicitly accept separate fragments, add `--split-chain-breaks` to a named `check`; a later `build --from-check` inherits it automatically, so do not pass it again. If you run a separate `check` and a direct `build`, both must declare it; configuration files use `input_options.split_chain_breaks: true`. Look at the generated chain identifiers first, then set the per-fragment termini; missing segments are not filled in. See [fragment settings](ADVANCED.md#explicitly-separating-backbone-breaks).
 
 ```bash
 charmm-gui-cli build \
@@ -224,36 +226,36 @@ charmm-gui-cli login
 charmm-gui-cli build-resume
 ```
 
-`--dry-run` 不上传，保存准备好的本地任务。之后恢复会提交该任务，不需要重新处理输入。
+`--dry-run` does not upload and saves the prepared local task. A later resume submits that task without reprocessing the inputs.
 
-遇到登录过期：`login` 后 `build-resume`。遇到写请求响应不确定，程序保留提交意图，不盲目重发以免产生重复任务；此类异常可能仍需人工核对远端任务，不能保证所有网站异常都自动恢复。
+If the login has expired, run `login`, then `build-resume`. If a write request has an uncertain response, the program keeps the submission intent and does not blindly resend it, to avoid creating duplicate tasks. Such cases may still need a manual check of the remote task; automatic recovery from every website error cannot be guaranteed.
 
-## 使用配置文件建模
+## Building with a configuration file
 
-不想每次输入膜组成、盐浓度等参数时，可使用 [默认 YAML 模板](../examples/default-build.yaml)。先复制或下载到自己的项目目录，命名为 `system.yaml`，修改 `protein`、`ligand` 路径及模型参数，再运行：
+If you do not want to enter the membrane composition, salt concentration and other parameters each time, use the [default YAML template](../examples/default-build.yaml). Copy or download it to your own project directory as `system.yaml`, edit the `protein` and `ligand` paths and the modeling parameters, then run:
 
 ```bash
-# 只做本地准备，成功后再继续同一任务
-charmm-gui-cli --lang zh build system.yaml --name receptor-a --dry-run
+# Prepare locally only; continue the same task once it succeeds
+charmm-gui-cli --lang en build system.yaml --name receptor-a --dry-run
 charmm-gui-cli login
 charmm-gui-cli jobs resume receptor-a
 ```
 
-若不需要分步检查，登录后直接使用 `charmm-gui-cli build system.yaml --name receptor-a`；两种方式二选一。相对结构路径以 YAML 所在目录为准。上层 POPC:POPE = 7:3 写为 `upper: "POPC:POPE=7:3"`，下层单独配置。
+If you do not need a separate check, log in and run `charmm-gui-cli build system.yaml --name receptor-a` directly; choose one of the two. Relative structure paths are resolved against the YAML file's directory. An upper leaflet of POPC:POPE = 7:3 is written `upper: "POPC:POPE=7:3"`; the lower leaflet is configured separately.
 
-任务创建后恢复使用保存的配置，修改原 YAML 不会改变该任务；需要另一组参数时使用新任务名。配置不能与直接结构/模型选项混用，`--name`、`--out` 等运行选项仍放在命令中。原 0.5.2 源包尚无该模板，可以单独下载；下载位置、完整配置、参数说明及恢复步骤见 [配置文件建模教程](ADVANCED.md#用-yaml-配置文件建模)。
+After a task is created, resuming uses the saved configuration, and editing the original YAML does not change that task; use a new task name for another set of parameters. The configuration cannot be mixed with direct structure/model options, and run options such as `--name` and `--out` still go on the command line. The original 0.5.2 source package does not include this template, but it can be downloaded separately. For download locations, a complete configuration, parameter descriptions and recovery steps, see the [configuration file tutorial](ADVANCED.md#building-with-a-yaml-configuration-file).
 
-## 7. 科学验证边界与已完成测试
+## 7. Scientific validation scope and completed tests
 
-底层真实测试已完成 CrtW–β-carotene、POPC、KCl 0.10 M 建模：367489 原子、942 POPC、78620 水、143 K⁺ 和 144 Cl⁻；配体 40 个重原子及完整连接图保留，最终蛋白拟合后的配体 RMSD 0.308 Å，GROMACS 2024.4 `grompp -maxwarn 0` 通过。盐条件错误的旧模型被正确拒绝。
+The underlying real tests built CrtW–β-carotene with POPC and 0.10 M KCl: 367489 atoms, 942 POPC, 78620 waters, 143 K⁺ and 144 Cl⁻. The ligand's 40 heavy atoms and full connectivity graph were preserved, the ligand RMSD after fitting the final protein was 0.308 Å, and GROMACS 2024.4 `grompp -maxwarn 0` passed. An old model with the wrong salt conditions was correctly rejected.
 
-原始复合物直接建模复测也已完成。0.4.0 对两份独立真实归档完成叶层、参数评分、CHARMM 日志和 GROMACS 验收；批次复用两份已完成归档的恢复验收也通过。详见 [测试记录](TESTING.md)。
+A repeat test building directly from the original complex has also been completed. Version 0.4.0 completed leaflet, parameter-score, CHARMM-log and GROMACS acceptance for two independent real archives, and recovery acceptance of a batch reusing two completed archives also passed. See the [test record](TESTING.md).
 
-**验证通过不是生产模拟认证。** 服务器短最小化仍有 bent-improper 警告，未证明充分收敛或平衡。本次输出使用 HMR、生产 MDP 为 4 fs 和 303.15 K；这些不是本工具保证不变的默认值。需审查质子化、取向、配体参数、质量重分配、约束和完整平衡流程。报告始终保留 `scientific_correctness_verified: false`。
+**Passing validation is not certification for production simulation.** The server's short minimization still gives bent-improper warnings and has not been shown to be adequately converged or equilibrated. This output uses HMR, a 4 fs production MDP and 303.15 K; these are not defaults this tool guarantees to keep. Review protonation, orientation, ligand parameters, mass repartitioning, constraints and the complete equilibration workflow. Reports always keep `scientific_correctness_verified: false`.
 
-证据和兼容性修复见 [RESEARCH.md](../RESEARCH.md)。测试记录、目录清单及发布验收见 [docs/TESTING.md](TESTING.md)。
+For evidence and compatibility fixes, see [RESEARCH.md](../RESEARCH.md). For the test record, file manifest and release acceptance, see [docs/TESTING.md](TESTING.md).
 
-## 8. 开发者与高级用法
+## 8. Developers and advanced usage
 
 ```bash
 python -m pip install -e '.[chem]'
@@ -261,17 +263,18 @@ python -m unittest discover -s tests -v
 python3 scripts/build_release.py --out dist/new-release
 ```
 
-YAML、官方 token、自定义会话、已准备 job ID 及低层诊断见 [docs/ADVANCED.md](ADVANCED.md)。发布包不含私有 CrtW PDB，因此依赖该文件的集成测试会明确跳过；合成数据测试继续运行。
+For YAML, official tokens, custom sessions, prepared job IDs and low-level diagnostics, see [docs/ADVANCED.md](ADVANCED.md). Release packages do not contain the private CrtW PDB, so integration tests that depend on it are explicitly skipped; tests on synthetic data still run.
 
-命名任务、错误分类及恢复操作见 [恢复说明](RECOVERY.md)；多体系清单、并发和汇总见 [批量建模](BATCH.md)。
+For named tasks, error categories and recovery, see [recovery](RECOVERY.md); for multi-system manifests, concurrency and summaries, see [batch modeling](BATCH.md).
 
 ```text
-charmm_gui_cli/   CLI、输入化学、认证、HTTP/API、任务管理、验证
-tests/            离线回归测试
-scripts/          用户级安装与白名单发布构建
-install.sh        一键安装入口
-docs/             安装、高级用法、完整性及测试说明
-examples/         高级 YAML 示例
-README.md         从安装到建模的主手册
-RESEARCH.md       接口调研及真实建模证据
+charmm_gui_cli/   CLI, input chemistry, authentication, HTTP/API, task management, validation
+tests/            offline regression tests
+scripts/          user-level installation and allowlisted release builds
+install.sh        one-command installation entry point
+docs/             installation, advanced usage, completeness and testing guides (English and Chinese)
+examples/         advanced YAML examples
+README.md         main guide in English
+README.zh-CN.md   main guide in Chinese
+RESEARCH.md       interface research and evidence from real modeling
 ```

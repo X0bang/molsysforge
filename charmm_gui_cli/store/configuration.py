@@ -73,6 +73,9 @@ def composition(value, *, allow_unknown=False):
             candidates = ", ".join(get_close_matches(name.upper(), sorted(KNOWN_LIPIDS), n=4)) or "POPC, POPE"
             raise ToolError(key="config.unknown_lipid", params={"name": name, "candidates": candidates},
                             next_step=t("config.lipid_next"))
+    if any(not amount.isascii() or "_" in amount for amount in amounts):
+        # Python reads 1_0 or full-width digits that the server may not.
+        raise ToolError(key="config.lipid_numeric", next_step=t("config.lipid_next"))
     try:
         for amount in amounts:
             number(float(amount), "Lipid ratio", positive=True)

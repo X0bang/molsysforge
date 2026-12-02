@@ -20,7 +20,7 @@ import requests
 
 from charmm_gui_cli.store.auth import ToolError, atomic_json, atomic_write, recovery_guidance
 from charmm_gui_cli.remote.api import AuthError, SubmissionUnknown
-from charmm_gui_cli.remote.http_retry import request as request_with_retry, retry_delay, transient_exception, RETRY_STATUSES
+from charmm_gui_cli.remote.http_retry import new_session, request as request_with_retry, retry_delay, transient_exception, RETRY_STATUSES
 from charmm_gui_cli.locales.i18n import t, MESSAGES
 from charmm_gui_cli.presentation.progress import official_links, CONSOLE_LOCK, clear_line
 
@@ -179,7 +179,7 @@ class WebClient:
             raise ToolError(key="web.timeout_invalid", next_step="charmm-gui-cli build -h")
         self.post_timeout = post_timeout
         self.heartbeat_interval = heartbeat_interval
-        self.session = session or requests.Session()
+        self.session = session or new_session()
         self.cookie_path = Path(cookie_path) if cookie_path else None
         self.renewer = None
         self.session.headers.update({"User-Agent": "charmm-gui-cli/0.2 (Python requests; research workflow)"})
@@ -232,6 +232,7 @@ class WebClient:
 
     def _request_once(self, method, target, **kwargs):
         url = urljoin(WEB_BASE, target)
+        submitted = method.upper() not in ("GET", "HEAD")
         for _ in range(6):
             parsed = urlparse(url)
             if (parsed.scheme != "https" or parsed.netloc.lower() not in
@@ -248,7 +249,14 @@ class WebClient:
                                 category="transient_network" if transient_exception(exc) else "transport_error",
                                 retryable=transient_exception(exc),
                                 next_step=recovery_guidance("transient_network" if transient_exception(exc) else "transport_error")) from None
-            self.save_cookies()
+            try:
+                self.save_cookies()
+            except (ToolError, OSError):
+                # A received POST response (and its job ID) must reach the
+                # caller's record even if the session file cannot be updated.
+                if not submitted:
+                    raise
+                print(t("session.cookies_unsaved"), file=sys.stderr, flush=True)
             if result.is_redirect:
                 if result.status_code in (307, 308) and method.upper() not in ("GET", "HEAD"):
                     result.close()
@@ -284,7 +292,13 @@ class WebClient:
             raise ToolError("Cannot identify the website login form.")
         pairs = [(key, value) for key, value in form_data(form) if key not in ("email", "password")]
         pairs.extend([("email", email), ("password", password)])
-        result = self.request("POST", urljoin(page.url, form.get("action") or page.url), data=pairs)
+        try:
+            result = self.request("POST", urljoin(page.url, form.get("action") or page.url), data=pairs)
+        except SubmissionUnknown as exc:
+            # Logging in submits no modeling job; keep only the transport cause.
+            category = exc.cause_category or "transport_error"
+            raise ToolError(key="session.login_network", category=category, retryable=category.startswith("transient"),
+                            next_step="charmm-gui-cli login") from None
         if soup_for(result.text).select_one('form input[type="password"]') or "logout" not in result.text.lower():
             raise AuthError("Website login was not confirmed; the account may require validation or additional login steps.")
         self.save_cookies()

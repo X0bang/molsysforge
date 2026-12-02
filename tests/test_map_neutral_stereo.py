@@ -16,7 +16,7 @@ class MapNeutralStereoTests(unittest.TestCase):
         from rdkit import Chem
         from rdkit.Chem import AllChem
         self.Chem, self.AllChem = Chem, AllChem
-        self.root = Path(tempfile.mkdtemp(prefix='cgui-map-neutral-stereo-'))
+        self.root = Path(tempfile.mkdtemp(prefix='cgui-map-neutral-stereo-')).resolve()
 
     def molecule(self, smiles):
         mol = self.Chem.AddHs(self.Chem.MolFromSmiles(smiles))

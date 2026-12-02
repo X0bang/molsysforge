@@ -81,7 +81,8 @@ def _options(raw, base, *, partial=False):
             result[key] = str((base / Path(value).expanduser()).resolve())
     for key in ("upper", "lower"):
         if key in result:
-            composition(result[key])
+            # Partial sections are rechecked after merging with the opt-in.
+            composition(result[key], allow_unknown=partial or result.get("allow_unknown_lipids", False))
     choices = {"salt": ("KCl", "NaCl"), "hydrogens": ("add_missing", "preserve"),
                "orientation": ("ppm", "prepared")}
     for key, allowed in choices.items():
@@ -139,7 +140,7 @@ def load_batch(path):
     defaults = adapter(raw.get("defaults", {}), path.parent)
     if not isinstance(raw.get("jobs"), list) or not raw["jobs"]:
         raise ToolError("Batch jobs must be a nonempty list.")
-    jobs, names = [], set()
+    jobs, names, folded = [], set(), set()
     for raw_job in raw["jobs"]:
         if not isinstance(raw_job, dict):
             raise ToolError(key="batch.jobs_invalid", next_step="charmm-gui-cli batch -h")
@@ -148,7 +149,10 @@ def load_batch(path):
             raise ToolError("Batch names must be 1-64 ASCII letters/digits, dots, underscores or hyphens, starting with a letter/digit.")
         if name in names:
             raise ToolError("Batch job names must be unique.")
+        if name.casefold() in folded:
+            raise ToolError(key="batch.names_case", params={"name": name}, next_step="charmm-gui-cli batch -h")
         names.add(name)
+        folded.add(name.casefold())
         override = adapter({k: v for k, v in raw_job.items() if k != "name"}, path.parent)
         base_defaults = {**DEFAULTS, "hydrogens": "preserve"} if raw["version"] == 2 else DEFAULTS
         options = {**base_defaults, **defaults, **override}
@@ -262,6 +266,11 @@ def initialize(config_path, directory, *, register=True, progress=None, name=Non
 def _task_directory(job):
     """Retained completed children keep their original row path and UUID."""
     from ..store.quarantine import resolve_directory
+    if ('task_id' not in job and not job.get('started') and not job.get('source_job_id') and not job.get('build_job_id')
+            and job['state'] in ('pending', 'preparing_local', 'local_failed')):
+        # A row that never produced a task cannot own an older quarantined one
+        # that merely used the same path.
+        return Path(job['directory'])
     retained = resolve_directory(job['directory'], job.get('task_id'))
     if retained is not None:
         if retained != Path(job['directory']).resolve():
@@ -320,6 +329,10 @@ def _prepare_entries(directory, manifest, *, progress=None):
                 check_local_adoption(output, complete, _prepared_options(requested),
                     next_step=t('fragment.adoption_next', command=command))
                 _task_store.assign_name(output, _named_job(directory, job["name"]))
+                from ..store.discovery import task_id
+                identifier = task_id(output)
+                if identifier is not None:
+                    job['task_id'] = identifier
                 job["state"] = "inputs_ready"
                 if manifest["config"].get("reuse_preparation"):
                     from charmm_gui_cli.pipeline.sweep import seal_preparation
@@ -667,12 +680,14 @@ def advance(directory, *, max_active=1, submit_interval=30, wait=True, interval=
             _retry_local(directory, manifest)
         completed_at = (manifest.get("finished_at") or manifest.get("updated_at")) if manifest["state"] == "complete" else None
         manifest["state"] = "running"
+        stuck = set()  # Rows needing inspection; attempted once per invocation.
         while True:
             if time.monotonic() >= deadline:
                 manifest["state"] = ("waiting_network" if any(j["state"] == "waiting_network" for j in manifest["jobs"]) else
                                      "archive_preparing" if any(j["state"] == "archive_preparing" for j in manifest["jobs"]) else "waiting")
                 _save(directory, manifest)
-                return _summary(directory, manifest), 2 if manifest["state"] in ("waiting_network", "archive_preparing") else 0
+                failed = any(j["state"] in TERMINAL - {"validated"} for j in manifest["jobs"])
+                return _summary(directory, manifest), 2 if failed or manifest["state"] in ("waiting_network", "archive_preparing") else 0
             if any(j["state"] in ("pending", "preparing_local") for j in manifest["jobs"]):
                 _prepare(directory, manifest, progress=progress)
             _register_children(directory, manifest)
@@ -694,6 +709,9 @@ def advance(directory, *, max_active=1, submit_interval=30, wait=True, interval=
                 if job["state"] in TERMINAL:
                     continue
                 if job["state"] in ("preparing_local", "waiting_index"):
+                    continue
+                if job["name"] in stuck:
+                    job["state"] = "blocked"  # Keeps its slot; others continue.
                     continue
                 if job.get("reuse_waiting"):
                     continue
@@ -772,12 +790,19 @@ def advance(directory, *, max_active=1, submit_interval=30, wait=True, interval=
                 if job["state"] in TERMINAL:
                     active -= 1
                 _save(directory, manifest)
-                if job["state"] == "blocked" or (not wait and job["state"] in ("waiting_network", "archive_preparing")):
+                if job["state"] == "blocked":
+                    stuck.add(job["name"])
+                    if job.get("error_category") == "submission_unknown":
+                        break
+                if (not wait and job["state"] in ("waiting_network", "archive_preparing")):
                     break
             if all(j["state"] in TERMINAL for j in manifest["jobs"]):
                 manifest["state"] = "complete"
                 manifest["finished_at"] = completed_at or now()
-            elif any(j["state"] == "blocked" for j in manifest["jobs"]):
+            elif any(j["state"] == "blocked" for j in manifest["jobs"]) and (
+                    not wait or any(j["state"] == "blocked" and j.get("error_category") == "submission_unknown" for j in manifest["jobs"])
+                    or not any(j["state"] not in TERMINAL and j["name"] not in stuck and not j.get("reuse_waiting")
+                               and (j.get("started") or active < max_active) for j in manifest["jobs"])):
                 manifest["state"] = "paused_inspection"
             elif network_waiting and (not wait or time.monotonic() >= deadline):
                 manifest["state"] = "waiting_network" if any(j["state"] == "waiting_network" for j in manifest["jobs"]) else "archive_preparing"

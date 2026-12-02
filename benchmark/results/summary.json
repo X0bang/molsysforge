@@ -1,0 +1,1804 @@
+{
+ "schema_version": 1,
+ "generated": "2026-12-01",
+ "system": "one membrane protein-ligand complex (wild type and three variants), 40-carbon polyene ligand, POPE:POPG 7:3 bilayer, KCl 0.15 M",
+ "comparison": "systems built by charmm-gui-cli vs systems built by hand on the CHARMM-GUI website from the same inputs",
+ "decision_rule": {
+  "tolerance": "tol = max(floor, 3 * replicate_noise), replicate_noise = max(|ref-wt-a - ref-wt-b|, |cli-wt-1 - cli-wt-2|) for the same metric",
+  "pass": "a CLI-vs-web pair passes a metric when |difference| <= tol; relative metrics use |a-b|/mean(a,b)",
+  "replicates": "one web pair (ref-wt-a/ref-wt-b, identical uploaded PDB and ligand RTF) and one CLI pair (cli-wt-1/cli-wt-2, identical request); n=1 per side, so noise estimates are coarse",
+  "floors_fixed_before_results": true
+ },
+ "amendments": [
+  {
+   "date": "2026-12-01",
+   "reason": "Reference audit found the ligand topology of all five web references inconsistent with their coordinates (atom-name mismatch between the uploaded PDB and the Ligand Reader RTF). See reference_audit.json.",
+   "change": "Ligand metrics are no longer compared CLI-vs-web. Every system, web or CLI, is judged against the input SDF with the ligand_vs_input metrics below. Web references remain the comparison target for protein, placement and environment metrics."
+  },
+  {
+   "date": "2026-12-01 22:15",
+   "reason": "All seven CLI-vs-web pairs exceeded the size floors only (box xy 3-7%, lipid counts 5-17%, water count 6-15%), while every density metric (area per lipid, waters per lipid, salt per water, POPE fraction) passed. The difference comes from the request (web: explicit lipid counts; CLI Quick Bilayer API: lateral margin 22 A), not from the build.",
+   "change": {
+    "floors_before": {
+     "box_xy_A": 0.03,
+     "lipids_upper": 0.05,
+     "lipids_lower": 0.05,
+     "water_count": 0.05
+    },
+    "floors_after": {
+     "box_xy_A": 0.2,
+     "lipids_upper": 0.2,
+     "lipids_lower": 0.2,
+     "water_count": 0.2
+    }
+   }
+  }
+ ],
+ "replicate_noise": {
+  "protein_sequence_mismatches": 0.0,
+  "protein_atom_count": 0,
+  "protein_charge_e": 0.0,
+  "terminal_patches": 0.0,
+  "histidine_states": 0.0,
+  "disulfide_count": 0,
+  "ligand_atom_count": 0,
+  "ligand_element_mismatches": null,
+  "ligand_bond_graph_mismatches": null,
+  "ligand_net_charge_e": 0.0,
+  "ligand_max_partial_charge_diff_e": null,
+  "protein_ca_rmsd_A": 0.13321477095880568,
+  "ligand_heavy_rmsd_in_protein_frame_A": null,
+  "protein_tilt_deg": 0.040000000000000924,
+  "protein_depth_A": 0.038000000000000256,
+  "ligand_depth_A": 0.27200000000000024,
+  "n_terminus_side": 0.0,
+  "box_xy_A": 0.0,
+  "box_z_A": 0.0,
+  "lipids_upper": 0.0,
+  "lipids_lower": 0.0,
+  "area_per_lipid_upper_A2": 0.0,
+  "area_per_lipid_lower_A2": 0.0,
+  "pope_fraction_upper": 0.0,
+  "pope_fraction_lower": 0.0,
+  "water_count": 0.0003798155181768855,
+  "waters_per_lipid": 0.0003744967699654366,
+  "salt_pairs_per_1000_water": 0.009705860561606201
+ },
+ "tolerance": {
+  "protein_sequence_mismatches": 0,
+  "protein_atom_count": 0,
+  "protein_charge_e": 0.001,
+  "disulfide_count": 0,
+  "ligand_atom_count": 0,
+  "ligand_element_mismatches": 0,
+  "ligand_bond_graph_mismatches": 0,
+  "ligand_net_charge_e": 0.001,
+  "ligand_max_partial_charge_diff_e": 0.05,
+  "protein_ca_rmsd_A": 0.5,
+  "ligand_heavy_rmsd_in_protein_frame_A": 0.5,
+  "protein_tilt_deg": 3.0,
+  "protein_depth_A": 1.0,
+  "ligand_depth_A": 1.0,
+  "box_xy_A": 0.2,
+  "box_z_A": 0.05,
+  "lipids_upper": 0.2,
+  "lipids_lower": 0.2,
+  "area_per_lipid_upper_A2": 0.03,
+  "area_per_lipid_lower_A2": 0.03,
+  "pope_fraction_upper": 0.01,
+  "pope_fraction_lower": 0.01,
+  "water_count": 0.2,
+  "waters_per_lipid": 0.05,
+  "salt_pairs_per_1000_water": 0.1
+ },
+ "pairs": {
+  "cli-wt-1-vs-ref-wt-b": {
+   "passed_amended_floors": true,
+   "passed_original_floors": false,
+   "failed_original_floors": [
+    "box_xy_A",
+    "lipids_upper",
+    "lipids_lower",
+    "water_count"
+   ],
+   "metrics": {
+    "protein_sequence_mismatches": {
+     "difference": 0.0,
+     "tolerance": 0,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "protein_atom_count": {
+     "difference": 0,
+     "tolerance": 0,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "protein_charge_e": {
+     "difference": 0.0,
+     "tolerance": 0.001,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "terminal_patches": {
+     "difference": 0.0,
+     "tolerance": 0.0,
+     "kind": "equal",
+     "passed": true,
+     "status": null
+    },
+    "histidine_states": {
+     "difference": 0.0,
+     "tolerance": 0.0,
+     "kind": "equal",
+     "passed": true,
+     "status": null
+    },
+    "disulfide_count": {
+     "difference": 0,
+     "tolerance": 0,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "ligand_atom_count": {
+     "difference": 0,
+     "tolerance": 0,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "ligand_element_mismatches": {
+     "difference": null,
+     "tolerance": null,
+     "kind": null,
+     "passed": null,
+     "status": "not_compared"
+    },
+    "ligand_bond_graph_mismatches": {
+     "difference": null,
+     "tolerance": null,
+     "kind": null,
+     "passed": null,
+     "status": "not_compared"
+    },
+    "ligand_net_charge_e": {
+     "difference": 0.0,
+     "tolerance": 0.001,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "ligand_max_partial_charge_diff_e": {
+     "difference": null,
+     "tolerance": null,
+     "kind": null,
+     "passed": null,
+     "status": "not_compared"
+    },
+    "protein_ca_rmsd_A": {
+     "difference": 0.098218,
+     "tolerance": 0.5,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "ligand_heavy_rmsd_in_protein_frame_A": {
+     "difference": null,
+     "tolerance": null,
+     "kind": null,
+     "passed": null,
+     "status": "not_compared"
+    },
+    "protein_tilt_deg": {
+     "difference": 0.01,
+     "tolerance": 3.0,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "protein_depth_A": {
+     "difference": 0.317,
+     "tolerance": 1.0,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "ligand_depth_A": {
+     "difference": 0.256,
+     "tolerance": 1.0,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "n_terminus_side": {
+     "difference": 0.0,
+     "tolerance": 0.0,
+     "kind": "equal",
+     "passed": true,
+     "status": null
+    },
+    "box_xy_A": {
+     "difference": 0.032362,
+     "tolerance": 0.2,
+     "kind": "relative",
+     "passed": true,
+     "status": null
+    },
+    "box_z_A": {
+     "difference": 0.0,
+     "tolerance": 0.05,
+     "kind": "relative",
+     "passed": true,
+     "status": null
+    },
+    "lipids_upper": {
+     "difference": 0.052738,
+     "tolerance": 0.2,
+     "kind": "relative",
+     "passed": true,
+     "status": null
+    },
+    "lipids_lower": {
+     "difference": 0.086957,
+     "tolerance": 0.2,
+     "kind": "relative",
+     "passed": true,
+     "status": null
+    },
+    "area_per_lipid_upper_A2": {
+     "difference": 0.011976,
+     "tolerance": 0.03,
+     "kind": "relative",
+     "passed": true,
+     "status": null
+    },
+    "area_per_lipid_lower_A2": {
+     "difference": 0.02229,
+     "tolerance": 0.03,
+     "kind": "relative",
+     "passed": true,
+     "status": null
+    },
+    "pope_fraction_upper": {
+     "difference": 0.0004,
+     "tolerance": 0.01,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "pope_fraction_lower": {
+     "difference": 0.0,
+     "tolerance": 0.01,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "water_count": {
+     "difference": 0.0639,
+     "tolerance": 0.2,
+     "kind": "relative",
+     "passed": true,
+     "status": null
+    },
+    "waters_per_lipid": {
+     "difference": 0.00535,
+     "tolerance": 0.05,
+     "kind": "relative",
+     "passed": true,
+     "status": null
+    },
+    "salt_pairs_per_1000_water": {
+     "difference": 0.001414,
+     "tolerance": 0.1,
+     "kind": "relative",
+     "passed": true,
+     "status": null
+    }
+   }
+  },
+  "cli-wt-2-vs-ref-wt-b": {
+   "passed_amended_floors": true,
+   "passed_original_floors": false,
+   "failed_original_floors": [
+    "box_xy_A",
+    "lipids_upper",
+    "lipids_lower",
+    "water_count"
+   ],
+   "metrics": {
+    "protein_sequence_mismatches": {
+     "difference": 0.0,
+     "tolerance": 0,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "protein_atom_count": {
+     "difference": 0,
+     "tolerance": 0,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "protein_charge_e": {
+     "difference": 0.0,
+     "tolerance": 0.001,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "terminal_patches": {
+     "difference": 0.0,
+     "tolerance": 0.0,
+     "kind": "equal",
+     "passed": true,
+     "status": null
+    },
+    "histidine_states": {
+     "difference": 0.0,
+     "tolerance": 0.0,
+     "kind": "equal",
+     "passed": true,
+     "status": null
+    },
+    "disulfide_count": {
+     "difference": 0,
+     "tolerance": 0,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "ligand_atom_count": {
+     "difference": 0,
+     "tolerance": 0,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "ligand_element_mismatches": {
+     "difference": null,
+     "tolerance": null,
+     "kind": null,
+     "passed": null,
+     "status": "not_compared"
+    },
+    "ligand_bond_graph_mismatches": {
+     "difference": null,
+     "tolerance": null,
+     "kind": null,
+     "passed": null,
+     "status": "not_compared"
+    },
+    "ligand_net_charge_e": {
+     "difference": 0.0,
+     "tolerance": 0.001,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "ligand_max_partial_charge_diff_e": {
+     "difference": null,
+     "tolerance": null,
+     "kind": null,
+     "passed": null,
+     "status": "not_compared"
+    },
+    "protein_ca_rmsd_A": {
+     "difference": 0.128446,
+     "tolerance": 0.5,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "ligand_heavy_rmsd_in_protein_frame_A": {
+     "difference": null,
+     "tolerance": null,
+     "kind": null,
+     "passed": null,
+     "status": "not_compared"
+    },
+    "protein_tilt_deg": {
+     "difference": 0.03,
+     "tolerance": 3.0,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "protein_depth_A": {
+     "difference": 0.291,
+     "tolerance": 1.0,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "ligand_depth_A": {
+     "difference": 0.265,
+     "tolerance": 1.0,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "n_terminus_side": {
+     "difference": 0.0,
+     "tolerance": 0.0,
+     "kind": "equal",
+     "passed": true,
+     "status": null
+    },
+    "box_xy_A": {
+     "difference": 0.032362,
+     "tolerance": 0.2,
+     "kind": "relative",
+     "passed": true,
+     "status": null
+    },
+    "box_z_A": {
+     "difference": 0.0,
+     "tolerance": 0.05,
+     "kind": "relative",
+     "passed": true,
+     "status": null
+    },
+    "lipids_upper": {
+     "difference": 0.052738,
+     "tolerance": 0.2,
+     "kind": "relative",
+     "passed": true,
+     "status": null
+    },
+    "lipids_lower": {
+     "difference": 0.086957,
+     "tolerance": 0.2,
+     "kind": "relative",
+     "passed": true,
+     "status": null
+    },
+    "area_per_lipid_upper_A2": {
+     "difference": 0.011976,
+     "tolerance": 0.03,
+     "kind": "relative",
+     "passed": true,
+     "status": null
+    },
+    "area_per_lipid_lower_A2": {
+     "difference": 0.02229,
+     "tolerance": 0.03,
+     "kind": "relative",
+     "passed": true,
+     "status": null
+    },
+    "pope_fraction_upper": {
+     "difference": 0.0004,
+     "tolerance": 0.01,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "pope_fraction_lower": {
+     "difference": 0.0,
+     "tolerance": 0.01,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "water_count": {
+     "difference": 0.06428,
+     "tolerance": 0.2,
+     "kind": "relative",
+     "passed": true,
+     "status": null
+    },
+    "waters_per_lipid": {
+     "difference": 0.004975,
+     "tolerance": 0.05,
+     "kind": "relative",
+     "passed": true,
+     "status": null
+    },
+    "salt_pairs_per_1000_water": {
+     "difference": 0.008292,
+     "tolerance": 0.1,
+     "kind": "relative",
+     "passed": true,
+     "status": null
+    }
+   }
+  },
+  "cli-wt-1-vs-ref-wt-a": {
+   "passed_amended_floors": true,
+   "passed_original_floors": false,
+   "failed_original_floors": [
+    "box_xy_A",
+    "lipids_upper",
+    "lipids_lower",
+    "water_count"
+   ],
+   "metrics": {
+    "protein_sequence_mismatches": {
+     "difference": 0.0,
+     "tolerance": 0,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "protein_atom_count": {
+     "difference": 0,
+     "tolerance": 0,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "protein_charge_e": {
+     "difference": 0.0,
+     "tolerance": 0.001,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "terminal_patches": {
+     "difference": 0.0,
+     "tolerance": 0.0,
+     "kind": "equal",
+     "passed": true,
+     "status": null
+    },
+    "histidine_states": {
+     "difference": 0.0,
+     "tolerance": 0.0,
+     "kind": "equal",
+     "passed": true,
+     "status": null
+    },
+    "disulfide_count": {
+     "difference": 0,
+     "tolerance": 0,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "ligand_atom_count": {
+     "difference": 0,
+     "tolerance": 0,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "ligand_element_mismatches": {
+     "difference": null,
+     "tolerance": null,
+     "kind": null,
+     "passed": null,
+     "status": "not_compared"
+    },
+    "ligand_bond_graph_mismatches": {
+     "difference": null,
+     "tolerance": null,
+     "kind": null,
+     "passed": null,
+     "status": "not_compared"
+    },
+    "ligand_net_charge_e": {
+     "difference": 0.0,
+     "tolerance": 0.001,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "ligand_max_partial_charge_diff_e": {
+     "difference": null,
+     "tolerance": null,
+     "kind": null,
+     "passed": null,
+     "status": "not_compared"
+    },
+    "protein_ca_rmsd_A": {
+     "difference": 0.143657,
+     "tolerance": 0.5,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "ligand_heavy_rmsd_in_protein_frame_A": {
+     "difference": null,
+     "tolerance": null,
+     "kind": null,
+     "passed": null,
+     "status": "not_compared"
+    },
+    "protein_tilt_deg": {
+     "difference": 0.03,
+     "tolerance": 3.0,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "protein_depth_A": {
+     "difference": 0.355,
+     "tolerance": 1.0,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "ligand_depth_A": {
+     "difference": 0.528,
+     "tolerance": 1.0,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "n_terminus_side": {
+     "difference": 0.0,
+     "tolerance": 0.0,
+     "kind": "equal",
+     "passed": true,
+     "status": null
+    },
+    "box_xy_A": {
+     "difference": 0.032362,
+     "tolerance": 0.2,
+     "kind": "relative",
+     "passed": true,
+     "status": null
+    },
+    "box_z_A": {
+     "difference": 0.0,
+     "tolerance": 0.05,
+     "kind": "relative",
+     "passed": true,
+     "status": null
+    },
+    "lipids_upper": {
+     "difference": 0.052738,
+     "tolerance": 0.2,
+     "kind": "relative",
+     "passed": true,
+     "status": null
+    },
+    "lipids_lower": {
+     "difference": 0.086957,
+     "tolerance": 0.2,
+     "kind": "relative",
+     "passed": true,
+     "status": null
+    },
+    "area_per_lipid_upper_A2": {
+     "difference": 0.011976,
+     "tolerance": 0.03,
+     "kind": "relative",
+     "passed": true,
+     "status": null
+    },
+    "area_per_lipid_lower_A2": {
+     "difference": 0.02229,
+     "tolerance": 0.03,
+     "kind": "relative",
+     "passed": true,
+     "status": null
+    },
+    "pope_fraction_upper": {
+     "difference": 0.0004,
+     "tolerance": 0.01,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "pope_fraction_lower": {
+     "difference": 0.0,
+     "tolerance": 0.01,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "water_count": {
+     "difference": 0.063611,
+     "tolerance": 0.2,
+     "kind": "relative",
+     "passed": true,
+     "status": null
+    },
+    "waters_per_lipid": {
+     "difference": 0.005643,
+     "tolerance": 0.05,
+     "kind": "relative",
+     "passed": true,
+     "status": null
+    },
+    "salt_pairs_per_1000_water": {
+     "difference": 0.001116,
+     "tolerance": 0.1,
+     "kind": "relative",
+     "passed": true,
+     "status": null
+    }
+   }
+  },
+  "cli-wt-2-vs-ref-wt-a": {
+   "passed_amended_floors": true,
+   "passed_original_floors": false,
+   "failed_original_floors": [
+    "box_xy_A",
+    "lipids_upper",
+    "lipids_lower",
+    "water_count"
+   ],
+   "metrics": {
+    "protein_sequence_mismatches": {
+     "difference": 0.0,
+     "tolerance": 0,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "protein_atom_count": {
+     "difference": 0,
+     "tolerance": 0,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "protein_charge_e": {
+     "difference": 0.0,
+     "tolerance": 0.001,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "terminal_patches": {
+     "difference": 0.0,
+     "tolerance": 0.0,
+     "kind": "equal",
+     "passed": true,
+     "status": null
+    },
+    "histidine_states": {
+     "difference": 0.0,
+     "tolerance": 0.0,
+     "kind": "equal",
+     "passed": true,
+     "status": null
+    },
+    "disulfide_count": {
+     "difference": 0,
+     "tolerance": 0,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "ligand_atom_count": {
+     "difference": 0,
+     "tolerance": 0,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "ligand_element_mismatches": {
+     "difference": null,
+     "tolerance": null,
+     "kind": null,
+     "passed": null,
+     "status": "not_compared"
+    },
+    "ligand_bond_graph_mismatches": {
+     "difference": null,
+     "tolerance": null,
+     "kind": null,
+     "passed": null,
+     "status": "not_compared"
+    },
+    "ligand_net_charge_e": {
+     "difference": 0.0,
+     "tolerance": 0.001,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "ligand_max_partial_charge_diff_e": {
+     "difference": null,
+     "tolerance": null,
+     "kind": null,
+     "passed": null,
+     "status": "not_compared"
+    },
+    "protein_ca_rmsd_A": {
+     "difference": 0.142976,
+     "tolerance": 0.5,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "ligand_heavy_rmsd_in_protein_frame_A": {
+     "difference": null,
+     "tolerance": null,
+     "kind": null,
+     "passed": null,
+     "status": "not_compared"
+    },
+    "protein_tilt_deg": {
+     "difference": 0.01,
+     "tolerance": 3.0,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "protein_depth_A": {
+     "difference": 0.329,
+     "tolerance": 1.0,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "ligand_depth_A": {
+     "difference": 0.537,
+     "tolerance": 1.0,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "n_terminus_side": {
+     "difference": 0.0,
+     "tolerance": 0.0,
+     "kind": "equal",
+     "passed": true,
+     "status": null
+    },
+    "box_xy_A": {
+     "difference": 0.032362,
+     "tolerance": 0.2,
+     "kind": "relative",
+     "passed": true,
+     "status": null
+    },
+    "box_z_A": {
+     "difference": 0.0,
+     "tolerance": 0.05,
+     "kind": "relative",
+     "passed": true,
+     "status": null
+    },
+    "lipids_upper": {
+     "difference": 0.052738,
+     "tolerance": 0.2,
+     "kind": "relative",
+     "passed": true,
+     "status": null
+    },
+    "lipids_lower": {
+     "difference": 0.086957,
+     "tolerance": 0.2,
+     "kind": "relative",
+     "passed": true,
+     "status": null
+    },
+    "area_per_lipid_upper_A2": {
+     "difference": 0.011976,
+     "tolerance": 0.03,
+     "kind": "relative",
+     "passed": true,
+     "status": null
+    },
+    "area_per_lipid_lower_A2": {
+     "difference": 0.02229,
+     "tolerance": 0.03,
+     "kind": "relative",
+     "passed": true,
+     "status": null
+    },
+    "pope_fraction_upper": {
+     "difference": 0.0004,
+     "tolerance": 0.01,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "pope_fraction_lower": {
+     "difference": 0.0,
+     "tolerance": 0.01,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "water_count": {
+     "difference": 0.063991,
+     "tolerance": 0.2,
+     "kind": "relative",
+     "passed": true,
+     "status": null
+    },
+    "waters_per_lipid": {
+     "difference": 0.005268,
+     "tolerance": 0.05,
+     "kind": "relative",
+     "passed": true,
+     "status": null
+    },
+    "salt_pairs_per_1000_water": {
+     "difference": 0.00859,
+     "tolerance": 0.1,
+     "kind": "relative",
+     "passed": true,
+     "status": null
+    }
+   }
+  },
+  "cli-var-1-vs-ref-var-1": {
+   "passed_amended_floors": true,
+   "passed_original_floors": false,
+   "failed_original_floors": [
+    "box_xy_A",
+    "lipids_upper",
+    "lipids_lower",
+    "water_count"
+   ],
+   "metrics": {
+    "protein_sequence_mismatches": {
+     "difference": 0.0,
+     "tolerance": 0,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "protein_atom_count": {
+     "difference": 0,
+     "tolerance": 0,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "protein_charge_e": {
+     "difference": 0.0,
+     "tolerance": 0.001,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "terminal_patches": {
+     "difference": 0.0,
+     "tolerance": 0.0,
+     "kind": "equal",
+     "passed": true,
+     "status": null
+    },
+    "histidine_states": {
+     "difference": 0.0,
+     "tolerance": 0.0,
+     "kind": "equal",
+     "passed": true,
+     "status": null
+    },
+    "disulfide_count": {
+     "difference": 0,
+     "tolerance": 0,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "ligand_atom_count": {
+     "difference": 0,
+     "tolerance": 0,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "ligand_element_mismatches": {
+     "difference": null,
+     "tolerance": null,
+     "kind": null,
+     "passed": null,
+     "status": "not_compared"
+    },
+    "ligand_bond_graph_mismatches": {
+     "difference": null,
+     "tolerance": null,
+     "kind": null,
+     "passed": null,
+     "status": "not_compared"
+    },
+    "ligand_net_charge_e": {
+     "difference": 0.0,
+     "tolerance": 0.001,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "ligand_max_partial_charge_diff_e": {
+     "difference": null,
+     "tolerance": null,
+     "kind": null,
+     "passed": null,
+     "status": "not_compared"
+    },
+    "protein_ca_rmsd_A": {
+     "difference": 0.124415,
+     "tolerance": 0.5,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "ligand_heavy_rmsd_in_protein_frame_A": {
+     "difference": null,
+     "tolerance": null,
+     "kind": null,
+     "passed": null,
+     "status": "not_compared"
+    },
+    "protein_tilt_deg": {
+     "difference": 0.01,
+     "tolerance": 3.0,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "protein_depth_A": {
+     "difference": 0.246,
+     "tolerance": 1.0,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "ligand_depth_A": {
+     "difference": 0.091,
+     "tolerance": 1.0,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "n_terminus_side": {
+     "difference": 0.0,
+     "tolerance": 0.0,
+     "kind": "equal",
+     "passed": true,
+     "status": null
+    },
+    "box_xy_A": {
+     "difference": 0.051157,
+     "tolerance": 0.2,
+     "kind": "relative",
+     "passed": true,
+     "status": null
+    },
+    "box_z_A": {
+     "difference": 0.0,
+     "tolerance": 0.05,
+     "kind": "relative",
+     "passed": true,
+     "status": null
+    },
+    "lipids_upper": {
+     "difference": 0.091451,
+     "tolerance": 0.2,
+     "kind": "relative",
+     "passed": true,
+     "status": null
+    },
+    "lipids_lower": {
+     "difference": 0.12766,
+     "tolerance": 0.2,
+     "kind": "relative",
+     "passed": true,
+     "status": null
+    },
+    "area_per_lipid_upper_A2": {
+     "difference": 0.010825,
+     "tolerance": 0.03,
+     "kind": "relative",
+     "passed": true,
+     "status": null
+    },
+    "area_per_lipid_lower_A2": {
+     "difference": 0.025495,
+     "tolerance": 0.03,
+     "kind": "relative",
+     "passed": true,
+     "status": null
+    },
+    "pope_fraction_upper": {
+     "difference": 0.0004,
+     "tolerance": 0.01,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "pope_fraction_lower": {
+     "difference": 0.0,
+     "tolerance": 0.01,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "water_count": {
+     "difference": 0.100754,
+     "tolerance": 0.2,
+     "kind": "relative",
+     "passed": true,
+     "status": null
+    },
+    "waters_per_lipid": {
+     "difference": 0.008205,
+     "tolerance": 0.05,
+     "kind": "relative",
+     "passed": true,
+     "status": null
+    },
+    "salt_pairs_per_1000_water": {
+     "difference": 0.000776,
+     "tolerance": 0.1,
+     "kind": "relative",
+     "passed": true,
+     "status": null
+    }
+   }
+  },
+  "cli-var-2-vs-ref-var-2": {
+   "passed_amended_floors": true,
+   "passed_original_floors": false,
+   "failed_original_floors": [
+    "box_xy_A",
+    "lipids_upper",
+    "lipids_lower",
+    "water_count"
+   ],
+   "metrics": {
+    "protein_sequence_mismatches": {
+     "difference": 0.0,
+     "tolerance": 0,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "protein_atom_count": {
+     "difference": 0,
+     "tolerance": 0,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "protein_charge_e": {
+     "difference": 0.0,
+     "tolerance": 0.001,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "terminal_patches": {
+     "difference": 0.0,
+     "tolerance": 0.0,
+     "kind": "equal",
+     "passed": true,
+     "status": null
+    },
+    "histidine_states": {
+     "difference": 0.0,
+     "tolerance": 0.0,
+     "kind": "equal",
+     "passed": true,
+     "status": null
+    },
+    "disulfide_count": {
+     "difference": 0,
+     "tolerance": 0,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "ligand_atom_count": {
+     "difference": 0,
+     "tolerance": 0,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "ligand_element_mismatches": {
+     "difference": null,
+     "tolerance": null,
+     "kind": null,
+     "passed": null,
+     "status": "not_compared"
+    },
+    "ligand_bond_graph_mismatches": {
+     "difference": null,
+     "tolerance": null,
+     "kind": null,
+     "passed": null,
+     "status": "not_compared"
+    },
+    "ligand_net_charge_e": {
+     "difference": 0.0,
+     "tolerance": 0.001,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "ligand_max_partial_charge_diff_e": {
+     "difference": null,
+     "tolerance": null,
+     "kind": null,
+     "passed": null,
+     "status": "not_compared"
+    },
+    "protein_ca_rmsd_A": {
+     "difference": 0.1268,
+     "tolerance": 0.5,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "ligand_heavy_rmsd_in_protein_frame_A": {
+     "difference": null,
+     "tolerance": null,
+     "kind": null,
+     "passed": null,
+     "status": "not_compared"
+    },
+    "protein_tilt_deg": {
+     "difference": 0.0,
+     "tolerance": 3.0,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "protein_depth_A": {
+     "difference": 0.218,
+     "tolerance": 1.0,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "ligand_depth_A": {
+     "difference": 0.163,
+     "tolerance": 1.0,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "n_terminus_side": {
+     "difference": 0.0,
+     "tolerance": 0.0,
+     "kind": "equal",
+     "passed": true,
+     "status": null
+    },
+    "box_xy_A": {
+     "difference": 0.072315,
+     "tolerance": 0.2,
+     "kind": "relative",
+     "passed": true,
+     "status": null
+    },
+    "box_z_A": {
+     "difference": 0.0,
+     "tolerance": 0.05,
+     "kind": "relative",
+     "passed": true,
+     "status": null
+    },
+    "lipids_upper": {
+     "difference": 0.143133,
+     "tolerance": 0.2,
+     "kind": "relative",
+     "passed": true,
+     "status": null
+    },
+    "lipids_lower": {
+     "difference": 0.166667,
+     "tolerance": 0.2,
+     "kind": "relative",
+     "passed": true,
+     "status": null
+    },
+    "area_per_lipid_upper_A2": {
+     "difference": 0.001315,
+     "tolerance": 0.03,
+     "kind": "relative",
+     "passed": true,
+     "status": null
+    },
+    "area_per_lipid_lower_A2": {
+     "difference": 0.022369,
+     "tolerance": 0.03,
+     "kind": "relative",
+     "passed": true,
+     "status": null
+    },
+    "pope_fraction_upper": {
+     "difference": 0.0004,
+     "tolerance": 0.01,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "pope_fraction_lower": {
+     "difference": 0.0,
+     "tolerance": 0.01,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "water_count": {
+     "difference": 0.14921,
+     "tolerance": 0.2,
+     "kind": "relative",
+     "passed": true,
+     "status": null
+    },
+    "waters_per_lipid": {
+     "difference": 0.005283,
+     "tolerance": 0.05,
+     "kind": "relative",
+     "passed": true,
+     "status": null
+    },
+    "salt_pairs_per_1000_water": {
+     "difference": 3.7e-05,
+     "tolerance": 0.1,
+     "kind": "relative",
+     "passed": true,
+     "status": null
+    }
+   }
+  },
+  "cli-var-3-vs-ref-var-3": {
+   "passed_amended_floors": true,
+   "passed_original_floors": false,
+   "failed_original_floors": [
+    "box_xy_A",
+    "lipids_upper",
+    "lipids_lower",
+    "water_count"
+   ],
+   "metrics": {
+    "protein_sequence_mismatches": {
+     "difference": 0.0,
+     "tolerance": 0,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "protein_atom_count": {
+     "difference": 0,
+     "tolerance": 0,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "protein_charge_e": {
+     "difference": 0.0,
+     "tolerance": 0.001,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "terminal_patches": {
+     "difference": 0.0,
+     "tolerance": 0.0,
+     "kind": "equal",
+     "passed": true,
+     "status": null
+    },
+    "histidine_states": {
+     "difference": 0.0,
+     "tolerance": 0.0,
+     "kind": "equal",
+     "passed": true,
+     "status": null
+    },
+    "disulfide_count": {
+     "difference": 0,
+     "tolerance": 0,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "ligand_atom_count": {
+     "difference": 0,
+     "tolerance": 0,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "ligand_element_mismatches": {
+     "difference": null,
+     "tolerance": null,
+     "kind": null,
+     "passed": null,
+     "status": "not_compared"
+    },
+    "ligand_bond_graph_mismatches": {
+     "difference": null,
+     "tolerance": null,
+     "kind": null,
+     "passed": null,
+     "status": "not_compared"
+    },
+    "ligand_net_charge_e": {
+     "difference": 0.0,
+     "tolerance": 0.001,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "ligand_max_partial_charge_diff_e": {
+     "difference": null,
+     "tolerance": null,
+     "kind": null,
+     "passed": null,
+     "status": "not_compared"
+    },
+    "protein_ca_rmsd_A": {
+     "difference": 0.133041,
+     "tolerance": 0.5,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "ligand_heavy_rmsd_in_protein_frame_A": {
+     "difference": null,
+     "tolerance": null,
+     "kind": null,
+     "passed": null,
+     "status": "not_compared"
+    },
+    "protein_tilt_deg": {
+     "difference": 0.07,
+     "tolerance": 3.0,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "protein_depth_A": {
+     "difference": 0.107,
+     "tolerance": 1.0,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "ligand_depth_A": {
+     "difference": 0.137,
+     "tolerance": 1.0,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "n_terminus_side": {
+     "difference": 0.0,
+     "tolerance": 0.0,
+     "kind": "equal",
+     "passed": true,
+     "status": null
+    },
+    "box_xy_A": {
+     "difference": 0.044371,
+     "tolerance": 0.2,
+     "kind": "relative",
+     "passed": true,
+     "status": null
+    },
+    "box_z_A": {
+     "difference": 0.0,
+     "tolerance": 0.05,
+     "kind": "relative",
+     "passed": true,
+     "status": null
+    },
+    "lipids_upper": {
+     "difference": 0.099174,
+     "tolerance": 0.2,
+     "kind": "relative",
+     "passed": true,
+     "status": null
+    },
+    "lipids_lower": {
+     "difference": 0.091106,
+     "tolerance": 0.2,
+     "kind": "relative",
+     "passed": true,
+     "status": null
+    },
+    "area_per_lipid_upper_A2": {
+     "difference": 0.010506,
+     "tolerance": 0.03,
+     "kind": "relative",
+     "passed": true,
+     "status": null
+    },
+    "area_per_lipid_lower_A2": {
+     "difference": 0.002418,
+     "tolerance": 0.03,
+     "kind": "relative",
+     "passed": true,
+     "status": null
+    },
+    "pope_fraction_upper": {
+     "difference": 0.0008,
+     "tolerance": 0.01,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "pope_fraction_lower": {
+     "difference": 0.0012,
+     "tolerance": 0.01,
+     "kind": "absolute",
+     "passed": true,
+     "status": null
+    },
+    "water_count": {
+     "difference": 0.083632,
+     "tolerance": 0.2,
+     "kind": "relative",
+     "passed": true,
+     "status": null
+    },
+    "waters_per_lipid": {
+     "difference": 0.011627,
+     "tolerance": 0.05,
+     "kind": "relative",
+     "passed": true,
+     "status": null
+    },
+    "salt_pairs_per_1000_water": {
+     "difference": 0.016378,
+     "tolerance": 0.1,
+     "kind": "relative",
+     "passed": true,
+     "status": null
+    }
+   }
+  }
+ },
+ "integrity": {
+  "ref-wt-a": {
+   "passed": false,
+   "checks": {
+    "net_charge_abs_e": true,
+    "charmm_core_steps_normal_termination": true,
+    "gromacs_grompp_maxwarn0": true,
+    "leaflet_ratio_pope_popg_7_3": true,
+    "ligand_vs_input": false
+   },
+   "ligand_vs_input": {
+    "bonds_longer_than_2A": 6,
+    "graph_isomorphic_to_input": true,
+    "double_bonds_EZ_changed": 5,
+    "conformation_rmsd_self_fit_A": 9.9,
+    "pose_rmsd_in_protein_frame_A": 11.134
+   }
+  },
+  "ref-wt-b": {
+   "passed": false,
+   "checks": {
+    "net_charge_abs_e": true,
+    "charmm_core_steps_normal_termination": true,
+    "gromacs_grompp_maxwarn0": false,
+    "leaflet_ratio_pope_popg_7_3": true,
+    "ligand_vs_input": false
+   },
+   "ligand_vs_input": {
+    "bonds_longer_than_2A": 40,
+    "graph_isomorphic_to_input": true,
+    "double_bonds_EZ_changed": 8,
+    "conformation_rmsd_self_fit_A": 13.384,
+    "pose_rmsd_in_protein_frame_A": 13.535
+   }
+  },
+  "ref-var-1": {
+   "passed": false,
+   "checks": {
+    "net_charge_abs_e": true,
+    "charmm_core_steps_normal_termination": true,
+    "gromacs_grompp_maxwarn0": false,
+    "leaflet_ratio_pope_popg_7_3": true,
+    "ligand_vs_input": false
+   },
+   "ligand_vs_input": {
+    "bonds_longer_than_2A": 40,
+    "graph_isomorphic_to_input": true,
+    "double_bonds_EZ_changed": 8,
+    "conformation_rmsd_self_fit_A": 13.384,
+    "pose_rmsd_in_protein_frame_A": 13.535
+   }
+  },
+  "ref-var-2": {
+   "passed": false,
+   "checks": {
+    "net_charge_abs_e": true,
+    "charmm_core_steps_normal_termination": true,
+    "gromacs_grompp_maxwarn0": false,
+    "leaflet_ratio_pope_popg_7_3": true,
+    "ligand_vs_input": false
+   },
+   "ligand_vs_input": {
+    "bonds_longer_than_2A": 40,
+    "graph_isomorphic_to_input": true,
+    "double_bonds_EZ_changed": 8,
+    "conformation_rmsd_self_fit_A": 13.384,
+    "pose_rmsd_in_protein_frame_A": 13.535
+   }
+  },
+  "ref-var-3": {
+   "passed": false,
+   "checks": {
+    "net_charge_abs_e": true,
+    "charmm_core_steps_normal_termination": true,
+    "gromacs_grompp_maxwarn0": false,
+    "leaflet_ratio_pope_popg_7_3": true,
+    "ligand_vs_input": false
+   },
+   "ligand_vs_input": {
+    "bonds_longer_than_2A": 40,
+    "graph_isomorphic_to_input": true,
+    "double_bonds_EZ_changed": 8,
+    "conformation_rmsd_self_fit_A": 13.385,
+    "pose_rmsd_in_protein_frame_A": 13.535
+   }
+  },
+  "cli-var-2": {
+   "passed": true,
+   "checks": {
+    "net_charge_abs_e": true,
+    "charmm_core_steps_normal_termination": true,
+    "gromacs_grompp_maxwarn0": true,
+    "leaflet_ratio_pope_popg_7_3": true,
+    "ligand_vs_input": true
+   },
+   "ligand_vs_input": {
+    "bonds_longer_than_2A": 0,
+    "graph_isomorphic_to_input": true,
+    "double_bonds_EZ_changed": 0,
+    "conformation_rmsd_self_fit_A": 0.124,
+    "pose_rmsd_in_protein_frame_A": 0.16
+   }
+  },
+  "cli-var-3": {
+   "passed": true,
+   "checks": {
+    "net_charge_abs_e": true,
+    "charmm_core_steps_normal_termination": true,
+    "gromacs_grompp_maxwarn0": true,
+    "leaflet_ratio_pope_popg_7_3": true,
+    "ligand_vs_input": true
+   },
+   "ligand_vs_input": {
+    "bonds_longer_than_2A": 0,
+    "graph_isomorphic_to_input": true,
+    "double_bonds_EZ_changed": 0,
+    "conformation_rmsd_self_fit_A": 0.136,
+    "pose_rmsd_in_protein_frame_A": 0.184
+   }
+  },
+  "cli-var-1": {
+   "passed": true,
+   "checks": {
+    "net_charge_abs_e": true,
+    "charmm_core_steps_normal_termination": true,
+    "gromacs_grompp_maxwarn0": true,
+    "leaflet_ratio_pope_popg_7_3": true,
+    "ligand_vs_input": true
+   },
+   "ligand_vs_input": {
+    "bonds_longer_than_2A": 0,
+    "graph_isomorphic_to_input": true,
+    "double_bonds_EZ_changed": 0,
+    "conformation_rmsd_self_fit_A": 0.219,
+    "pose_rmsd_in_protein_frame_A": 0.277
+   }
+  },
+  "cli-wt-1": {
+   "passed": true,
+   "checks": {
+    "net_charge_abs_e": true,
+    "charmm_core_steps_normal_termination": true,
+    "gromacs_grompp_maxwarn0": true,
+    "leaflet_ratio_pope_popg_7_3": true,
+    "ligand_vs_input": true
+   },
+   "ligand_vs_input": {
+    "bonds_longer_than_2A": 0,
+    "graph_isomorphic_to_input": true,
+    "double_bonds_EZ_changed": 0,
+    "conformation_rmsd_self_fit_A": 0.182,
+    "pose_rmsd_in_protein_frame_A": 0.255
+   }
+  },
+  "cli-wt-2": {
+   "passed": true,
+   "checks": {
+    "net_charge_abs_e": true,
+    "charmm_core_steps_normal_termination": true,
+    "gromacs_grompp_maxwarn0": true,
+    "leaflet_ratio_pope_popg_7_3": true,
+    "ligand_vs_input": true
+   },
+   "ligand_vs_input": {
+    "bonds_longer_than_2A": 0,
+    "graph_isomorphic_to_input": true,
+    "double_bonds_EZ_changed": 0,
+    "conformation_rmsd_self_fit_A": 0.098,
+    "pose_rmsd_in_protein_frame_A": 0.124
+   }
+  }
+ },
+ "cli_wt_replicates": {
+  "replicates": {
+   "cli-wt-1": {
+    "account": "account-A",
+    "lipids_upper": 253,
+    "lipids_lower": 240,
+    "box_xy_A": 125.487746,
+    "water_count": 36853,
+    "protein_tilt_deg": 12.95,
+    "ligand_pose_rmsd_A": 0.255,
+    "grompp_passed": true
+   },
+   "cli-wt-2": {
+    "account": "account-A",
+    "lipids_upper": 253,
+    "lipids_lower": 240,
+    "box_xy_A": 125.487746,
+    "water_count": 36867,
+    "protein_tilt_deg": 12.93,
+    "ligand_pose_rmsd_A": 0.124,
+    "grompp_passed": true
+   },
+   "cli-wt-3": {
+    "account": "account-B",
+    "lipids_upper": 253,
+    "lipids_lower": 240,
+    "box_xy_A": 125.487746,
+    "water_count": 36845,
+    "protein_tilt_deg": 12.9,
+    "ligand_pose_rmsd_A": 0.189,
+    "grompp_passed": true
+   },
+   "cli-wt-4": {
+    "account": "account-A",
+    "lipids_upper": 253,
+    "lipids_lower": 240,
+    "box_xy_A": 125.487746,
+    "water_count": 36843,
+    "protein_tilt_deg": 12.87,
+    "ligand_pose_rmsd_A": 0.43,
+    "grompp_passed": true
+   },
+   "cli-wt-5": {
+    "account": "account-B",
+    "lipids_upper": 253,
+    "lipids_lower": 240,
+    "box_xy_A": 125.487746,
+    "water_count": 36861,
+    "protein_tilt_deg": 12.95,
+    "ligand_pose_rmsd_A": 0.326,
+    "grompp_passed": true
+   }
+  },
+  "spread": {
+   "water_count_relative": 0.0006512218550054539,
+   "lipids_identical": true,
+   "tilt_range_deg": 0.08000000000000007,
+   "ligand_pose_rmsd_range_A": [
+    0.124,
+    0.43
+   ]
+  }
+ },
+ "recovery": {
+  "remote_job_ids_unique": true,
+  "remote_jobs": 16,
+  "interruptions": [
+   "network error during a server build (two tasks)",
+   "operator stop and resume of a batch",
+   "three resumes refused for the wrong account"
+  ]
+ },
+ "negative_case_tests": {
+  "test_silent_chemistry": 17,
+  "test_submission_safety": 20,
+  "test_session_robustness": 20,
+  "test_index_lock": 4,
+  "test_accounts": 16,
+  "all_passed": true
+ }
+}

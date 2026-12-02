@@ -14,6 +14,9 @@ class ManagedComponentTests(unittest.TestCase):
         self.root = Path(tempfile.mkdtemp(prefix="cgui-managed-components-")).resolve()
         self.home_patch = patch("pathlib.Path.home", return_value=self.root / "home")
         self.home_patch.start()
+        environment = patch.dict("os.environ", {"XDG_DATA_HOME": str(self.root / "data")})
+        environment.start()
+        self.addCleanup(environment.stop)
         # Pipeline mocks use non-tar bytes; actual provenance has a separate suite.
         self.provenance_patch = patch.object(managed, "_archive_binding", side_effect=lambda manifest, archive, **kwargs:
                                              {"archive_provenance": {"archive_sha256": managed._digest(archive)}})

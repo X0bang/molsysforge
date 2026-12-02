@@ -12,7 +12,7 @@ from ..store.discovery import locate
 from ..store.exclusive_move import move_exclusive
 from ..store.layout import task_root
 from ..store.lifecycle import _record, _registries, _safe_to_forget, forget, remember
-from ..store.locking import now, run_lock
+from ..store.locking import index_lock, now, run_lock
 from ..store.paths import read_value
 from ..store.workers import claim
 
@@ -98,7 +98,7 @@ def _locks(stack, directory):
     for registry in _registries():
         names = q.safe_path(registry / 'names')
         names.mkdir(mode=0o700, parents=True, exist_ok=True)
-        stack.enter_context(run_lock(names))
+        stack.enter_context(index_lock(names))
     stack.enter_context(run_lock(directory))
 
 

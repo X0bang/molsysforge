@@ -68,6 +68,15 @@ def _check_protein(protein, complex_atoms, input_options=None, *, fragment_prepa
         raise ToolError("Supplied protein does not match the complex protein atom identities and coordinates; provide matching structures in the same coordinate frame.")
 
 
+def _plain_smiles(molecule):
+    from rdkit import Chem
+    plain = Chem.Mol(molecule)
+    Chem.RemoveStereochemistry(plain)
+    for atom in plain.GetAtoms():
+        atom.SetAtomMapNum(0)
+    return Chem.MolToSmiles(plain)
+
+
 def _from_smiles(atoms, bonds, smiles, resname):
     try:
         from rdkit import Chem
@@ -115,10 +124,23 @@ def _from_smiles(atoms, bonds, smiles, resname):
         if prepared[source_index].charge and prepared[source_index].charge != charge:
             raise ToolError("PDB explicit charge conflicts with supplied SMILES.")
         prepared[source_index] = replace(prepared[source_index], charge=charge)
+    # V2000 aromatic bonds cannot carry [nH]; write the template's explicit
+    # Kekule form, then prove that rereading it gives the declared molecule.
+    kekulized = Chem.Mol(template)
+    try:
+        Chem.Kekulize(kekulized, clearAromaticFlags=True)
+    except Chem.KekulizeException:
+        raise ToolError(key="input.smiles_roundtrip", next_step="charmm-gui-cli check -h") from None
     chemical_bonds = {tuple(sorted((mapping[b.GetBeginAtomIdx()], mapping[b.GetEndAtomIdx()]))):
-                      4 if b.GetIsAromatic() else int(b.GetBondTypeAsDouble()) for b in template.GetBonds()}
+                      int(b.GetBondTypeAsDouble()) for b in kekulized.GetBonds()}
     sdf = _sdf(prepared, chemical_bonds, resname)
     _validate_ligand(Ligand(prepared, chemical_bonds, sdf, resname))
+    reread = Chem.MolFromMolBlock(sdf.split("$$$$")[0], sanitize=True, removeHs=False)
+    if reread is None or _plain_smiles(reread) != _plain_smiles(template) or any(
+            template.GetAtomWithIdx(i).GetTotalNumHs() != reread.GetAtomWithIdx(j).GetTotalNumHs()
+            or template.GetAtomWithIdx(i).GetFormalCharge() != reread.GetAtomWithIdx(j).GetFormalCharge()
+            for i, j in enumerate(mapping)):
+        raise ToolError(key="input.smiles_roundtrip", next_step="charmm-gui-cli check -h")
     return sdf, {"chemical_source": "user-supplied SMILES", "mapping": "unique element/connectivity graph isomorphism",
                  "discarded_coordinate_hydrogens": len(atoms) - len(heavy),
                  "note": "Existing heavy coordinates retained; downstream hydrogen policy supplies valence hydrogens. No pH state chosen."}

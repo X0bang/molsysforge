@@ -28,7 +28,7 @@ from tests.test_pdb_boundaries import atom
 
 class FragmentInputTests(unittest.TestCase):
     def setUp(self):
-        self.root = Path(tempfile.mkdtemp(prefix="cgui-fragment-inputs-"))
+        self.root = Path(tempfile.mkdtemp(prefix="cgui-fragment-inputs-")).resolve()
         self.protein, self.ligand = self.root/"protein.pdb", self.root/"ligand.sdf"
         self.lines = residue(10, 1, 0, segment="PROA") + residue(40, 2, 9, segment="PROA", name="GLY")
         self.write()

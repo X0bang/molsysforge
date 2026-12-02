@@ -15,7 +15,7 @@ from charmm_gui_cli.pipeline.config import load_config, plan, validate_config
 from charmm_gui_cli.pipeline import workflow
 from charmm_gui_cli.locales.i18n import set_language, t
 from .presentation.summaries import brief, precheck_summary, report_summary
-from .presentation.arguments import LocalizedParser, LocalizedHelpFormatter, LocalizedDescriptionFormatter, GuidedHelpFormatter, FullHelpAction
+from .presentation.arguments import JoinedOption, LocalizedParser, LocalizedHelpFormatter, LocalizedDescriptionFormatter, GuidedHelpFormatter, FullHelpAction
 
 
 _JSON_OUTPUT = False
@@ -28,7 +28,9 @@ def emit(value, command=None, **context):
         print(formatter(value, **context))
     else:
         # Preserve the exact original serialization for pipes and scripts.
-        print(json.dumps(value, indent=2, ensure_ascii=False))
+        # Other encodings get JSON escapes, not an encoding failure.
+        encoding = (getattr(sys.stdout, "encoding", None) or "utf-8").lower().replace("-", "")
+        print(json.dumps(value, indent=2, ensure_ascii=encoding not in ("utf8", "utf8sig")))
 
 
 def add_build_runtime_options(command):
@@ -57,6 +59,7 @@ def parser():
     root.add_argument("--json", action="store_true", help=t("help.json"))
     root.add_argument("--foreground", action="store_true", help=t("help.foreground"))
     root.add_argument("--token-file", type=Path, help=t('help.text.07'))
+    root.add_argument("--account", help=t("help.account"))
     commands = root.add_subparsers(dest="command", required=True, metavar=t("help.command"))
     commands.common_commands = True
     updater = commands.add_parser("update", help=t("update.help"))
@@ -69,6 +72,17 @@ def parser():
     login.add_argument("--web", action="store_true", help=argparse.SUPPRESS)
     login.add_argument("--cookies", type=Path, help=t('help.text.10'))
     login.add_argument("--remember", action="store_true", help=t("session.remember_help"))
+    account = commands.add_parser("account", help=t("help.account_command"), description=t("help.account_description"))
+    account_commands = account.add_subparsers(dest="account_command", required=True, metavar=t("help.command"))
+    account_add = account_commands.add_parser("add", help=t("help.account_add"))
+    account_add.add_argument("name", help=t("help.account_name"))
+    account_add.add_argument("--email")
+    account_add.add_argument("--remember", action="store_true", help=t("session.remember_help"))
+    account_commands.add_parser("list", help=t("help.account_list"))
+    account_use = account_commands.add_parser("use", help=t("help.account_use"))
+    account_use.add_argument("name", help=t("help.account_name"))
+    account_remove = account_commands.add_parser("remove", help=t("help.account_remove"))
+    account_remove.add_argument("name", help=t("help.account_name"))
     logout = commands.add_parser("logout", help=t("session.logout_help"))
     logout.add_argument("--cookies", type=Path, help=t("help.text.10"))
     web_login = commands.add_parser("web-login", help=t('help.text.11'))
@@ -180,7 +194,7 @@ def parser():
     structures.add_argument("--hydrogens", choices=("add_missing", "preserve"), help=t('help.text.45'))
     def add_input_selection(command):
         command.add_argument("--altloc", help=t("help.input_altloc"))
-        command.add_argument("--drop-hetero", help=t("help.input_drop"))
+        command.add_argument("--drop-hetero", action=JoinedOption, help=t("help.input_drop"))
         command.add_argument("--keep-mse", action="store_true", default=None, help=t("help.input_mse"))
         command.add_argument("--drop-additives", action="store_true", default=None, help=t("help.input_additives"))
         command.add_argument("--model", type=int, help=t("help.input_model"))
@@ -198,8 +212,8 @@ def parser():
     model.add_argument("--water-padding", type=float, help=t('help.text.51'))
     model.add_argument("--orientation", choices=("ppm", "prepared"), help=t('help.text.52'))
     from charmm_gui_cli.chem.pdb_normalization import N_TERMINALS, C_TERMINALS
-    model.add_argument("--n-terminal", help=t('help.n_terminal_mapping'))
-    model.add_argument("--c-terminal", help=t('help.c_terminal_mapping'))
+    model.add_argument("--n-terminal", action=JoinedOption, help=t('help.n_terminal_mapping'))
+    model.add_argument("--c-terminal", action=JoinedOption, help=t('help.c_terminal_mapping'))
     build.add_argument("--out", type=Path, help=t('help.text.55'))
     build.add_argument("--name", help=t('help.text.56'))
     build.add_argument("--dry-run", action="store_true", help=t('help.text.57'))
@@ -318,6 +332,7 @@ def dispatch(args):
         'web-step': 'web_step',
         'prepare': 'prepare',
         'login': 'login',
+        'account': 'account',
         'logout': 'logout',
         'plan': 'plan',
         'inspect': 'inspect',
@@ -334,8 +349,16 @@ def dispatch(args):
 
 
 
+def _safe(text):
+    """Paths in diagnostics cannot send terminal control sequences."""
+    return "".join(char if char.isprintable() or char in "\n\t" else "?" for char in str(text))
+
+
 def main(argv=None):
     global _JSON_OUTPUT
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="backslashreplace")
     set_language()
     if not (sys.argv[1:] if argv is None else argv):
         parser().print_help()
@@ -348,11 +371,25 @@ def main(argv=None):
     args = parser().parse_args(argv)
     _JSON_OUTPUT = args.json
     try:
-        return dispatch(args)
+        from .store.auth import apply_account
+        apply_account(args)
+        code = dispatch(args)
+        sys.stdout.flush()
+        return code
     except ToolError as exc:
-        print(t("cli.error", message=exc.localized()), file=sys.stderr)
+        print(_safe(t("cli.error", message=exc.localized())), file=sys.stderr)
         if getattr(exc, "next_step", None):
-            print(t("cli.next", action=exc.next_step), file=sys.stderr)
+            print(_safe(t("cli.next", action=exc.next_step)), file=sys.stderr)
+        return 2
+    except BrokenPipeError:
+        # The reader closed stdout; the operation itself did not fail.
+        try:
+            os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        except (OSError, ValueError, AttributeError):
+            pass
+        return 141
+    except UnicodeDecodeError:
+        print(t("cli.error", message=t("cli.text_encoding")), file=sys.stderr)
         return 2
     except OSError as error:
         from charmm_gui_cli.store.diagnostics import filesystem_error

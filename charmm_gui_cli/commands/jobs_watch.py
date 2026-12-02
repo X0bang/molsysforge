@@ -8,7 +8,7 @@ def execute(args):
     from charmm_gui_cli.pipeline import managed
     from charmm_gui_cli.pipeline.background import watch
     directory = _task_store.resolve_run(args.target)
-    code = watch(directory)
+    code = watch(directory, json_output=args.json)
     if code != 130:
         emit(managed.inspect_run(directory), command="jobs.status")
     return code

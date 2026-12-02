@@ -208,7 +208,10 @@ tasks.assign_name(directory,'receptor-a')
             while not ready.exists() and process.poll() is None and time.monotonic()<deadline:
                 time.sleep(.02)
             self.assertTrue(ready.exists())
-            with self.assertRaises(ToolError) as error:
+            # The index lock now queues briefly; keep the wait short so this
+            # still proves that the two writers never overlap.
+            from charmm_gui_cli.store import locking
+            with patch.object(locking,'INDEX_LOCK_WAIT',0.2), self.assertRaises(ToolError) as error:
                 forget('receptor-a',yes=True)
             self.assertEqual(error.exception.category,'lock_busy')
             release.touch()

@@ -319,6 +319,10 @@ def _execute(args, holder):
             else:
                 atomic_json(directory / "network-wait.json", {"active": False, "updated_at": now()})
                 reporter({"state": _task_store._read_json(directory / "full-run.json").get("state", "running")})
+        if token is not None:
+            # Before any remote request for this task: one task, one account.
+            from ..store.auth import bind_task_account
+            bind_task_account(directory, token, getattr(args, "account", None))
         with long_get_retries(retry_window, on_wait=waiting):
             from ..remote.sessions import bind
             api = Client(token)

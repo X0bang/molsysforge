@@ -211,6 +211,8 @@ def create_component_build(*, components_config, complex_pdb, output=None, membr
                     "delivery_context": creation_context()}
         from .fragments import seal_local_inputs
         seal_local_inputs(directory, manifest, create=True)
+        from .input_seal import seal as seal_files
+        seal_files(directory, manifest)
         _task_store._new_json(directory / "full-run.json", manifest)
         _task_store._new_json(directory / "managed.json", {"version": 1, "components_mode": True,
                                                 "sources_directory": str(inputs_path(directory) / "sources"),
@@ -348,6 +350,9 @@ def _archive_binding(manifest, archive, *, create_receipt=False):
 
 def _evidence(manifest, archive, grompp, gmx, *, create_receipt=False):
     binding = _archive_binding(manifest, archive, create_receipt=create_receipt)
+    internal = archive.parent / ".charmm-gui"
+    from .input_seal import verify as verify_files
+    verify_files(internal if (internal / "full-run.json").is_file() else archive.parent.parent, manifest)
     from ..chem.protein_states import intent_for, validate_intent
     state_intent = validate_intent(intent_for(manifest["inputs"].get("manifest", {})))
     if state_intent and not isinstance(manifest.get("protein_state_mapping"), dict):

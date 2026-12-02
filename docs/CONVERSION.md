@@ -1,53 +1,55 @@
-# 模拟输入转换与速度验证
+# Simulation input conversion and speed validation
 
-## 当前行为
+**English** | [中文](CONVERSION.zh-CN.md)
 
-常规建模继续请求官网的格式转换，不自动移除 `run_ffconverter`，也没有启用未经验证的“仅 GROMACS”参数。[官网 Quick Bilayer 文档](https://www.charmm-gui.org/?doc=api&module=quickb)的响应示例包含该字段，但请求参数列表未说明关闭后的产物或单软件选择。网页模块的选择项不能直接当作 API 参数使用。
+## Current behavior
 
-## 本地转换调查
+Ordinary modeling keeps requesting the website's format conversion. It does not remove `run_ffconverter` automatically, and no unverified "GROMACS only" parameter is enabled. The response example in the [official Quick Bilayer documentation](https://www.charmm-gui.org/?doc=api&module=quickb) includes this field, but the request parameter list does not describe the products when it is turned off or a single-program choice. Options of the web module cannot be used directly as API parameters.
 
-已用既有归档做离线原型测试，没有提交新的官网任务或修改原模型。使用原归档 `toppar.str` 的加载顺序及 61 个参数文件，记录逐文件 SHA256；未换用另一套网上下载的力场包。软件为 ParmEd 4.3.1、GROMACS 2024.4，归档含 CHARMM36m 蛋白参数和 CGenFF 5.0 参数。
+## Local conversion investigation
 
-该测试体系含 112229 个原子。直接转换存在两类必要处理：氢质量重分配和溶剂/离子排序。独立复现后，名称、残基名、电荷、质量逐项一致；两套拓扑都通过 `grompp -maxwarn 0`。
+An offline prototype was tested with existing archives, without submitting new website jobs or modifying the original models. The loading order of the original archive's `toppar.str` and its 61 parameter files were used, with a SHA256 recorded per file; no other force-field package from the web was substituted. The software was ParmEd 4.3.1 and GROMACS 2024.4, and the archive contains CHARMM36m protein parameters and CGenFF 5.0 parameters.
 
-最初原型在共同坐标、共同单点设置下失败：LJ-14 相对差异约 328.48%，improper 约 2.86%，总势能约 5.55%。进一步显式使用原参数的 1–4 LJ 定义、修正 improper 的有序通配匹配并重建导出类型索引后，该体系的 11 个单点能量项均达到小于 0.01% 的相对差异门槛；最大差异约 0.0000923%，总势能约 0.00000624%。
+The test system has 112229 atoms. Direct conversion requires two kinds of handling: hydrogen mass repartitioning and solvent/ion ordering. After an independent reproduction, names, residue names, charges and masses agree item by item, and both topologies pass `grompp -maxwarn 0`.
 
-### 混合膜的第二个体系
+The first prototype failed under common coordinates and common single-point settings: LJ-14 differed by about 328.48% relative, improper by about 2.86% and total potential energy by about 5.55%. After explicitly using the 1–4 LJ definition of the original parameters, correcting the ordered wildcard matching of impropers and rebuilding the exported type index, all 11 single-point energy terms of this system met the relative-difference threshold of less than 0.01%; the largest difference was about 0.0000923%, and about 0.00000624% for the total potential energy.
 
-另对已取得最终归档并通过验收的 370471 原子、POPC/POPE 混合膜体系做离线测试，使用它自己的 59 个有序原始参数文件及逐文件哈希，没有借用原版 GROMACS 键参数修正候选。此前“只把水移到末尾”的排序规则在此失败：名称、电荷和质量分别有 128138、86749、72594 项错配，失败记录保留，没有对错误排序的拓扑套用参考坐标并宣称能量通过。
+### A second system with a mixed membrane
 
-改为从 PSF 的键连接识别完整分子、按首次出现的分子种类稳定分组且水在末尾后，370471 个原子的名称、类型、电荷和质量逐项一致。保留原子映射；独立转换及写出约 124 秒。这只是本地转换测量，不包含官网建模、排队、归档或下载时间。
+A 370471-atom POPC/POPE mixed-membrane system whose final archive had been obtained and accepted was also tested offline, using its own 59 ordered original parameter files and per-file hashes, without borrowing candidate corrections from the original GROMACS bond parameters. The previous ordering rule of "just move water to the end" failed here: 128138 names, 86749 charges and 72594 masses were mismatched. The failure record was kept, and no energy pass was claimed by applying reference coordinates to a wrongly ordered topology.
 
-共同坐标的无约束单点测试有 11 个能量项，最大相对差异约 0.0000573%。编译后的键、Urey–Bradley 角、proper/improper、约束、SETTLE、排除项、45×45 非键参数矩阵及显式 1–4 参数均进行比较，非键系数最大相对差异约 0.000138%，与写出精度有关。比较保留 improper 原子顺序；仅归一化非物理的函数表编号、展示名称及单残基分子模板编号。
+After switching to identifying complete molecules from PSF bond connectivity and grouping stably by the first occurrence of each molecule type with water at the end, names, types, charges and masses of all 370471 atoms agree item by item. The atom mapping was kept; independent conversion and writing took about 124 seconds. This is only a local conversion measurement and excludes website modeling, queueing, archiving or download time.
 
-CMAP 另从预处理拓扑读取全部六张 24×24 网格，而不是只比较能量或低精度 dump。3456 个网格点在原版的六位小数精度下逐格一致，原始最大差值为 4.8×10⁻⁷ kJ/mol。严格默认容差的失败记录与显式原版精度检查分别保存；比较函数拒绝转置/重排网格、倒转类型、重复记录和非有限数值，并有反例测试。该检查仅证明 CMAP 参数对应，不代表完整转换通过。
+The unconstrained single-point test at common coordinates had 11 energy terms, with a largest relative difference of about 0.0000573%. The compiled bonds, Urey–Bradley angles, proper/improper dihedrals, constraints, SETTLE, exclusions, 45×45 nonbonded parameter matrix and explicit 1–4 parameters were all compared; the largest relative difference of the nonbonded coefficients was about 0.000138%, related to write precision. The comparison keeps improper atom order and normalizes only non-physical function-table numbers, display names and single-residue molecule template numbers.
 
-### 约束核对
+For CMAP, all six 24×24 grids were additionally read from the preprocessed topology instead of comparing only energies or a low-precision dump. The 3456 grid points agree cell by cell at the original six-decimal precision, with a maximum raw difference of 4.8×10⁻⁷ kJ/mol. The failure record of the strict default tolerance and the explicit original-precision check are kept separately. The comparison function rejects transposed/rearranged grids, reversed types, duplicate records and non-finite values, and has counterexample tests. This check proves only CMAP parameter correspondence and does not represent a full conversion pass.
 
-针对上述蛋白、单个非共价配体及 POPC/POPE，独立生成的符号化位置/二面角约束与官网输出逐行核对一致。包括蛋白的 2544 个重原子、配体 40 个重原子、每个脂质的磷原子 z 约束和两条二面角约束；不能推广成已覆盖所有脂质、金属或特殊组分。
+### Constraint checks
 
-读取官网七个最小化/平衡阶段的约束宏，在共同单点设置下分别测试，各 13 个能量项均小于 0.01%，最大约 0.0000764%。为使位置约束能量非零，测试帧相对同一参考帧平移，最高力常数时位置/二面角约束能量分别约 2940.253/1940.719 kJ/mol，两套结果一致。只使用阶段力常数做零步/单帧重算，没有执行这些平衡阶段或生产 MD，也尚未交付通用的独立 MDP 模板生成器。
+For the protein, single non-covalent ligand and POPC/POPE above, independently generated symbolic position/dihedral restraints agree line by line with the website's output. This includes 2544 heavy atoms of the protein, 40 heavy atoms of the ligand, the z restraint on the phosphorus atom of each lipid and two dihedral restraints; it cannot be generalized to all lipids, metals or special components.
 
-本机自定义 GROMACS 在启动时会自行绑到不能被调度的 vCPU；原尝试停在读取 TPR 之前，日志保留。上述重算对两套输入使用相同的诊断性 CPU 亲和限制，只限制这个离线进程，不改数值程序或系统设置；不是已验证的跨平台生产运行方案。
+The restraint macros of the website's seven minimization/equilibration stages were read and tested separately under common single-point settings; each of the 13 energy terms was below 0.01%, with a maximum of about 0.0000764%. To make the position restraint energy nonzero, the test frame was translated relative to the same reference frame; at the highest force constant the position/dihedral restraint energies were about 2940.253/1940.719 kJ/mol, identical for both sets. Only the stage force constants were used for zero-step/single-frame recomputation. Those equilibration stages and production MD were not executed, and no general standalone MDP template generator has been delivered yet.
 
-原型没有接入常规建模，也未作为可用模型交付。第一个 112229 原子体系仍仅完成无约束单帧能量检查；更多组成、不同坐标帧、通用约束/模板、实际不运行官网转换时的产物和端到端速度均待验收。
+The local custom GROMACS binds itself to a vCPU that cannot be scheduled at startup; the original attempt stopped before reading the TPR, and the log was kept. The recomputations above applied the same diagnostic CPU affinity limit to both inputs, restricting only this offline process without changing numerical programs or system settings; it is not a verified cross-platform production setup.
 
-这也是为什么不能以“能写出 top”或“能编译 TPR”替代力场等价验证。ParmEd 的 [CHARMM 读取](https://parmed.github.io/ParmEd/html/charmm.html)和 [GROMACS 写出](https://parmed.github.io/ParmEd/html/gromacs.html)接口只是转换基础，不自动证明每个参数、特殊非键项及约束都保持等价。
+The prototype is not connected to ordinary modeling and has not been delivered as a usable model. The first 112229-atom system has still only completed an unconstrained single-frame energy check; more compositions, different coordinate frames, general constraints/templates, the products when the website conversion is really not run, and end-to-end speed are all pending acceptance.
 
-## 启用门槛
+This is also why "can write a top" or "can compile a TPR" cannot replace force-field equivalence validation. ParmEd's [CHARMM reading](https://parmed.github.io/ParmEd/html/charmm.html) and [GROMACS writing](https://parmed.github.io/ParmEd/html/gromacs.html) interfaces are only the basis for conversion and do not automatically prove that every parameter, special nonbonded term and constraint stays equivalent.
 
-本地转换接入正式流程前，须逐项提供证据：
+## Thresholds for enabling
 
-- 原子顺序/映射、电荷、质量、键/角/二面角、CMAP、NBFIX 和 1–4 参数对应；
-- 位置约束和二面角约束及各平衡阶段的参数与官网输出一致；
-- 共同坐标下，各单点能量项相对差异小于 0.01%，并明确近零能量的绝对容差；
-- 记录原始参数文件哈希、转换器与 GROMACS 版本、有效 mdp 和编译/能量证据；
-- 核实“不运行官网转换”时实际返回完整 PSF/CRD/参数及可恢复的归档，并记录体积和端到端耗时。
+Before local conversion enters the official workflow, evidence must be provided item by item:
 
-后一个官网实验尚待用户确认，不能据本地耗时声称已将完整建模缩短到 15 分钟。有限模板的约束单点检查不代表通用迁移或生产模拟适用性。
+- correspondence of atom order/mapping, charges, masses, bonds/angles/dihedrals, CMAP, NBFIX and 1–4 parameters;
+- position and dihedral restraints and the parameters of each equilibration stage agree with the website's output;
+- at common coordinates, the relative difference of every single-point energy term is below 0.01%, with an explicit absolute tolerance for near-zero energies;
+- original parameter file hashes, converter and GROMACS versions, effective mdp, and compilation/energy evidence are recorded;
+- it is verified that "not running the website conversion" actually returns complete PSF/CRD/parameters and a recoverable archive, with size and end-to-end time recorded.
 
-## 等待与下载
+The last website experiment still awaits user confirmation, and local timing must not be used to claim that complete modeling has been shortened to 15 minutes. Restraint single-point checks with a limited template do not represent general transferability or suitability for production simulation.
 
-归档压缩的下载 GET 采用 20、30、45、60、90、120 秒的渐进间隔，之后最多每 120 秒查询；如果服务器要求更长的 `Retry-After`，遵守更长时间。重试次数和下一次时间保存到原任务，恢复不会提前查询或重发 POST；旧任务已保存的重试时间继续有效。
+## Waiting and downloading
 
-前台进度、后台 `jobs watch` 和状态快照显示已接收/总字节数；服务器未给出可靠总量时显示“总量未知”。`Content-Encoding` 导致传输长度与解码后数据不同的情况，不显示误导的总量。现代任务的失败响应及规范化暂存放入 `.charmm-gui/downloads/`，成功后仅清理本次已验证的临时文件，正式压缩包仍只有一份。
+Download GETs for archive compression use progressive intervals of 20, 30, 45, 60, 90 and 120 seconds, then query at most every 120 seconds; if the server requests a longer `Retry-After`, the longer time is honored. Retry counts and the next time are saved to the original task, and recovery does not query early or resend POSTs; retry times saved by old tasks remain valid.
+
+Foreground progress, background `jobs watch` and status snapshots show received/total bytes, and "total unknown" if the server gives no reliable total. When `Content-Encoding` makes the transfer length differ from the decoded data, no misleading total is shown. Failed responses and normalization staging of modern tasks go into `.charmm-gui/downloads/`; after success, only this run's verified temporary files are removed, and there is still only one official archive.

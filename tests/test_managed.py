@@ -1,6 +1,7 @@
 
 import charmm_gui_cli.store.tasks as _task_store
 import json
+import os
 from pathlib import Path
 import stat
 import tempfile
@@ -18,6 +19,10 @@ class ManagedTests(unittest.TestCase):
         self.home.mkdir()
         self.home_patch = patch("pathlib.Path.home", return_value=self.home)
         self.home_patch.start()
+        environment = patch.dict("os.environ")
+        environment.start()
+        self.addCleanup(environment.stop)
+        os.environ.pop("XDG_DATA_HOME", None)  # Never use the developer's real index.
         self.acceptance_patch = patch.object(managed, "assess_acceptance", return_value={"passed": True, "review_required": False, "warnings": []})
         self.acceptance_patch.start()
         # These tests isolate validation/cache plumbing using non-tar mock bytes.

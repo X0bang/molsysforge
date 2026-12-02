@@ -2,6 +2,31 @@
 
 ## Unreleased
 
+### Added
+
+- Manage several CHARMM-GUI accounts: `account add NAME`, `account list` (masked email, login state and remaining validity), `account use NAME` and `account remove NAME`; `--account NAME` (before or after the command) or `CHARMM_GUI_ACCOUNT` selects one for a single command. Each account has its own token, cookie and remembered password; `default` is the existing session location, so single-account use is unchanged. Tasks record a hash of the account that first used them and refuse to resume with another account before sending any request; background tasks keep the account they started with. Ambiguous selections (`--account` with `--token-file`, or both environment variables) are refused.
+
+### Fixes
+
+- Keep every aromatic N–H when a SMILES defines a PDB ligand: write the Kekulé form and verify that the SDF rereads as the same molecule. Earlier versions could silently drop two hydrogens (for example purines and benzimidazolones). Refuse aromatic (type 4) SDF records whose ring hydrogens are undetermined, and let `M  CHG` supersede atom-block charges.
+- Infer missing element columns only for polymers, waters and single ions. Ligand `ATOM` records such as `CL1`, `SI1` or `SE` are refused instead of becoming C or S.
+- Detect backbone gaps when the joining C or N is missing. Keep blank chains separate from labelled ones, refuse repeated copies across TER and unnumbered ENDMDL models, rank altlocs by mean heavy-atom occupancy, and accept ordinary MSE peptide LINK records.
+- Check ligand net charge and hydrogen count in final validation. Pair multimer chains with their segments in pose checks.
+- Refuse a `jobs reconcile --source-jobid` that differs from the recorded job, and write a canonical receipt for a recovered upload.
+- Never adopt an older quarantined task into a new batch row at the same path. Sweeps with `source_run` bind locally retried conditions to that source or stop; task roots are accepted as `source_run`.
+- Seal prepared input files when a task is created and recheck them before every submission, clone and final validation. Existing tasks keep working without the new seal.
+- Keep a batch moving past an item that needs inspection, wait for a leader that is still finishing its proof, return nonzero after a timeout with failures, and refuse names differing only by case.
+- Let `allow_unknown_lipids` work in batches and final acceptance. Ignore Finder metadata beside a model, refuse exports inside task content, and report a lost background worker as a failure in `jobs watch`.
+- Keep a received POST response when the session file cannot be updated. Ignore `~/.netrc`, keep cookie refreshes consistent, remove superseded remembered passwords, keep transient renewal failures retryable, and never report a login failure as an unknown modeling submission.
+- Join repeated `--n-terminal`, `--c-terminal` and `--drop-hetero`, keep repeated `web-step` rows, keep piped stdout pure JSON in `login` and `jobs watch`, and handle non-UTF-8 output, closed pipes, malformed files and control characters.
+- Let commands queue for up to 30 seconds on the shared job-name index instead of failing with "Another process is operating on this run" when two tasks start at the same moment or a batch is publishing its status; task locks still fail fast.
+- Make CI test failures visible (`pipefail`), and isolate test fixtures from symlinked temporary directories, the developer's job index and the developer's saved login.
+
+### Documentation
+
+- Make `README.md` English and add a linked Chinese version at `README.zh-CN.md`; regroup both under the same headings, and state the API basis, academic-use terms and CHARMM-GUI citation.
+- Make the guides under `docs/` English, with linked Chinese versions as `docs/*.zh-CN.md`; include the new files in the repository and release allowlists.
+
 ## 0.8.11
 
 - Add explicit `check --name NAME` and `build --from-check NAME/PATH` in one owned task directory. Retain prepared inputs, local reports and PNG previews; expose named checks through jobs status/list/report, preview and recoverable cleanup without claiming final model acceptance. Legacy unnamed checks keep their previous behavior.

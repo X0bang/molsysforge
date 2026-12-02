@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 import fcntl
 import json
 import os
+import time
 from pathlib import Path
 from .auth import ToolError
 from .paths import read_value
@@ -13,11 +14,16 @@ from .layout import log_path
 def claim(directory):
     path = Path(directory) / "run.lock"
     fd = os.open(path, os.O_CREAT | os.O_RDWR | getattr(os, "O_NOFOLLOW", 0), 0o600)
-    try:
-        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except BlockingIOError:
-        os.close(fd)
-        raise ToolError(key="background.running", next_step="charmm-gui-cli jobs list") from None
+    for attempt in range(5):
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            break
+        except BlockingIOError:
+            # A status probe holds the lock only momentarily; a worker does not.
+            if attempt == 4:
+                os.close(fd)
+                raise ToolError(key="background.running", next_step="charmm-gui-cli jobs list") from None
+            time.sleep(.02)
     os.fchmod(fd, 0o600)
     return fd
 

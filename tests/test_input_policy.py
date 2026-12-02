@@ -4,6 +4,7 @@ from contextlib import ExitStack, redirect_stdout, redirect_stderr
 import io
 import hashlib
 import json
+import os
 from pathlib import Path
 import tempfile
 import unittest
@@ -47,6 +48,13 @@ class InputPolicyTests(unittest.TestCase):
         self.stack.enter_context(patch("charmm_gui_cli.store.tasks._registry", return_value=self.root / "index.json"))
         self.stack.enter_context(patch("charmm_gui_cli.store.tasks._registries", return_value=(self.root / "index.json",)))
         self.stack.enter_context(patch("pathlib.Path.cwd", return_value=self.root))
+        # Never read the developer's real login: a valid saved session would
+        # otherwise let "not logged in" tests reach the (mocked) network.
+        self.stack.enter_context(patch("pathlib.Path.home", return_value=self.root / "home"))
+        environment = {key: value for key, value in os.environ.items()
+                       if key not in ("CHARMMGUI_TOKEN", "CHARMM_GUI_ACCOUNT", "CHARMM_GUI_PASSWORD_COMMAND")}
+        environment["XDG_DATA_HOME"] = str(self.root / "xdg")
+        self.stack.enter_context(patch.dict("os.environ", environment, clear=True))
         self.counter = 0
 
     def write(self):

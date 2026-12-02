@@ -241,7 +241,9 @@ def extract_source(archive, destination, version):
 
 def update(*, check=False, prefix=None, bin_dir=None, current_version=None, session=None):
     owned_session = session is None
-    session = session or requests.Session()
+    if session is None:
+        from ..remote.http_retry import new_session
+        session = new_session()
     try:
         result = check_release(session, current_version or __version__)
         result["checked_only"] = check

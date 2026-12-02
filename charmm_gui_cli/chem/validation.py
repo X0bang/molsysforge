@@ -509,6 +509,18 @@ def validate_system(system_dir, manifest, *, topology=None, coordinates=None, md
             ligand_bond_counts.append(len({tuple(sorted(edge)) for edge in group["bonds"] if set(edge) <= ids}))
         checks["ligand_bond_count"] = {"passed": bool(ligand_groups) and all(n >= expected["bonds"] for n in ligand_bond_counts),
                                        "input_bonds": expected["bonds"], "topology_bonds_including_hydrogen": ligand_bond_counts}
+        formal = expected.get("formal_charge")
+        if type(formal) is int:
+            charges = [sum(a["charge"] for a in group["atoms"]) for group in ligand_groups]
+            checks["ligand_net_charge"] = {"passed": bool(charges) and all(abs(value - formal) < 0.05 for value in charges),
+                                           "expected_formal_charge": formal, "topology_net_charges": [round(v, 6) for v in charges]}
+        if expected.get("rdkit_sanitized") and expected.get("implicit_hydrogen_atoms") == 0:
+            wanted = expected.get("explicit_hydrogen_atoms")
+            # Lone-pair/virtual sites are not hydrogens; unknown identities already fail above.
+            found = [sum(a["heavy"] is False and (a["atomic_number"] == 1 if a["atomic_number"] is not None
+                         else (a["natural_mass"] or 0) > 0.5) for a in group["atoms"]) for group in ligand_groups]
+            checks["ligand_hydrogen_count"] = {"passed": bool(found) and all(value == wanted for value in found),
+                                               "expected_per_copy": wanted, "observed_per_copy": found}
         if "heavy_atom_bonds" in expected:
             expected_edges = {tuple(sorted(name_map[name] if name_map is not None else name for name in bond["atoms"]))
                               for bond in expected["heavy_atom_bonds"]}
@@ -712,7 +724,7 @@ def compare_bound_pose(reference_pdb, final_pdb, *, ligand_resname="LIG", ligand
                 raise ToolError("Pose comparison requires resolved alternate locations.")
             try:
                 xyz = tuple(float(line[i:i + 8]) for i in (30, 38, 46))
-                resid = int(line[22:26])
+                resid = (int(line[22:26]), line[26:27].strip())
                 if not all(math.isfinite(v) for v in xyz):
                     raise ValueError
             except ValueError:
@@ -728,6 +740,20 @@ def compare_bound_pose(reference_pdb, final_pdb, *, ligand_resname="LIG", ligand
     final_ca = [a for a in final if a["record"] == "ATOM" and a["name"] == "CA"
                 and a["resname"] != ligand_resname and (final_protein_segment is None or a["segment"] == final_protein_segment)]
     source_map, final_map = {a["resid"]: a for a in source_ca}, {a["resid"]: a for a in final_ca}
+    if len(source_map) != len(source_ca) or len(final_map) != len(final_ca):
+        # Multimers reuse numbers: pair each source chain with its PROx segment.
+        def identity(atom):
+            return atom["chain"].strip(), atom["segment"]
+        segments = {identity(a) for a in final_ca}
+        pairs = {}
+        for chain, segment in {identity(a) for a in source_ca}:
+            found = [value for value in segments if (value[1] or value[0]) == (segment or None)
+                     or value[1] in ("PRO" + chain, "PRO-" + chain) or not value[1] and value[0] == chain]
+            if len(found) == 1:
+                pairs[chain, segment] = found[0]
+        if len(pairs) == len({identity(a) for a in source_ca}) and len(set(pairs.values())) == len(pairs) == len(segments):
+            source_map = {(pairs[identity(a)], a["resid"]): a for a in source_ca}
+            final_map = {(identity(a), a["resid"]): a for a in final_ca}
     if len(source_map) != len(source_ca) or len(final_map) != len(final_ca):
         raise ToolError("Protein residue numbers are ambiguous across chains; select reference chain/final segment explicitly.")
     if len(source_map) < 3 or set(source_map) != set(final_map):

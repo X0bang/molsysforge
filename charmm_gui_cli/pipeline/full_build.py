@@ -59,6 +59,8 @@ def initialize(config_path, directory, *, _reserved=False, _source_report=None):
     manifest.update(state="inputs_ready", inputs=prepared)
     from .fragments import seal_local_inputs
     seal_local_inputs(directory, manifest, create=True)
+    from .input_seal import seal as seal_files
+    seal_files(directory, manifest)
     _save(directory, manifest)
     return manifest
 
@@ -310,6 +312,7 @@ def advance(directory, web, api, *, wait=False, interval=30, max_wait=21600, pro
     with tracked_run(directory, _read, _save) as manifest:
         from .checked_inputs import require_requested
         require_requested(directory, manifest)
+        from .input_seal import verify as verify_files
         build_directory = directory / "bilayer"
         normalization = manifest.get("inputs", {}).get("manifest", {}).get("input_normalization", {})
         if isinstance(normalization, dict) and "fragment_preparation" in normalization:
@@ -320,6 +323,7 @@ def advance(directory, web, api, *, wait=False, interval=30, max_wait=21600, pro
             # resume, which refuses to submit another job.
             return _resume_bilayer(directory, manifest, api, build_directory, wait, interval, max_wait, progress)
         require_protein_state_support(directory, manifest)
+        verify_files(directory, manifest)
         if "reused_preparation" in manifest:
             from charmm_gui_cli.pipeline.sweep import reuse_api_config
             prepared_config = reuse_api_config(directory, manifest)
@@ -351,6 +355,7 @@ def advance(directory, web, api, *, wait=False, interval=30, max_wait=21600, pro
         manifest.update(source_job_id=identifier, state="selecting_components")
         _save(directory, manifest)
         require_requested(directory, manifest)
+        _verify_sealed(directory, manifest, groups)
         _submit(web, uploaded, selected, _chains(uploaded))
         manifest["state"] = "parameterizing"
         _save(directory, manifest)
@@ -375,6 +380,7 @@ def advance(directory, web, api, *, wait=False, interval=30, max_wait=21600, pro
         manifest["applied_terminals"] = {key: value for key, value in fields.items() if key.startswith("terminal[")}
         _save(directory, manifest)
         require_requested(directory, manifest)
+        _verify_sealed(directory, manifest, groups)
         _submit(web, selected, parameterized, fields, uploads)
         # Completed-page parsing is kept separate from transport because API
         # status=null and monitor.php output cannot classify web preparation.
@@ -398,10 +404,20 @@ def advance(directory, web, api, *, wait=False, interval=30, max_wait=21600, pro
         return _start_prepared_bilayer(directory, manifest, api, prepared_config, wait, interval, max_wait, progress)
 
 
+def _verify_sealed(directory, manifest, groups):
+    """Recheck sealed inputs immediately before each submission or clone."""
+    from .input_seal import verify as verify_files
+    verify_files(directory, manifest)
+    if groups is None and (directory / "preparation-seal.json").is_file():
+        from .sweep import seal_preparation
+        seal_preparation(directory)  # Existing seals are only verified.
+
+
 def _start_prepared_bilayer(directory, manifest, api, prepared_config, wait, interval, max_wait, progress):
     """Common API clone path for original and evidence-verified reused sources."""
     from .checked_inputs import require_requested
     require_requested(directory, manifest)
+    _verify_sealed(directory, manifest, _remote_groups(manifest))
     from ..chem.protein_states import intent_for
     normalization = manifest["inputs"].get("manifest", {}).get("input_normalization", {})
     if isinstance(normalization, dict) and "fragment_preparation" in normalization:

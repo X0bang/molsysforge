@@ -8,10 +8,12 @@ import os
 import importlib.util
 
 from .. import __version__
-from .auth import ToolError, default_cookie_path, default_token_path, load_token, token_info
+from pathlib import Path
+
+from .auth import ToolError, default_token_path, load_token, resolve_cookie_path, token_info
 
 
-def inspect_installation(gmx="gmx", token_file=None):
+def inspect_installation(gmx="gmx", token_file=None, account=None):
     checks = {
         "python": {"passed": sys.version_info >= (3, 10), "version": platform.python_version()},
         "platform": {"passed": sys.platform in ("linux", "darwin"), "system": platform.system()},
@@ -27,7 +29,10 @@ def inspect_installation(gmx="gmx", token_file=None):
         keyring_available = importlib.util.find_spec("keyring") is not None
     except (ImportError, ValueError):
         keyring_available = False
-    session = {"token_saved": default_token_path().is_file(), "cookie_saved": default_cookie_path().is_file(), "server_checked": False}
+    selected = Path(token_file).expanduser() if token_file is not None else default_token_path()
+    session = {"token_saved": selected.is_file(), "cookie_saved": resolve_cookie_path(token_source=str(selected)).is_file(),
+               "server_checked": False}
+    session["account"] = account or "default"
     try:
         token, source = load_token(token_file)
         session.update(source=source, **token_info(token))

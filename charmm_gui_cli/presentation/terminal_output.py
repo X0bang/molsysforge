@@ -26,7 +26,7 @@ def _error_text(error):
 def _path(value):
     resolved = Path(str(value)).expanduser().resolve()
     try:
-        return str(resolved.relative_to(Path.cwd())) or "."
+        return _text(resolved.relative_to(Path.cwd())) or "."
     except ValueError:
         pass
     path = _text(resolved)
@@ -39,6 +39,8 @@ def format_login(value, *, email=None):
     auth = lambda name: t("output.authenticated") if value.get(name) is True else t("output.unconfirmed")
     lines = [t("output.login", account=account), t("output.api_session", state=auth("api_authenticated")),
              t("output.web_session", state=auth("web_authenticated"))]
+    if value.get("account") not in (None, "default"):
+        lines.append(t("account.login_as", account=_text(value["account"])))
     if value.get("saved_to"):
         lines.append(t("output.saved", path=_path(Path(value["saved_to"]).parent),
                        permissions="0600" if value.get("permissions") == "0600" else t("output.unconfirmed")))
@@ -50,7 +52,7 @@ def format_login(value, *, email=None):
         lines.append(t("session.remembered"))
     if value.get("password_command"):
         lines.append(t("session.command_enabled"))
-    lines.append(t("cli.next", action="charmm-gui-cli build --protein protein.pdb --ligand bound-ligand.sdf --name receptor-a"))
+    lines.append(t("cli.next", action=value.get("next_step") or "charmm-gui-cli build --protein protein.pdb --ligand bound-ligand.sdf --name receptor-a"))
     return "\n".join(lines)
 
 
@@ -387,6 +389,52 @@ def format_relink(value, **context):
     return t("jobs.relinked", name=_text(value["name"]), path=_path(value["directory"])) + "\n" + t("cli.next", action=value["next_step"])
 
 
+def _account_state(entry):
+    state = entry.get("state")
+    if state == "valid":
+        return t("account.state_valid")
+    if state == "expired":
+        return t("account.state_expired")
+    return t("account.state_missing")
+
+
+def _account_validity(entry):
+    seconds = entry.get("remaining_seconds")
+    if entry.get("state") != "valid" or seconds is None:
+        return "—"
+    return t("account.remaining", hours=seconds // 3600, minutes=seconds % 3600 // 60)
+
+
+def _pad(text, width):
+    from .progress import _width
+    text = _text(text)
+    return text + " " * max(1, width - _width(text))
+
+
+def format_account_list(value, **context):
+    lines = [t("account.list_header")]
+    for entry in value.get("accounts", []):
+        lines.append(("* " if entry.get("current") else "  ") + _pad(entry.get("name"), 16) + _pad(entry.get("email") or "—", 30)
+                     + _pad(_account_state(entry), 10) + _account_validity(entry))
+    for name in value.get("environment_overrides", []):
+        lines.append(t("account.env_notice", variable=name))
+    return "\n".join(lines)
+
+
+def format_account_use(value, **context):
+    lines = [t("account.used", account=_text(value.get("current")))]
+    if value.get("state") != "valid":
+        lines.append(t("cli.next", action="charmm-gui-cli login"))
+    return "\n".join(lines)
+
+
+def format_account_remove(value, **context):
+    lines = [t("account.removed", account=_text(value.get("account")), count=len(value.get("removed_files", [])))]
+    if value.get("current_reset_to_default"):
+        lines.append(t("account.reset_current"))
+    return "\n".join(lines)
+
+
 def format_logout(value, **context):
     return "\n".join([t("session.logged_out", count=len(value.get("removed_files", []))),
                       t("session.logout_notice"), t("cli.next", action=value.get("next_step", "charmm-gui-cli login"))])
@@ -465,7 +513,8 @@ def format_remember(value, **context):
     return '\n'.join([t("cleanup.remembered", path=_path(value['directory'])), t("cli.next", action=value['next_step'])])
 
 
-FORMATTERS = {"jobs.remember": format_remember, "jobs.forget": format_forget, "doctor": format_doctor, "logout": format_logout, "update": format_update, "login": format_login, "build": format_build, "build-resume": format_build,
+FORMATTERS = {"account.list": format_account_list, "account.use": format_account_use, "account.remove": format_account_remove,
+              "jobs.remember": format_remember, "jobs.forget": format_forget, "doctor": format_doctor, "logout": format_logout, "update": format_update, "login": format_login, "build": format_build, "build-resume": format_build,
               "status": format_build, "jobs.status": format_job_status, "jobs.resume": format_build,
               "check": format_check, "jobs.list": format_jobs, "jobs.relink": format_relink}
 FORMATTERS.update({name: format_batch for name in ("batch", "batch-status", "batch-resume", "sweep", "sweep-status", "sweep-resume")})

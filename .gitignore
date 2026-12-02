@@ -8,6 +8,7 @@
 !/.github/workflows/release.yml
 !/.github/workflows/tests.yml
 !/README.md
+!/README.zh-CN.md
 !/CHANGELOG.md
 !/LICENSE
 !/RESEARCH.md
@@ -46,6 +47,18 @@
 !/docs/PREVIEW.md
 !/docs/COMPONENTS.md
 !/docs/I18N-TODO.md
+!/docs/INSTALL.zh-CN.md
+!/docs/ADVANCED.zh-CN.md
+!/docs/ARCHITECTURE.zh-CN.md
+!/docs/TESTING.zh-CN.md
+!/docs/USAGE.zh-CN.md
+!/docs/RECOVERY.zh-CN.md
+!/docs/BATCH.zh-CN.md
+!/docs/SWEEP.zh-CN.md
+!/docs/PREVIEW.zh-CN.md
+!/docs/COMPONENTS.zh-CN.md
+!/docs/I18N-TODO.zh-CN.md
+!/docs/CONVERSION.zh-CN.md
 !/examples/
 /examples/*
 !/examples/crtw-build.yaml
@@ -58,3 +71,19 @@
 !/download/
 /download/*
 !/download/README.md
+# Benchmark: only curated results copied into benchmark/ are tracked.
+# Data, runs and scripts (benchmark-data/) and working analysis with private
+# job IDs and project names (benchmark_analysis/) never leave this machine.
+/benchmark-data/
+/benchmark_analysis/
+!/benchmark/
+/benchmark/*
+!/benchmark/README.md
+!/benchmark/README.zh-CN.md
+!/benchmark/figures/
+/benchmark/figures/*
+!/benchmark/figures/*.png
+!/benchmark/figures/*.pdf
+!/benchmark/results/
+/benchmark/results/*
+!/benchmark/results/*.json

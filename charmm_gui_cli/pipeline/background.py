@@ -53,6 +53,8 @@ def launch(args):
         offline = local_archive and manifest.get("state") in ("ligands_present", "downloaded_unverified", "validation_failed", "validated", "complete", "completed")
         if not offline:
             token, source = load_token(args.token_file)
+            from charmm_gui_cli.store.auth import bind_task_account
+            bind_task_account(directory, token, getattr(args, "account", None))
             from charmm_gui_cli.remote.api import Client
             from charmm_gui_cli.remote.sessions import bind, warn_expiry, session_cookie_path
             api = Client(token)
@@ -111,7 +113,7 @@ def launch(args):
         os.close(fd)  # The worker retains the inherited flock until it exits.
 
 
-def watch(directory, *, interval=1):
+def watch(directory, *, interval=1, json_output=False):
     from charmm_gui_cli.presentation.progress import clear_line, terminal_frame
     directory = Path(directory)
     offset = 0
@@ -127,7 +129,8 @@ def watch(directory, *, interval=1):
                     for line in handle:
                         if sys.stdout.isatty():
                             print(clear_line(), end="")
-                        print(line, end="", flush=True)
+                        # Pipes and --json keep stdout for the final JSON value.
+                        print(line, end="", flush=True, file=sys.stdout if sys.stdout.isatty() and not json_output else sys.stderr)
                         if len(line) > 10 and line[3:4] == ":":
                             fields = line.strip().split(" | ")
                             phase = fields[0][11:].removeprefix("[charmm-gui-cli] ")
@@ -138,6 +141,9 @@ def watch(directory, *, interval=1):
             if not state["running"]:
                 if sys.stdout.isatty():
                     print(clear_line(), end="")
+                if "exit_code" not in state and state.get("started_at") and not state.get("finished_at"):
+                    print(t("background.worker_lost"), file=sys.stderr, flush=True)
+                    return 1
                 return state.get("exit_code", 0)
             if sys.stdout.isatty():
                 elapsed = state["elapsed_seconds"]

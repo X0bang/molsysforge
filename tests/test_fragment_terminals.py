@@ -26,7 +26,7 @@ from tests.test_fragment_preparation import residue
 
 class FragmentTerminalTests(unittest.TestCase):
     def setUp(self):
-        self.root = Path(tempfile.mkdtemp(prefix="cgui-fragment-terminals-"))
+        self.root = Path(tempfile.mkdtemp(prefix="cgui-fragment-terminals-")).resolve()
         self.source = residue(1, 1, 0, segment="PROA") + residue(6, 2, 9, segment="PROA", name="GLY") + ["END"]
         self.prepare()
         self.network = patch("requests.Session.request", side_effect=AssertionError("No HTTP"))

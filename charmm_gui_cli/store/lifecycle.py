@@ -11,7 +11,7 @@ from . import tasks
 from .auth import ToolError, atomic_json
 from .discovery import matches, task_id
 from .layout import task_root
-from .locking import now, run_lock
+from .locking import index_lock, now, run_lock
 from .paths import origin
 from .workers import claim, metadata
 from .json_records import read_object as _record
@@ -207,7 +207,7 @@ def forget(target, *, yes=False, missing=False, _lease=None, _aliases=()):
                 if names.is_symlink():
                     raise _error('unsafe_index', directory, path=str(names))
                 names.mkdir(mode=0o700, parents=True, exist_ok=True)
-                stack.enter_context(run_lock(names))
+                stack.enter_context(index_lock(names))
             if not missing:
                 stack.enter_context(run_lock(directory))
             # Own the lease now; inspect submission state without mistaking our

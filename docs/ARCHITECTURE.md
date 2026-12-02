@@ -1,5 +1,7 @@
 # Package boundaries
 
+**English** | [中文](ARCHITECTURE.zh-CN.md)
+
 Python implementation imports use canonical subpackages, not historical top-level aliases.
 
 - `commands/`: command adapters exposing `execute(args)`. Shared command variants may re-export the same handler. The only service imported from `cli.py` is `emit`; authentication, configuration and task operations come from their owning modules.

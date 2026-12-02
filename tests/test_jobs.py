@@ -5,6 +5,7 @@ import charmm_gui_cli.store.tasks as _task_store
 import contextlib
 import io
 import json
+import os
 from pathlib import Path
 import tempfile
 import unittest
@@ -22,6 +23,8 @@ class JobsTests(unittest.TestCase):
         self.home.mkdir()
         self.stack = contextlib.ExitStack()
         self.stack.enter_context(patch("pathlib.Path.home", return_value=self.home))
+        self.stack.enter_context(patch.dict("os.environ"))
+        os.environ.pop("XDG_DATA_HOME", None)  # Never use the developer's real index.
         self.stack.enter_context(patch("requests.Session.request", side_effect=AssertionError("No network in unit tests")))
         self.directory = self.root / "run"
         self.make_run(self.directory)

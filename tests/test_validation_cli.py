@@ -21,6 +21,7 @@ class ValidationCliTests(unittest.TestCase):
         self.out = self.root / "report"
         self.config = self.root / "build.yaml"
         atomic_write(self.root / "protein.pdb", "END\n")
+        atomic_write(self.root / "manifest.json", json.dumps({"ligand": {"resname": "LIG"}}))
         atomic_write(self.root / "ligand.sdf", "placeholder\n")
         atomic_write(self.config, yaml.safe_dump({
             "version": 2, "protein": "protein.pdb", "ligand": "ligand.sdf",

@@ -197,7 +197,12 @@ def read_ligand(path, *, pose=None, report=None, smiles=None):
         trailer = lines[4 + n + nb:]
         if "M  END" not in trailer:
             raise ValueError
-        for line in trailer[:trailer.index("M  END")]:
+        properties = trailer[:trailer.index("M  END")]
+        if any(line.startswith(("M  CHG", "M  RAD")) for line in properties):
+            # CTfile: property charges supersede every atom-block charge.
+            for atom in atoms:
+                atom.charge = 0
+        for line in properties:
             if line.startswith("M  CHG"):
                 entries = list(map(int, line[6:].split()))
                 if len(entries) != 1 + entries[0] * 2:
@@ -220,6 +225,46 @@ def read_ligand(path, *, pose=None, report=None, smiles=None):
     ligand = Ligand(atoms, bonds, text, lines[0].strip() or "LIG", provenance)
     _validate_ligand(ligand)
     return ligand
+
+
+def _ambiguous_aromatic_hydrogens(mol, bonds):
+    """Order-4 bonds without hydrogens do not say which ring N carries an H.
+
+    RDKit may pick a Kekule form lacking those hydrogens. Accept only records
+    whose delocalized bonds stay aromatic and that have no other assignment.
+    """
+    from itertools import combinations
+    from rdkit import Chem, rdBase
+    quiet = rdBase.BlockLogs()  # Rejected trial forms are expected here.
+    edges = [edge for edge, order in bonds.items() if order == 4]
+    implicit = sum(atom.GetNumImplicitHs() for atom in mol.GetAtoms())
+    if any(atom.GetAtomicNum() == 1 for atom in mol.GetAtoms()) and not implicit:
+        return False  # Every hydrogen is explicit, including on ring nitrogens.
+    incident = Counter(index for edge in edges for index in edge)
+    candidates = [index for index, count in incident.items()
+                  if (atom := mol.GetAtomWithIdx(index)).GetAtomicNum() == 7 and not atom.GetFormalCharge()
+                  and atom.GetDegree() == 2 and count == 2 and not atom.GetTotalNumHs(includeNeighbors=True)]
+    if len(candidates) < 2:
+        return False
+    if any(not mol.GetBondBetweenAtoms(*edge).GetIsAromatic() for edge in edges):
+        return True
+    for size in (2, 4):
+        for chosen in combinations(candidates[:16], size) if len(candidates) >= size else ():
+            trial = Chem.RWMol(mol)
+            for edge in edges:
+                bond = trial.GetBondBetweenAtoms(*edge)
+                bond.SetBondType(Chem.BondType.AROMATIC)
+                bond.SetIsAromatic(True)
+                for index in edge:
+                    trial.GetAtomWithIdx(index).SetIsAromatic(True)
+            for index in chosen:
+                trial.GetAtomWithIdx(index).SetNumExplicitHs(1)
+                trial.GetAtomWithIdx(index).SetNoImplicit(True)
+            if Chem.SanitizeMol(trial, catchErrors=True) == Chem.SanitizeFlags.SANITIZE_NONE and all(
+                    trial.GetBondBetweenAtoms(*edge).GetIsAromatic() for edge in edges):
+                return True
+    del quiet
+    return False
 
 
 def _validate_ligand(ligand):
@@ -274,6 +319,8 @@ def _validate_ligand(ligand):
         mol = Chem.MolFromMolBlock(ligand.sdf.split("$$$$")[0], sanitize=True, removeHs=False)
         if mol is None:
             raise ToolError("RDKit could not sanitize the ligand; verify bonds, charges and atom types.")
+        if aromatic and _ambiguous_aromatic_hydrogens(mol, bonds):
+            raise ToolError(key="input.aromatic_hydrogens", next_step="charmm-gui-cli check -h")
         report["rdkit_sanitized"] = True
         report["molecular_formula"] = rdMolDescriptors.CalcMolFormula(mol)
         implicit = sum(atom.GetNumImplicitHs() for atom in mol.GetAtoms())

@@ -1,20 +1,22 @@
-# 多配体与有机辅因子
+# Multiple ligands and organic cofactors
+
+**English** | [中文](COMPONENTS.zh-CN.md)
 
 ```bash
 charmm-gui-cli check --complex bound.pdb --components components.yaml
 charmm-gui-cli build --complex bound.pdb --components components.yaml --name complex-a
 ```
 
-配置见 [示例](../examples/components.yaml)。按 `resname`、`chain`、`resid` 精确选择实例；必要时增加 `icode`、`segment`。远端组名限定 1–3 个大写字母/数字、以字母开头，各组名必须不同。每组提供可靠 V2000 单分子 SDF，原子名称必须与 PDB 唯一对应，坐标以复合物为准，重原子不移动。SDF 缺少原子名映射、元素/电荷/图不匹配、未登记的 HETATM、跨组件 CONECT 或 LINK 都会阻断，不按距离猜键级、不做分子对接。
+For configuration, see the [example](../examples/components.yaml). Instances are selected exactly by `resname`, `chain` and `resid`, with `icode` and `segment` added if necessary. Remote group names are limited to 1–3 uppercase letters/digits starting with a letter, and all group names must differ. Each group supplies a reliable V2000 single-molecule SDF; atom names must correspond uniquely to the PDB, coordinates come from the complex, and heavy atoms do not move. An SDF without an atom-name mapping, element/charge/graph mismatches, unregistered HETATM records, cross-component CONECT records or LINK all block the build; bond orders are not guessed from distances and no docking is performed.
 
-自动远端准备当前只允许不同残基名各一个有机、非共价组分，经各自 CGenFF SDF 字段参数化。程序先核验服务器实际表单提供每组控制项，再提交所有 SDF；若接口缺少字段明确停止，不虚构字段或默默只保留首组。完成证据要求每组 RTF/PRM；建膜 API 请求保留所有组名。最终逐组检查精确副本数、拓扑、键图和同一蛋白拟合下的位姿，再检查膜/水/离子与可选 grompp。
+Automatic remote preparation currently allows only one organic, non-covalent component per distinct residue name, each parameterized through its own CGenFF SDF field. The program first verifies that the server's actual form provides the controls for every group, then submits all SDFs; if the interface lacks a field, it stops explicitly rather than inventing fields or silently keeping only the first group. Completion evidence requires an RTF/PRM for each group, and the membrane API request keeps all group names. Finally, each group is checked for its exact copy number, topology, bond graph and pose under the same protein fit, followed by membrane/water/ion checks and the optional grompp.
 
-生成上传 PDB 时保留蛋白原有 TER/chain/segment 边界、SSBOND 和 CONECT，并在每个独立非共价组分前加入 TER；原子编号、名称和结合重原子坐标不因分隔改变。编号缺口不被当成断链。若官网仍把目标组分识别为蛋白工程残基，报 `component_classification` 并保留源任务及响应，不伪造参数化字段或自动重传；明确修正输入后创建新任务。
+When the upload PDB is generated, the protein's original TER/chain/segment boundaries, SSBOND and CONECT records are kept, and a TER is added before each independent non-covalent component; atom numbers, names and bound heavy-atom coordinates do not change because of this separation. Numbering gaps are not treated as chain breaks. If the website still recognizes a target component as an engineered protein residue, `component_classification` is reported and the source task and response are kept; parameterization fields are not fabricated and nothing is re-uploaded automatically. Correct the input explicitly and create a new task.
 
-若官网重命名多组分重原子，只有同一任务可信归档中的规范 `step1_pdbreader.pdb` / PSF 能证明完整、唯一的原坐标及元素对应，并且映射后的最终重原子图、元素及副本数全部一致，才会用于位姿比较。PSF 的天然质量佐证元素，不按新名称猜元素或使用 HMR 后的原子质量。报告保留映射、文件哈希和归档归属；缺文件、多副本、坐标变化、歧义或图不符仍失败。不根据最终最小 RMSD 选择对应，不改变原始/最终文件，不放宽位姿阈值。
+If the website renames heavy atoms of multiple components, the mapping is used for pose comparison only if the canonical `step1_pdbreader.pdb` / PSF in the same task's trusted archive proves a complete, unique correspondence of original coordinates and elements, and the final heavy-atom graph, elements and copy number after mapping all agree. Natural masses in the PSF corroborate the elements; elements are not guessed from new names, and masses after HMR are not used. The report keeps the mapping, file hashes and archive ownership. Missing files, multiple copies, changed coordinates, ambiguity or a graph mismatch still fail. Correspondence is not chosen by the smallest final RMSD, original/final files are not changed, and pose thresholds are not relaxed.
 
-默认按化学定义补缺失氢；不预测 pH 或蛋白/辅因子的质子化状态。CGenFF penalty 按各自真实 RTF/PRM 审查，文件缺失或歧义标为 incomplete/review，而不是假定参数良好。
+By default, missing hydrogens are added according to the chemical definition; pH and protein/cofactor protonation states are not predicted. CGenFF penalties are reviewed from each group's real RTF/PRM; missing or ambiguous files are marked incomplete/review rather than assumed to have good parameters.
 
-当前不支持金属配位、共价配体、重复同名副本的远端验收，也不支持多组分前处理复用。局部底层准备可显式保留水或非配位 Na/K/Cl，但 `check/build` 不会宣称这些实例已能被远端完整追踪。可信自定义 CHARMM RTF/PRM 可做本地化学映射检查，需 `--hydrogens preserve`；自动远端上传目前明确拒绝，因为未证明多套类型兼容与参数覆盖。
+Remote acceptance of metal coordination, covalent ligands and duplicate copies with the same name is not currently supported, nor is multi-component preprocessing reuse. Low-level local preparation can explicitly keep water or non-coordinating Na/K/Cl, but `check/build` does not claim that these instances can be fully tracked remotely. Trusted custom CHARMM RTF/PRM files can be used for local chemical mapping checks and require `--hydrogens preserve`; automatic remote upload is currently refused explicitly, because compatibility between type sets and parameter coverage has not been proven.
 
-2026-10-11 已完成真实 4ZP0 膜蛋白 + DXC 底物 + LDA 去垢剂的端到端建模、同名中断恢复、最终逐组验收及 GROMACS 输入编译。LDA 的官网重命名通过上述归档证据严格核验。该单例不等于所有多配体/辅因子均已覆盖，多组分功能仍为实验性。
+On 2026-10-11, end-to-end modeling of a real 4ZP0 membrane protein + DXC substrate + LDA detergent, same-name interruption recovery, final per-group acceptance and GROMACS input compilation were completed. The website's renaming of LDA was strictly verified with the archive evidence above. This single case does not mean that all multiple ligands/cofactors are covered; the multi-component feature remains experimental.

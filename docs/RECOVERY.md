@@ -1,44 +1,46 @@
-# 命名任务与恢复
+# Named tasks and recovery
 
-## 归档不需要的本地索引
+**English** | [中文](RECOVERY.zh-CN.md)
 
-```bash
-charmm-gui-cli jobs forget receptor-a             # 只显示计划，不写文件
-charmm-gui-cli jobs forget receptor-a --yes       # 确认后归档索引
-charmm-gui-cli jobs relink receptor-a /path/to/receptor-a  # 恢复注册
-```
-
-`forget` 只将同一任务的名称、历史和最新记录移到各索引目录的 `forgotten/<操作编号>/`，保存原始字节、校验值和操作记录；不删除任务目录、模型、输入、日志、提交意图、会话或官网任务。它不会释放模型占用的磁盘空间。默认或 `--dry-run` 都只读，`--yes` 才执行。运行中的进程、未结束的建膜任务、结果不明或不可读取的提交意图会阻止操作。
-
-`jobs relink` 可从未变动的索引备份中核对原任务身份并恢复名称注册，也支持任务整体移动后的新路径；同名已被另一个任务占用、备份被修改或任务身份不符时不会覆盖。原始任务仍可通过明确路径查看报告。保留的索引备份不是结构副本，不包含会话文件。
-
-旧的无名称任务可用 `jobs forget /path/to/task --yes` 归档索引，再用 `jobs remember /path/to/task` 重新收录；`remember` 仅恢复本地索引，不调用建模流程。对有名称的任务，它按同样的备份/身份规则恢复注册，不绕过名称冲突。
-
-原位置已不存在且按身份也找不到目录时，可显式使用 `jobs forget NAME --missing` 查看仅索引归档计划，确认后加 `--yes`。无名称旧任务可传原绝对路径。此选项不能证明后台进程或官网任务已经停止，只归档已登记且身份唯一的索引，不创建缺失的目录、不取消任务，也不删除模型。原位置仍存在、索引损坏或路径对应多个历史任务身份时会拒绝。找到保留的任务后仍可 `jobs relink/remember` 恢复。
-
-## 可撤回的整任务整理
+## Archiving local indexes you no longer need
 
 ```bash
-charmm-gui-cli jobs clean receptor-a                 # 只预览，不写文件
-charmm-gui-cli jobs clean receptor-a --yes           # 移入可恢复隔离目录
-charmm-gui-cli jobs restore 操作编号                  # 只预览恢复
-charmm-gui-cli jobs restore 操作编号 --yes            # 恢复原目录并重新登记索引
-charmm-gui-cli jobs restore 操作编号 --to ./restored-a --no-register --yes
+charmm-gui-cli jobs forget receptor-a             # show the plan only; write nothing
+charmm-gui-cli jobs forget receptor-a --yes       # archive the index after confirmation
+charmm-gui-cli jobs relink receptor-a /path/to/receptor-a  # restore registration
 ```
 
-`clean` 默认使用原任务旁的 `.charmm-gui-trash/<操作编号>/task/`，`--trash-dir PARENT` 可指定同一文件系统上的隔离父目录。归档、解压模型、输入、报告、日志和内部证据作为一个目录整体移动，文件不另复制，验收记录不重写。任务名/历史索引按 `forget` 的规则保留原字节备份。全局 `index/clean-history/<操作编号>.json` 与隔离容器中的 `restore.json` 保留位置和身份记录；也可向 `restore` 传该 `restore.json` 路径。
+`forget` only moves the name, history and latest records of one task to `forgotten/<operation-id>/` in each index directory, keeping original bytes, checksums and an operation record. It does not delete task directories, models, inputs, logs, submission intents, sessions or website jobs, and does not free the disk space used by models. The default and `--dry-run` are both read-only; only `--yes` acts. A running process, an unfinished modeling task, or an unknown or unreadable submission intent blocks the operation.
 
-两条命令均默认只预览；只有 `--yes` 才移动，`--dry-run` 明确保持只读。隔离是可撤回整理，**不会释放磁盘空间**，没有永久删除选项；不操作登录会话、不取消官网任务、不上传或重新提交模型。不要手工改写恢复记录，移动或备份隔离区时需保留记录与完整任务目录。
+`jobs relink` can verify the original task identity from an unchanged index backup and restore the name registration; it also supports the new path after the whole task is moved. Nothing is overwritten if the name is taken by another task, the backup has been modified or the task identity does not match. Reports of the original task can still be viewed through an explicit path. The retained index backups are not structure copies and contain no session files.
 
-仅支持具备一致 UUID 和可重定位路径记录的单目录任务。没有身份/路径锚点的旧布局仍可 `jobs forget`，不能猜测所有权并整体移动。移动要求同一文件系统提供原生的“不覆盖目标”语义；不支持时停止，不回退为复制后删除。目标即使是空目录也不会覆盖。系统/工作目录、符号链接、特殊文件、子挂载点、活动 worker、未知提交、未结束远端任务及其活动依赖均会阻止隔离。
+Old unnamed tasks can have their index archived with `jobs forget /path/to/task --yes` and be added again with `jobs remember /path/to/task`; `remember` only restores the local index and does not call the modeling workflow. For named tasks, it restores registration under the same backup/identity rules and does not bypass name conflicts.
 
-已完成批次的单个成员可整理；运行中的批次/扫描成员不能移动，整个批次容器也不属于此命令的清理对象。批次保留成员原路径和身份，通过隔离记录查找实际数据，已完成成员不会因原位置为空而重新建模。已绑定的前处理引用也按源 UUID 和目录身份定位，继续核对原证据。
+When the original location no longer exists and the directory cannot be found by identity, `jobs forget NAME --missing` explicitly shows an index-only archive plan; add `--yes` after confirming. For an old unnamed task, pass the original absolute path. This option cannot prove that a background process or website job has stopped. It only archives a registered index with a unique identity; it does not create the missing directory, cancel jobs or delete models. It is refused if the original location still exists, the index is corrupted, or the path corresponds to several historical task identities. If the retained task is found later, `jobs relink/remember` can still restore it.
 
-恢复默认使用原路径；路径已存在或原名称属于其他任务时停止。使用 `--to 新目录 --no-register` 可只恢复文件，不覆盖其他任务的名称；随后可按明确路径运行 `jobs status/report`。本地未登记的具名准备计划，也可用 `jobs remember PATH` 按现存身份重新登记；损坏的匹配索引备份不会因此被绕过。
+## Reversible tidying of whole tasks
 
-中断可能发生在目录已经移动但索引尚未更新时。先运行输出中的 `jobs restore 操作编号 --dry-run`，程序按真实目录 UUID、设备和 inode 检查位置；确认后恢复原任务，不重新建模。进程被强制终止后同样保留移动前意图和任务文件。若恢复记录损坏或任务身份不符，停止并保留数据，不能用编辑记录或替换模型来绕过核验。
+```bash
+charmm-gui-cli jobs clean receptor-a                 # preview only; write nothing
+charmm-gui-cli jobs clean receptor-a --yes           # move to a recoverable quarantine directory
+charmm-gui-cli jobs restore OPERATION_ID                  # preview the restore only
+charmm-gui-cli jobs restore OPERATION_ID --yes            # restore the original directory and re-register the index
+charmm-gui-cli jobs restore OPERATION_ID --to ./restored-a --no-register --yes
+```
 
-## 建模与恢复命令
+By default `clean` uses `.charmm-gui-trash/<operation-id>/task/` next to the original task; `--trash-dir PARENT` selects a quarantine parent directory on the same file system. The archive, extracted model, inputs, reports, logs and internal evidence move as one directory; files are not copied and acceptance records are not rewritten. Task name/history indexes keep original-byte backups under the rules of `forget`. The global `index/clean-history/<operation-id>.json` and `restore.json` in the quarantine container keep location and identity records; the path of that `restore.json` can also be passed to `restore`.
+
+Both commands only preview by default; only `--yes` moves anything, and `--dry-run` explicitly stays read-only. Quarantine is reversible tidying: it **does not free disk space** and has no permanent-delete option. It does not touch login sessions, cancel website jobs, or upload or resubmit models. Do not hand-edit recovery records; when moving or backing up the quarantine area, keep the records and the complete task directory.
+
+Only single-directory tasks with a consistent UUID and relocatable path records are supported. Old layouts without an identity/path anchor can still use `jobs forget`, but ownership cannot be guessed to move them as a whole. Moving requires a same-file-system native "do not overwrite the target" operation; where it is unsupported, the command stops and does not fall back to copy-then-delete. Even an empty target directory is not overwritten. System/working directories, symbolic links, special files, nested mount points, active workers, unknown submissions, unfinished remote jobs and their active dependencies all block quarantine.
+
+Individual members of a completed batch can be tidied. Members of a running batch/sweep cannot be moved, and an entire batch container is not a target of this command either. The batch keeps members' original paths and identities and finds the actual data through quarantine records; completed members are not rebuilt because their original location is empty. Bound preprocessing references are also located by source UUID and directory identity, and the original evidence continues to be verified.
+
+Restore uses the original path by default and stops if the path exists or the original name belongs to another task. `--to NEW_DIR --no-register` restores only the files without overwriting another task's name; `jobs status/report` can then be run with an explicit path. A locally unregistered named preparation plan can also be re-registered under its existing identity with `jobs remember PATH`; a corrupted matching index backup is not bypassed this way.
+
+An interruption can occur after the directory has moved but before the index is updated. First run the `jobs restore OPERATION_ID --dry-run` from the output; the program checks the location using the real directory's UUID, device and inode. After confirming, restore the original task without rebuilding. The pre-move intent and task files are also kept if the process is force-killed. If the recovery record is corrupted or the task identity does not match, stop and keep the data; do not edit records or replace models to bypass verification.
+
+## Modeling and recovery commands
 
 ```bash
 charmm-gui-cli build --name receptor-a --protein protein.pdb --ligand bound.sdf
@@ -50,13 +52,13 @@ charmm-gui-cli jobs resume receptor-a
 charmm-gui-cli jobs report receptor-a
 ```
 
-任务名为 1–128 个 ASCII 字母、数字、点、下划线或连字符，首字符为字母或数字。同名只能指向同一个任务；创建同名新任务会被拒绝并提示恢复原任务。目录路径和旧 `build-resume` 仍可用。名称索引保存在 XDG 数据目录，登录会话单独保存；换工作目录后可直接恢复。
+Task names are 1–128 ASCII letters, digits, dots, underscores or hyphens, starting with a letter or digit. One name can only point to one task; creating a new task with an existing name is refused, with a hint to resume the original task. Directory paths and the old `build-resume` still work. The name index is stored in the XDG data directory, and login sessions are stored separately; you can resume directly after changing the working directory.
 
-## 移动任务目录
+## Moving a task directory
 
-保留整个单目录任务，包括归档、`model/`、`inputs/` 和隐藏的 `.charmm-gui/`；不要在 worker 运行时移动目录。新任务的内部文件路径相对于任务根目录保存，状态查询时解析为当前位置。旧单目录记录中的绝对路径按原始嵌入位置兼容读取，不重写原始下载回执、输入哈希或验收凭据。
+Keep the whole single-directory task, including the archive, `model/`, `inputs/` and the hidden `.charmm-gui/`; do not move the directory while a worker is running. New tasks save internal file paths relative to the task root, and status queries resolve them to the current location. Absolute paths in old single-directory records are read compatibly from their original embedded location, without rewriting original download receipts, input hashes or acceptance credentials.
 
-按名字找不到原目录时，程序会在当前目录及子目录按 `task_id` 查找；没有 UUID 的旧名称索引必须同时匹配原始名称、路径和注册时间，不靠名称猜测。查找不进入模型、输入、虚拟环境、隐藏目录或符号链接；达到查找上限或找到多个副本时，要求明确指定目录。只读查询不会修改索引。
+When the original directory cannot be found by name, the program searches the current directory and its subdirectories by `task_id`; an old name index without a UUID must match the original name, path and registration time, and nothing is guessed from names. The search does not enter models, inputs, virtual environments, hidden directories or symbolic links. If it reaches its limit or finds several copies, you must specify the directory explicitly. Read-only queries do not modify the index.
 
 ```bash
 charmm-gui-cli jobs status ./new-location/receptor-a
@@ -66,64 +68,64 @@ charmm-gui-cli jobs export receptor-a --to ./exported
 charmm-gui-cli --foreground jobs resume receptor-a
 ```
 
-`relink` 只修改任务索引，不搬运模型或重发提交；拒绝身份不符、正在运行的任务，以及原目录仍存在的副本。前处理复用源也按 UUID 重新查找，继续核对原始快照、提交意图和输入哈希；任何证据变动仍会阻止复用。完成任务的本地恢复使用已有归档与模型，不需要再次建模。
+`relink` only changes the task index; it does not move models or resend submissions. Mismatched identities, running tasks, and copies whose original directory still exists are refused. The source of reused preprocessing is also found again by UUID, and original snapshots, submission intents and input hashes continue to be verified; any change in evidence still blocks reuse. Local recovery of a completed task uses the existing archive and model and needs no rebuild.
 
-`jobs status` 默认只读本地记录，显示阶段、错误分类、下一步和最终结果位置。`--remote-check` 仅读取已有建膜 job 的最新远端状态。远端拒绝时显示脱敏后的错误摘要，下一步指向同一任务的本地状态查询，不重复失败的远端查询。`jobs report` 按名称读取可信的最终报告，`--full` 输出完整 JSON。证据失效会列出缺失或改变的归档、输入、模型、参数或编译产物，再提示恢复同一任务重新检查。
+By default `jobs status` reads only local records and shows the stage, error category, next step and final result location. `--remote-check` only reads the latest remote state of an existing membrane job. A remote refusal shows a sanitized error summary, with the next step pointing to a local status query of the same task rather than repeating the failed remote query. `jobs report` reads the trusted final report by name; `--full` prints the complete JSON. Invalid evidence lists the missing or changed archive, inputs, model, parameters or compilation products, then suggests resuming the same task to check again.
 
-### 本地执行与远端阶段分开看
+### Separating local execution from remote stages
 
-保留的 `state`、`execution_state`、错误类别和历史恢复记录不被只读查询重写。新增 `execution_summary` 提供本地诊断：已核验通过、明确远端失败、本地失败、暂停、提交待核对、等待验收、本地未运行或就绪。没有活动进程锁不代表远端任务已停止；未加 `--remote-check` 时，显示的是上次记录的官网阶段。仅有 `validated` 字样、缺少有效验收证据时，不显示通过。
+Read-only queries do not rewrite the retained `state`, `execution_state`, error category or historical recovery records. The added `execution_summary` provides local diagnostics: verified as passed, clear remote failure, local failure, paused, submission awaiting reconciliation, awaiting acceptance, not running locally or ready. No active process lock does not mean the remote job has stopped; without `--remote-check`, the website stage last recorded is shown. If only the word `validated` is present without valid acceptance evidence, it is not shown as passed.
 
-旧版本若把 `remote_failure` 误记为本地失败，终端依据明确的错误类别纠正显示，原 JSON 值仍保留。HTTP、认证或网络请求失败本身不证明远端模型失败。活跃 worker 的新错误会保留；早于本轮启动的错误，以及与活动 worker 冲突的旧无时间戳中断记录，不覆盖当前运行状态。没有结束时间的陈旧锁显示“距上次启动”，不冒充实际运行时长。未登记名称的任务使用实际目录给出命令，不把嵌入的名称当成可用索引。
+If an old version recorded a `remote_failure` as a local failure, the terminal corrects the display based on the explicit error category, and the original JSON value is kept. A failed HTTP, authentication or network request does not by itself prove that the remote model failed. New errors of an active worker are kept; errors from before the current launch, and old interruption records without timestamps that conflict with an active worker, do not override the current running state. A stale lock without an end time shows "time since last launch" and is not passed off as actual run time. For tasks without a registered name, commands use the actual directory and do not treat an embedded name as a usable index.
 
-`submission_evidence` 仅限量读取已知网页/API 提交记录，输出状态和路径，不输出表单、凭据或响应正文。正在等待 POST 且仍持锁的进程显示运行中；未确认记录对应的本地进程已停止，或记录明确为 `submission_unknown` 时，提示先核对。损坏、符号链接或不可读取的记录保守显示待检查，并给出具体路径检查命令；此诊断不执行 reconcile、关联任务、退役意图或任何 POST。
+`submission_evidence` reads a bounded set of known web/API submission records and outputs states and paths, without printing forms, credentials or response bodies. A process that is waiting for a POST and still holds the lock is shown as running. If the local process of an unconfirmed record has stopped, or the record is explicitly `submission_unknown`, a hint to reconcile first is shown. Corrupted, symbolic-link or unreadable records are conservatively shown as needing inspection, with a concrete path inspection command. This diagnostic does not execute reconcile, link tasks, retire intents or perform any POST.
 
-部分早期平铺目录在成功响应后仍把选择/参数化意图保留为 `submitting`。只有本地已记录相同源 ID、不同且一致的建膜 ID、准备完成快照及后续建膜状态时，才在 `historical_receipts` 中单独标注该历史格式，不据此新增“提交未知”判断。原字段不改写；缺少谱系、快照、任意明确 `submission_unknown` 或其他不确定意图均不适用，现代单目录任务也不适用。
+Some early flat directories keep selection/parameterization intents as `submitting` even after a successful response. Only when the local records already have the same source ID, a distinct and consistent membrane ID, a preparation-complete snapshot and a later membrane state is this historical format listed separately in `historical_receipts`, and no "unknown submission" judgment is added because of it. Original fields are not rewritten. It does not apply if lineage or a snapshot is missing, or if there is any explicit `submission_unknown` or other uncertain intent, nor does it apply to modern single-directory tasks.
 
-## 错误与处理
+## Errors and handling
 
-| 分类 | 处理方式 |
+| Category | What to do |
 | --- | --- |
-| authentication | 普通会话运行 `login` 后恢复原任务；显式配置 `login --remember` 或 `CHARMM_GUI_PASSWORD_COMMAND` 的会话可自动成对续期，不重发建模 POST |
-| access_denied | 确认登录账户拥有该任务，切换正确账户后恢复 |
-| transient_network / transient_http | 建模期间 GET 默认退避等待最多 20 分钟；独立查询最多尝试三次，耗尽后记录可恢复错误 |
-| transport_error | TLS/代理等非瞬时错误进入 `paused_network`，修复后显式恢复同一批次，不关闭证书验证或循环自动重试 |
-| rate_limited | 遵守服务端 Retry-After；建模 GET 在等待窗口内分段等待，超过窗口则交回调度器，批次保存最早重试时间 |
-| archive_preparing | 官网正在按需压缩归档；等待记录的重试时间后恢复原任务，仅重试下载，不重新建模 |
-| component_classification | 官网把非共价组分识别成蛋白工程残基；保留原源任务，检查 TER 和分类，不伪造字段或重传旧意图 |
-| wait_timeout | 远端任务继续存在，之后恢复原任务 |
-| interrupted | 任务、阶段和错误历史保留，恢复同一任务 |
-| remote_failure | 已确认的服务端失败，检查具体阶段及服务端产物 |
-| submission_unknown | 写请求结果不确定，先核对既有任务，不自动重发 |
-| archive_provenance | 归档与任务 ID/下载收据/已记录哈希不符；保留文件并检查，不覆盖收据或自动重建 |
+| authentication | For an ordinary session, run `login`, then resume the original task; sessions explicitly configured with `login --remember` or `CHARMM_GUI_PASSWORD_COMMAND` can renew automatically as a pair, without resending modeling POSTs |
+| access_denied | Confirm that the logged-in account owns the task, switch to the correct account and resume |
+| transient_network / transient_http | GETs during modeling wait with backoff for up to 20 minutes by default; standalone queries try at most three times and record a recoverable error when exhausted |
+| transport_error | Non-transient errors such as TLS/proxy problems enter `paused_network`; fix them and explicitly resume the same batch. Certificate verification is not disabled and there is no automatic retry loop |
+| rate_limited | Honor the server's Retry-After; modeling GETs wait in segments within the wait window, and beyond it control returns to the scheduler, with the batch saving the earliest retry time |
+| archive_preparing | The website is compressing the archive on demand; wait until the recorded retry time and resume the original task. Only the download is retried, without rebuilding |
+| component_classification | The website recognized a non-covalent component as an engineered protein residue; keep the original source task, check TER and classification, and do not fabricate fields or re-upload the old intent |
+| wait_timeout | The remote job still exists; resume the original task later |
+| interrupted | The task, stage and error history are kept; resume the same task |
+| remote_failure | A confirmed server-side failure; check the specific stage and server products |
+| submission_unknown | A write request has an uncertain result; reconcile the existing task first, with no automatic resend |
+| archive_provenance | The archive does not match the task ID/download receipt/recorded hash; keep the file and inspect it, without overwriting the receipt or rebuilding automatically |
 
-自动重试只适用于只读 GET。上传与建模 POST 始终保留提交意图；网络失败、认证响应或 Ctrl-C 都不能证明服务端没有创建任务。认证问题也可能同时伴随 `submission_unknown`，此时登录后仍需核对原任务。
+Automatic retries apply only to read-only GETs. Upload and modeling POSTs always keep submission intents; a network failure, authentication response or Ctrl-C cannot prove that the server created no task. An authentication problem may also come with `submission_unknown`, in which case the original task must still be reconciled after logging in.
 
-`CHARMM_GUI_GET_RETRY_SECONDS` 可设置建模 GET 的等待窗口（0–1800 秒，默认 1200；0 使用原短重试）。单次读取超时保持不变，TLS 证书错误和 401/403 不进入长重试。等待每次不超过 30 秒，`run.log` 记录等待阶段和心跳，`jobs status` 显示等待时间；网络恢复后清除等待标记并继续原步骤。
+`CHARMM_GUI_GET_RETRY_SECONDS` sets the wait window of modeling GETs (0–1800 seconds, default 1200; 0 uses the original short retries). The single-read timeout is unchanged, and TLS certificate errors and 401/403 do not enter long retries. Each wait is at most 30 seconds, `run.log` records the waiting stage and heartbeats, and `jobs status` shows the waiting time; when the network recovers, the waiting marker is cleared and the original step continues.
 
-给 `report.txt` 或 `README.txt` 添加的备注不作为验收证据；重新生成时，先保存为 `.user-edited`（重复备注使用编号备份）。若唯一的 `model/` 不见了，恢复从原始归档重新解压并验收；修改过的模型或输入配置不会被覆盖。
+Notes added to `report.txt` or `README.txt` are not acceptance evidence; on regeneration they are first saved as `.user-edited` (repeated notes use numbered backups). If the only `model/` is missing, recovery extracts the original archive again and validates it; modified models or input configurations are not overwritten.
 
-官网可能先报告 `done`，但尚未生成归档；第一次下载会触发压缩，状态变成 `compressing`。程序将其显示为 `archive_preparing`，保留原响应和任务 ID；先以 20–30 秒间隔查询，再逐步退避至 120 秒，并遵守更长的 Retry-After 或已记录等待时间。`--wait` 在时限内等待；单轮运行则提示稍后恢复。压缩期间批量任务仍占用活动槽位，不另建替代任务。其他未知文本、HTML 或损坏归档仍会拒绝。
+The website may report `done` before the archive has been generated; the first download triggers compression and the state becomes `compressing`. The program shows this as `archive_preparing` and keeps the original response and task ID. It first queries at 20–30 second intervals, then backs off gradually to 120 seconds, honoring a longer Retry-After or recorded waiting time. `--wait` waits within the time limit; a single-round run prompts you to resume later. During compression, batch tasks still occupy an active slot and no replacement task is created. Other unknown text, HTML or corrupted archives are still rejected.
 
-若不确定的 Quick Bilayer 提交实际上已创建任务，关联其**新建膜** job ID：
+If an uncertain Quick Bilayer submission actually created a job, link its **new membrane** job ID:
 
 ```bash
 charmm-gui-cli jobs attach receptor-a --jobid YOUR_EXISTING_BUILD_ID
 charmm-gui-cli jobs resume receptor-a
 ```
 
-关联前会只读验证该 ID 可访问，并拒绝把前处理源 ID 当作建膜 ID。这只恢复 Quick Bilayer 提交；初始上传、选择或参数化表单的未知结果仍需要检查保留的响应和意图，不能用此命令任意跳过前处理。
+Before linking, the ID is verified read-only to be accessible, and using the preprocessing source ID as the membrane ID is refused. This recovers only a Quick Bilayer submission. Unknown results of the initial upload, selection or parameterization forms still require inspecting the retained response and intent, and this command cannot be used to skip preprocessing arbitrarily.
 
-网页准备意图使用 `charmm-gui-cli jobs reconcile receptor-a` 仅 GET 核对。确认已进入后续步骤时保存快照，之后 `jobs resume`。原步骤仍在时，人工确认确实未提交后才加 `--confirm-not-submitted`；记录归档保留，不自动 POST。上传响应丢失 ID 时加 `--source-jobid ID` 显式关联人工核对过的任务。无法判断时按显示的官网链接核对，意图保持不变。
+Web preparation intents are reconciled with GET only by `charmm-gui-cli jobs reconcile receptor-a`. Once it confirms that a later step has been entered, it saves a snapshot; then run `jobs resume`. If the original step is still there, add `--confirm-not-submitted` only after manually confirming that it really was not submitted; the record is archived and kept, and no POST is sent automatically. If the upload response lost the ID, add `--source-jobid ID` to explicitly link a manually checked task; an ID that differs from one already recorded is refused. When the outcome cannot be determined, check through the displayed website link; the intent stays unchanged.
 
-0.6.0 的恢复默认在后台运行；需要同步退出码时执行 `charmm-gui-cli --foreground jobs resume receptor-a`。陈旧锁在重新启动时复用，活跃操作系统锁阻止重复启动；锁文件和日志保留。
+Since 0.6.0, recovery runs in the background by default; for a synchronous exit code, run `charmm-gui-cli --foreground jobs resume receptor-a`. Stale locks are reused on restart, an active operating-system lock prevents duplicate launches, and lock files and logs are kept.
 
-## 离线验收与证据
+## Offline acceptance and evidence
 
-已有完整归档时，本地恢复和验证不需要可用会话。若进程在下载完成、父任务状态尚未同步时中断，程序依据已有建膜记录和归档完成同步，再检查产物。
+With a complete archive, local recovery and validation need no usable session. If the process is interrupted after the download completes but before the parent task's state is synchronized, the program completes the synchronization from the existing membrane record and archive, then checks the products.
 
-验收包括坐标/拓扑一致性、配体图和相对位姿、盐种类与浓度、每叶脂质组成、CGenFF penalty 及 CHARMM 完成日志。短最小化警告和参数评分作为审阅项呈现，`review_required` 与检查通过状态分开记录；没有执行本地 MD。
+Acceptance covers coordinate/topology consistency, ligand graphs and relative poses, salt type and concentration, per-leaflet lipid composition, CGenFF penalties and the CHARMM completion log. Short-minimization warnings and parameter scores are presented as review items, and `review_required` is recorded separately from the pass status of checks; no local MD is run.
 
-每份归档保留不可变 `download-receipt.json`，绑定建膜 ID、SHA256 与官方 `charmm-gui-ID` 根目录；前处理源、完整流程和 bilayer 的任务谱系必须一致。已下载归档的哈希变化不得默默重算覆盖，也不能拿其他任务归档替代。旧下载只有原已记录哈希与任务根一致时才允许迁移收据；没有这两项证据的本地文件不能自动标为该任务的最终模型。
+Each archive keeps an immutable `download-receipt.json` that binds the membrane ID, SHA256 and the official `charmm-gui-ID` root directory. The lineage of the preprocessing source, the full workflow and the bilayer must agree. A changed hash of a downloaded archive must not be silently recomputed and overwritten, and an archive from another task cannot be substituted. For an old download, receipt migration is allowed only if the originally recorded hash and the task root agree; a local file without these two pieces of evidence cannot be automatically marked as the task's final model.
 
-缓存绑定任务谱系、下载收据、归档、输入、配置、工具版本、GROMACS 可执行文件身份以及编译日志/TPR 内容。证据变化或产物缺失后重新验收；归属不符则明确停止，批次状态也使用同一规则。恢复事件、旧报告、失败下载和旧安装均保留。
+The cache binds the task lineage, download receipt, archive, inputs, configuration, tool version, GROMACS executable identity, and compilation log/TPR contents. Changed evidence or missing products trigger re-validation; mismatched ownership stops explicitly, and batch status uses the same rules. Recovery events, old reports, failed downloads and old installations are all kept.

@@ -98,7 +98,7 @@ class DiagnosticTests(unittest.TestCase):
         self.assertIn("POPX", caught.exception.server_message)
 
     def test_api_error_is_persisted_and_rendered_in_both_languages(self):
-        root = Path(tempfile.mkdtemp(prefix="cgui-server-error-"))
+        root = Path(tempfile.mkdtemp(prefix="cgui-server-error-")).resolve()
         run = root / "sample/.charmm-gui"
         run.mkdir(parents=True)
         atomic_json(run / "full-run.json", {"schema_version": 2, "state": "submission_unknown"})

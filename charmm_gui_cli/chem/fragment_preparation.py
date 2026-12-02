@@ -78,17 +78,24 @@ def _chain(address):
 
 def _break(left, right):
     if (_chain(left["address"]) != _chain(right["address"])
-            or left["address"]["resname"] not in _PROTEIN or right["address"]["resname"] not in _PROTEIN
-            or "C" not in left["atoms"] or "N" not in right["atoms"]):
+            or left["address"]["resname"] not in _PROTEIN or right["address"]["resname"] not in _PROTEIN):
         return None
-    a, b = left["atoms"]["C"], right["atoms"]["N"]
+    if "C" in left["atoms"] and "N" in right["atoms"]:
+        a, b, limit, key = left["atoms"]["C"], right["atoms"]["N"], 2.0, "input.chain_break"
+    elif "CA" in left["atoms"] and "CA" in right["atoms"]:
+        # A missing C/N cannot hide a gap: bonded CA atoms are at most ~3.9 A.
+        a, b, limit, key = left["atoms"]["CA"], right["atoms"]["CA"], 4.5, "input.chain_break_partial"
+    else:
+        a, b = min(((x, y) for x in left["records"] for y in right["records"]),
+                   key=lambda pair: math.dist(pair[0].xyz, pair[1].xyz))
+        limit, key = 4.5, "input.chain_break_partial"
     distance = math.dist(a.xyz, b.xyz)
     if not math.isfinite(distance):
         raise _failure()
-    if distance <= 2.0:
+    if distance <= limit:
         return None
     from .pdb_normalization import finding
-    return {**finding("input.chain_break", left=_label(a), right=_label(b), distance=f"{distance:.2f}"),
+    return {**finding(key, left=_label(a), right=_label(b), distance=f"{distance:.2f}"),
             "distance_A": distance, "left_source": _address(a), "right_source": _address(b),
             "left_atom_serial": a.serial, "right_atom_serial": b.serial}
 
@@ -190,8 +197,7 @@ def prepare_fragmented_lines(lines, *, accept_breaks=False):
     for i, row in enumerate(residues):
         previous = residues[i-1] if i else None
         boundary = previous is None or _chain(row["address"]) != _chain(previous["address"])
-        if previous is not None and "C" in previous["atoms"] and "N" in row["atoms"]:
-            boundary = boundary or (previous["atoms"]["C"].serial, row["atoms"]["N"].serial) in gaps_by_pair
+        boundary = boundary or _break(previous, row) is not None
         if boundary:
             current = []
             fragments.append(current)

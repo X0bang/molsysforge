@@ -99,7 +99,7 @@ def locate(record):
 
 def relink(name, target, *, _lease=None):
     from charmm_gui_cli.store.workers import metadata
-    from charmm_gui_cli.store.locking import run_lock
+    from charmm_gui_cli.store.locking import index_lock, run_lock
     if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}", name):
         raise ToolError(key="input.task_name", next_step="charmm-gui-cli jobs relink -h")
     records = [registry / "names" / (str(name) + ".json") for registry in _task_store._registries()]
@@ -117,7 +117,7 @@ def relink(name, target, *, _lease=None):
     registration()
     names = _task_store._registry() / "names"
     names.mkdir(mode=0o700, parents=True, exist_ok=True)
-    with run_lock(names), run_lock(directory):
+    with index_lock(names), run_lock(directory):
         record = registration()
         if _lease is not None:
             from .lifecycle import _borrowed_lease

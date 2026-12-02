@@ -11,7 +11,7 @@ import uuid
 from .auth import ToolError, atomic_json, default_token_path
 from .paths import read_value, encode
 from .layout import task_root
-from .locking import run_lock
+from .locking import index_lock, run_lock
 from ..locales.i18n import t
 
 
@@ -106,7 +106,7 @@ def assign_name(directory, name):
             return record
     names = _registry() / "names"
     names.mkdir(mode=0o700, parents=True, exist_ok=True)
-    with run_lock(names), run_lock(directory):
+    with index_lock(names), run_lock(directory):
         check_name_available(name, directory)
         existing = directory / "job.json"
         if existing.exists() and _read_json(existing).get("name") != name:
@@ -279,7 +279,7 @@ def remember_run(directory):
     registry = _registry()
     names = registry / "names"
     names.mkdir(mode=0o700, parents=True, exist_ok=True)
-    with run_lock(names):
+    with index_lock(names):
         _publish_run(registry, record)
     return record
 

@@ -77,7 +77,7 @@ def topology_text():
 
 class FragmentProofTests(unittest.TestCase):
     def setUp(self):
-        self.root = Path(tempfile.mkdtemp(prefix="cgui-fragment-proof-"))
+        self.root = Path(tempfile.mkdtemp(prefix="cgui-fragment-proof-")).resolve()
         self.counter = 0
         self.topology = self.root / "protein.rtf"
         self.topology.write_text(topology_text())

@@ -28,6 +28,7 @@ class DeliveryTests(unittest.TestCase):
         self.home.mkdir()
         self.stack = contextlib.ExitStack()
         self.stack.enter_context(patch("pathlib.Path.home", return_value=self.home))
+        self.stack.enter_context(patch.dict("os.environ", {"XDG_DATA_HOME": str(self.home / ".local/share")}))
         self.stack.enter_context(patch("pathlib.Path.cwd", return_value=self.project))
         fixture.manifest["delivery_context"] = _result_files.creation_context()
         fixture.save()

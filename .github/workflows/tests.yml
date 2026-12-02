@@ -16,6 +16,10 @@ jobs:
         python: ['3.10', '3.13']
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
+    defaults:
+      run:
+        # Explicit bash enables pipefail; otherwise `| tee` hides test failures.
+        shell: bash
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

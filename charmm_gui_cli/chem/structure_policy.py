@@ -19,6 +19,13 @@ def select_model(lines, number, repairs, *, line_numbers=None):
     from .pdb_normalization import finding
     starts = [index for index, line in enumerate(lines) if line[:6].strip() == "MODEL"]
     count = len(starts) or 1
+    if not starts:
+        # ENDMDL-separated files without MODEL cards still hold several models.
+        ends = [index for index, line in enumerate(lines) if line[:6].strip() == "ENDMDL"]
+        chunks = [lines[a:b] for a, b in zip([0] + [index + 1 for index in ends], ends + [len(lines)])]
+        coordinates = sum(any(line.startswith(("ATOM  ", "HETATM")) for line in chunk) for chunk in chunks)
+        if coordinates > 1:
+            raise ToolError(key="input.models_unnumbered", params={"count": coordinates}, next_step="charmm-gui-cli check -h")
     if number is None:
         if count > 1:
             raise ToolError(key="input.models", params={"count": count}, next_step="charmm-gui-cli check -h")
@@ -96,15 +103,19 @@ def apply_policy(lines, options, role, repairs):
             missing = sorted(required - set(names))
             duplicates = [atom for atom, count in Counter(names).items() if count > 1]
             missing_by_label[alternate] = ", ".join(missing or duplicates)
-            score = 0
+            occupancies = {}
             try:
                 for i in chosen:
-                    occupancy = float(lines[i][54:60].strip() or "1")
-                    if not math.isfinite(occupancy) or not 0 <= occupancy <= 1:
+                    occupancies[i] = float(lines[i][54:60].strip() or "1")
+                    if not math.isfinite(occupancies[i]) or not 0 <= occupancies[i] <= 1:
                         raise ValueError
-                    score += occupancy
             except ValueError:
                 raise ToolError(key="input.occupancy", params={"residue": label(identity)}, next_step="charmm-gui-cli check -h") from None
+            # Compare this conformer's own heavy atoms; a longer atom list (for
+            # example modelled hydrogens) must not outrank higher occupancy.
+            labelled = [i for i in chosen if lines[i][16:17] == alternate]
+            ranked = [i for i in labelled if lines[i][76:78].strip().upper() not in ("H", "D", "T")] or labelled
+            score = round(sum(occupancies[i] for i in ranked) / len(ranked), 6)
             if not missing and not duplicates:
                 candidates.append((-score, alternate, chosen))
         forced = options["altloc"]

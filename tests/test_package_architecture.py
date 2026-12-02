@@ -125,7 +125,7 @@ class PackageArchitectureTests(unittest.TestCase):
             from charmm_gui_cli.store.locking import run_lock
             from charmm_gui_cli.store.workers import claim, metadata
             import os
-            root=pathlib.Path(tempfile.mkdtemp(prefix="cgui-pure-store-"))
+            root=pathlib.Path(tempfile.mkdtemp(prefix="cgui-pure-store-")).resolve()
             _new_json(root/"full-run.json", {"schema_version":2,"state":"inputs_ready"})
             remember_run(root)
             assert resolve_run(None)==root

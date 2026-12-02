@@ -67,8 +67,13 @@ def validate_protein(atoms):
     if not atoms or not any(a.name == "CA" for a in atoms):
         raise ToolError(key="input.no_protein", next_step="charmm-gui-cli check -h")
     chains = defaultdict(dict)
+    copies = {}
     for atom in atoms:
         line = atom.line
+        # TER cannot make two copies of one labelled residue distinguishable.
+        copy = (line[21:22], line[72:76], line[22:27], line[17:21], atom.name)
+        if copies.setdefault(copy, atom.polymer_block) != atom.polymer_block:
+            raise ToolError(key="input.atom_identity", params={"atom": atom_label(atom)}, next_step="charmm-gui-cli check -h")
         chain = (atom.polymer_block, line[21:22], line[72:76])
         identity = (line[22:27], line[17:21])
         names = chains[chain].setdefault(identity, {})
@@ -89,10 +94,28 @@ def validate_cgenff(molecule):
                         next_step="charmm-gui-cli check --help")
 
 
+def _mse_peptide_link(link, line):
+    """wwPDB lists ordinary in-chain peptide bonds of MSE as LINK records."""
+    left, right = link["endpoints"]
+    if left["atom"] == "N" and right["atom"] == "C":
+        left, right = right, left
+    try:
+        step = int(right["residue_number"]) - int(left["residue_number"])
+        distance = float(line[73:78].strip() or "1.33")
+    except ValueError:
+        return False
+    polymer = set(SIDECHAINS) | set(ALIASES) | {"MSE"}
+    return (left["atom"] == "C" and right["atom"] == "N" and "MSE" in (left["resname"], right["resname"])
+            and left["resname"] in polymer and right["resname"] in polymer and left["chain"] == right["chain"]
+            and (step == 1 or step == 0 and left["insertion_code"] != right["insertion_code"])
+            and all(value in ("", "1555") for value in link["symmetry"]) and 1.0 < distance <= 2.0)
+
+
 def validate_link_records(path):
     from pathlib import Path
     from .structure_inventory import link_records, endpoint_label
-    links = link_records(Path(path).read_text().splitlines())
+    lines = Path(path).read_text().splitlines()
+    links = [link for link in link_records(lines) if not _mse_peptide_link(link, lines[link["line"] - 1])]
     if links:
         # LINK encodes linkage/coordination absent from many CONECT graphs.
         # Removing its other endpoint cannot certify the remaining chemistry.

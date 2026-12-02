@@ -19,6 +19,13 @@ from charmm_gui_cli.store.auth import ToolError, atomic_json, atomic_write
 from charmm_gui_cli.store.locking import run_lock, now
 
 
+def _inside_task(directory, target):
+    """Copies inside owned task content would invalidate its evidence."""
+    root = task_root(directory)
+    return root != directory and any(target == path or path in target.parents
+                                     for path in (root / "model", root / "inputs", root / "previews"))
+
+
 def export_run(directory, *, to=None):
     """Copy a completed managed run, never using hard links to user artifacts.
 
@@ -129,7 +136,7 @@ def _export(directory, *, to=None):
             raise _result_files._error("delivery.foreign", requested)
         target = requested.resolve()
         # No copying into the source, its parents, or any of its descendants.
-        if target == directory or target in directory.parents or directory in target.parents:
+        if target == directory or target in directory.parents or directory in target.parents or _inside_task(directory, target):
             raise _result_files._error("delivery.unsafe", target)
         from charmm_gui_cli.presentation.summaries import report_summary
         from charmm_gui_cli.presentation.reporting import display_result, render_text

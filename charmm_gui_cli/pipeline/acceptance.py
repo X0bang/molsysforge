@@ -40,7 +40,8 @@ def _root(system_dir):
 
 
 def _ratios(value):
-    composition(value)
+    # Names were approved when the task was configured; only parse here.
+    composition(value, allow_unknown=True)
     names, values = value.split("=")
     values = [float(x) for x in values.split(":")]
     return {name: value / sum(values) for name, value in zip(names.split(":"), values)}

@@ -43,13 +43,20 @@ def reconcile(directory, web, *, confirm_not_submitted=False, source_job_id=None
             return {"state": "no_unresolved_intent", "directory": str(directory), "post_sent": False,
                     "next_step": _command(directory, 'status')}
         intent_path, output, previous, intent = selected
-        identifier = source_job_id or manifest.get("source_job_id") or intent.get("job_id")
+        identifier = manifest.get("source_job_id") or intent.get("job_id")
         if not identifier:
             fields = dict(intent.get("fields", []))
             identifier = fields.get("jobid")
         if not identifier and previous.is_file():
             field = soup_for(previous.read_text()).select_one('input[name="jobid"]')
             identifier = field.get("value") if field else None
+        if source_job_id:
+            # An explicit ID may fill a lost upload ID, never redirect a task.
+            source_job_id = job_id(source_job_id)
+            if identifier and job_id(identifier) != source_job_id or not identifier and output.name != "upload-response.html":
+                raise ToolError(key="reconcile.source_mismatch", params={"given": source_job_id, "recorded": identifier or "-"},
+                                next_step=_command(directory, 'reconcile'))
+            identifier = source_job_id
         if not identifier:
             return {"state": "unknown", "directory": str(directory), "post_sent": False,
                     "url": "https://www.charmm-gui.org/", "next_step": t("reconcile.no_id_task", command=_command(directory, 'reconcile'))}
@@ -62,6 +69,10 @@ def reconcile(directory, web, *, confirm_not_submitted=False, source_job_id=None
         old = parse_page_state(previous.read_text(), url) if previous.is_file() else {}
         soup = soup_for(response.text)
         accepted = False
+        uploading = output.name == "upload-response.html"
+        if not uploading and old.get("job_id") not in (None, identifier):
+            raise ToolError(key="reconcile.source_mismatch", params={"given": identifier, "recorded": old["job_id"]},
+                            next_step=_command(directory, 'status'))
         if page["job_id"] == identifier and page["state"] != "auth_required":
             if output.name == "selection.html":
                 accepted = soup.select_one('input[type="file"][name^="sdf_cgenff["]') is not None
@@ -77,7 +88,11 @@ def reconcile(directory, web, *, confirm_not_submitted=False, source_job_id=None
                   "source_job_id": identifier, "post_sent": False}
         if accepted:
             atomic_write(output, response.text)
-            intent.update(state="response_received", snapshot=str(output), reconciled=True)
+            # An upload receipt uses its own canonical state and job ID; later
+            # source certification must recognize it like a direct response.
+            intent.update(state="upload_response_received" if uploading else "response_received", snapshot=str(output), reconciled=True)
+            if uploading:
+                intent.update(job_id=identifier, response_url=url)
             atomic_json(intent_path, intent)
             manifest.update(source_job_id=identifier)
             atomic_json(directory / "full-run.json", manifest)

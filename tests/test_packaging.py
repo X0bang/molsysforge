@@ -34,8 +34,10 @@ class PackagingTests(unittest.TestCase):
             self.assertFalse(any(name.startswith(prefix) for name in names))
         self.assertIn("install.sh", names)
         self.assertIn("LICENSE", names)
+        self.assertIn("README.zh-CN.md", names)
         self.assertIn("scripts/install_user.py", names)
         self.assertIn("docs/INSTALL.md", names)
+        self.assertIn("docs/INSTALL.zh-CN.md", names)
         self.assertIn("examples/default-build.yaml", names)
         self.assertTrue(all(not name.endswith((".pyc", ".token")) for name in names))
 

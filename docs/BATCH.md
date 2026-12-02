@@ -1,8 +1,10 @@
-# 批量膜蛋白–配体建模
+# Batch membrane protein–ligand modeling
 
-批量功能复用单体系建模与验证流程，不执行分子对接，也不自动确定 pH。每个蛋白/配体必须已有一致的结合坐标；配体需要明确键级、电荷。默认模型设置不是针对任意蛋白的科学推荐。示例：[examples/batch.yaml](../examples/batch.yaml)。
+**English** | [中文](BATCH.zh-CN.md)
 
-## 清单与本地预检
+Batch modeling reuses the single-system modeling and validation workflow. It does not dock molecules or determine pH automatically. Each protein/ligand must already have consistent bound coordinates, and ligands need explicit bond orders and charges. Default model settings are not scientific recommendations for arbitrary proteins. Example: [examples/batch.yaml](../examples/batch.yaml).
+
+## Manifest and local precheck
 
 ```yaml
 version: 2
@@ -30,60 +32,60 @@ jobs:
     accept_conect_bond_orders: true
 ```
 
-所有相对结构路径均以清单所在目录为基准。`defaults` 先应用，每个 `jobs` 项覆盖同名字段。名称必须唯一：1–64 个 ASCII 字母、数字、点、下划线或连字符，首字符必须为字母或数字。不接受未知字段、重复 YAML 键、重复名字、字符串冒充数值或布尔值。单项缺文件、结构化学检查失败会记录 `local_failed`，但不阻止其余项目完成本地预检。
+All relative structure paths are resolved against the manifest's directory. `defaults` apply first, and each `jobs` item overrides fields of the same name. Names must be unique: 1–64 ASCII letters, digits, dots, underscores or hyphens, starting with a letter or digit. Unknown fields, duplicate YAML keys, duplicate names, and strings posing as numbers or booleans are not accepted. A missing file or failed structural chemistry check in one item records `local_failed` but does not stop the other items from completing their local precheck.
 
-v2 的 `preparation`、`membrane`、`ions`、`ligand_hydrogens` 和 `input_options` 与 build 的 v2 配置一致；每项只需覆盖变化的参数，例如 `ions: {concentration_M: 0.20}`。按链的 `preparation.terminals` 合并默认与任务覆盖，未覆盖的链和末端保留默认值。多记录配体用 `input_options: {ligand_pose: 2}` 明确选择。旧 `version: 1` 扁平清单仍可读取，不需要迁移。
+The v2 `preparation`, `membrane`, `ions`, `ligand_hydrogens` and `input_options` match the v2 build configuration; each item only needs to override what changes, for example `ions: {concentration_M: 0.20}`. Per-chain `preparation.terminals` merge defaults with task overrides, and chains and ends that are not overridden keep the defaults. Select a ligand from a multi-record file explicitly with `input_options: {ligand_pose: 2}`. Old flat `version: 1` manifests can still be read and need no migration.
 
-v2 未指定氢策略时，与 build 的 YAML 一样默认为 `preserve`；需要补氢时明确设置 `ligand_hydrogens: add_missing`。v1 保留原有 `add_missing` 默认值。
+When v2 does not specify a hydrogen policy, it defaults to `preserve`, like the build YAML; set `ligand_hydrogens: add_missing` explicitly to add hydrogens. v1 keeps its original `add_missing` default.
 
-支持直接建模字段：`protein`、`ligand`、`complex`、`ligand_resname`、`ligand_smiles`、`accept_conect_bond_orders`、`hydrogens`；参数：`upper`、`lower`、`salt`、`salt_concentration`、`margin`、`water_padding`、`orientation`、`n_terminal`、`c_terminal`。值与 `build -h` 相同；每项必须提供 `protein + ligand` 或 `complex`。不在清单中放密码、token、Cookie。
+Supported direct modeling fields: `protein`, `ligand`, `complex`, `ligand_resname`, `ligand_smiles`, `accept_conect_bond_orders`, `hydrogens`; parameters: `upper`, `lower`, `salt`, `salt_concentration`, `margin`, `water_padding`, `orientation`, `n_terminal`, `c_terminal`. Values are the same as in `build -h`; each item must provide `protein + ligand` or `complex`. Do not put passwords, tokens or cookies in the manifest.
 
-以上扁平字段属于 v1 格式；v2 采用上方的分节格式，不混用两种方言。`--name membrane-series` 或 YAML 顶层 `name` 指定当前目录下的批次目录；`--out DIR` 优先指定实际路径。未命名时，从配置名生成带 `batch-` 或 `sweep-` 前缀的唯一目录，不再在 `charmm-gui-runs/` 下建立默认批次容器。
+The flat fields above belong to the v1 format; v2 uses the sectioned format shown earlier, and the two dialects are not mixed. `--name membrane-series` or the top-level YAML `name` sets the batch directory in the current directory; `--out DIR` takes precedence for the actual path. Unnamed runs generate a unique directory with a `batch-` or `sweep-` prefix from the configuration name; default batch containers are no longer created under `charmm-gui-runs/`.
 
 ```bash
-# 全员本地准备，不认证、不上传；指定目录必须不存在
+# Prepare every member locally, without authentication or upload; the directory must not exist
 charmm-gui-cli batch batch.yaml --out runs/batch-a --dry-run
 
-# 登录后推进已有批次，默认整个远端生命周期最多一个活跃任务
+# After login, advance the existing batch; by default at most one active job over the whole remote lifecycle
 charmm-gui-cli login
 charmm-gui-cli batch-resume runs/batch-a
 
-# 有限主动并发：最多两个活跃体系，启动间隔至少30秒
+# Limited active concurrency: at most two active systems, started at least 30 seconds apart
 charmm-gui-cli batch-resume runs/batch-a --max-active 2 --submit-interval 30
 
-# 单轮推进后返回；后续再恢复同一批次
+# Advance one round and return; resume the same batch later
 charmm-gui-cli batch-resume runs/batch-a --no-wait
 ```
 
-省略 `--dry-run` 的新批次也会先对全部项目做本地准备，再开始认证和上传。`--max-active` 默认 1，范围 1–4；活跃数量包含上传、配体参数化、建膜、下载和最终验证，不是 HTTP 请求线程数量。实际 HTTP 操作逐项执行，轮次间等待；`--submit-interval` 默认 30 秒并跨恢复保留，控制不同体系首次进入上传流程的间隔，不是同一体系内每个表单 POST 或克隆建膜请求之间的间隔。设为 0 仅取消本地节流，不代表服务允许高频请求；请遵守 CHARMM-GUI 服务使用规则。
+A new batch without `--dry-run` also prepares all items locally before it starts authentication and upload. `--max-active` defaults to 1 and ranges from 1 to 4. The active count covers upload, ligand parameterization, membrane building, download and final validation; it is not the number of HTTP request threads. Actual HTTP operations run one at a time, with waits between rounds. `--submit-interval` defaults to 30 seconds, persists across resumes, and controls the interval between different systems first entering the upload workflow; it is not the interval between form POSTs or clone build requests within one system. Setting it to 0 only removes local throttling and does not mean that the service permits high-frequency requests; please follow the CHARMM-GUI service rules.
 
-## 吞吐量与服务使用
+## Throughput and service use
 
-`--max-active` 提高的是多个体系的吞吐量，不会缩短一个体系的建膜或转换步骤。远端资源充足时，多个体系可以重叠等待；排队、体系尺寸及配体参数化仍会影响总时间，不能保证总耗时等于单任务时间。
+`--max-active` raises the throughput of multiple systems; it does not shorten one system's membrane building or conversion steps. When remote resources are sufficient, several systems can overlap their waits; queueing, system size and ligand parameterization still affect the total time, which is not guaranteed to equal that of a single task.
 
-软件限制为 1–4 个活跃体系，默认 1；这不是官网授予的并发额度。建议先用 1，必要时在符合账户/服务规则的前提下小规模测试 2，保留默认 30 秒提交间隔并遵守限流和 `Retry-After`。目前查阅的 [API 文档](https://www.charmm-gui.org/?doc=api)和 [FAQ](https://www.charmm-gui.org/?doc=faq)未给出统一的数字并发上限；若需更高吞吐，应先向运营方确认，不通过多账号或重试绕过限制。FAQ 还说明远端任务有保留期限，应及时下载并保存整个本地任务目录。
+The software limits active systems to 1–4, with a default of 1; this is not a concurrency quota granted by the website. Start with 1, and if necessary test 2 on a small scale where account/service rules allow, keeping the default 30-second submission interval and honoring rate limits and `Retry-After`. The [API documentation](https://www.charmm-gui.org/?doc=api) and [FAQ](https://www.charmm-gui.org/?doc=faq) consulted so far give no uniform numeric concurrency limit; for higher throughput, confirm with the operators first, and do not bypass limits with multiple accounts or retries. The FAQ also says that remote jobs have a retention period, so download promptly and save the whole local task directory.
 
-单体系转换的提速调查、证据门槛及目前限制见[转换说明](CONVERSION.md)。
+For the investigation into speeding up conversion of a single system, evidence thresholds and current limitations, see [conversion](CONVERSION.md).
 
-## 恢复与失败
+## Recovery and failures
 
-若明确接受主链断裂，v2 可在 `defaults.input_options` 或单项 `input_options` 写 `split_chain_breaks: true`；旧 v1 使用同名扁平字段。子项先继承默认值再校验，例如默认启用拆分、某项指定 `preparation.n_terminal: "fragment:B=GLYP"`。禁用拆分的子项不能沿用逐片段选择器。已完成的本地准备会连同拆分前快照及参数封存；中断后只接续匹配结果，缺失或被改过的文件不会被静默覆盖或重做。
+To explicitly accept backbone breaks, v2 can set `split_chain_breaks: true` in `defaults.input_options` or an item's `input_options`; old v1 uses the flat field of the same name. Child items inherit defaults before validation, for example splitting is enabled by default and one item specifies `preparation.n_terminal: "fragment:B=GLYP"`. A child item with splitting disabled cannot keep per-fragment selectors. Completed local preparation is sealed together with the pre-split snapshot and parameters; after an interruption, only matching results are continued, and missing or changed files are not silently overwritten or redone.
 
-每个批次保存 `batch.json`，每个项目固定在 `jobs/<name>`。全局任务名额外带批次目录哈希前缀，避免不同批次同名冲突。恢复校验原始清单字节哈希和规范化配置；修改清单（包括注释）后不能原地恢复，请使用新批次目录。已准备任务不会重新创建，已记录的远端提交遵守单体系提交保护。进程锁防止两个调度器同时推进同一批次。
+Each batch saves `batch.json`, and each item has the fixed path `jobs/<name>`. Global task names additionally carry a hash prefix of the batch directory to avoid conflicts between batches. Recovery verifies the byte hash of the original manifest and the normalized configuration; after changing the manifest (including comments), you cannot resume in place, so use a new batch directory. Prepared tasks are not recreated, and recorded remote submissions follow the single-system submission protection. A process lock prevents two schedulers from advancing the same batch at once.
 
-认证/会话失败暂停整批，重新 `login` 后恢复。提交结果不确定或未知远端状态会保留活跃名额并暂停，不能通过反复启动新批次绕过；需先检查原任务。已经确认的本地失败、参数化失败、远端错误或最终验证失败属于单项终态，其他项目继续。`complete` 表示队列结束，不表示全部科学验证通过；检查每项状态，任意失败返回非零退出码。
+An authentication/session failure pauses the whole batch; log in again, then resume. An uncertain submission or unknown remote state keeps an active slot and pauses. It cannot be bypassed by repeatedly starting new batches; inspect the original task first. Confirmed local failures, parameterization failures, remote errors and final validation failures are terminal for one item, and other items continue. `complete` means the queue is finished, not that all scientific validation passed; check each item's state. An item that needs inspection keeps its slot and is tried once per run while other started items continue. Any failure returns a nonzero exit code. Names that differ only by letter case are refused.
 
-GET 临时网络重试耗尽会保留活跃名额，单轮模式返回 `waiting_network`；等待模式在本次时间上限内于后续轮次继续查询。服务端 `Retry-After` 指定的等待时间记录为 `next_retry_unix`，重启/恢复不会绕过等待。不确定的 POST 不会按临时 GET 重试处理。`--grompp` 会在远端推进前检查本地 GROMACS 是否存在。
+When temporary network retries of a GET are exhausted, the active slot is kept; single-round mode returns `waiting_network`, and waiting mode continues querying in later rounds within this run's time limit. The wait specified by the server's `Retry-After` is recorded as `next_retry_unix`, and restarting/resuming does not bypass it. Uncertain POSTs are not retried as temporary GETs. `--grompp` checks that local GROMACS exists before advancing remotely.
 
-若进程在本地准备期间被中断，恢复只创建尚未开始的项目；已有完整 `inputs_ready` 状态且全部准备文件存在时，采用原任务，不重复创建。半成品项目记录失败以待检查，不覆盖或删除后重建。
+If the process is interrupted during local preparation, recovery creates only items that have not started. An item with a complete `inputs_ready` state and all preparation files is adopted as the original task and not created again. A half-finished item records a failure to be inspected and is not overwritten, or deleted and rebuilt.
 
-未提交的本地准备失败且未留下部分目录时，可修正原输入文件，再显式运行 `batch-resume DIR --retry-failed-local`（扫描用 `sweep-resume`）。失败记录保存在 `local_attempts`；已有部分文件、远端 ID 或未知提交证据时拒绝此重试，不自动删除、覆盖或重发。更改清单本身仍需新批次目录。
+For a local preparation failure that was never submitted and left no partial directory, fix the original input files, then explicitly run `batch-resume DIR --retry-failed-local` (`sweep-resume` for sweeps). Failures are recorded in `local_attempts`; retry is refused if there are partial files, a remote ID or evidence of an unknown submission, and nothing is deleted, overwritten or resent automatically. Changing the manifest itself still needs a new batch directory.
 
-CLI 的 dry-run 不写全局任务索引或 latest-run；计划保存在批次目录，随后用 `batch-resume DIR` 启动才登记其子任务。终端采用批次统一时间线：阶段和官网链接去重，总时间跨轮次累计，结束时间保持固定。批次 `run.log` 与子任务日志均保存纯文本，不包含终端刷新控制字符。
+A CLI dry-run does not write the global task index or latest-run. The plan is saved in the batch directory and its child tasks are registered only when started with `batch-resume DIR`. The terminal uses one timeline for the batch: stages and website links are deduplicated, total time accumulates across rounds, and the end time stays fixed. The batch `run.log` and child task logs are plain text without terminal refresh control characters.
 
-本地命名/登记锁的冲突也作为暂时状态保存；释放后采用已生成的完整输入，不把锁冲突标为永久化学失败。
+Conflicts over local naming/registration locks are also saved as a temporary state; once released, the complete inputs already generated are adopted, and the lock conflict is not marked as a permanent chemical failure.
 
-## 只读状态与汇总
+## Read-only status and summaries
 
 ```bash
 charmm-gui-cli batch-status runs/batch-a
@@ -91,6 +93,6 @@ charmm-gui-cli batch-status runs/batch-a --csv batch-summary.csv
 charmm-gui-cli batch-status runs/batch-a --remote-check
 ```
 
-调度期间自动更新批次目录内的 `summary.json` 与 `summary.csv`，无需另行管理报告路径；汇总同时给出每项 `named_job`，可用于 `jobs show` / `jobs resume`。`batch-status` 和 `sweep-status` 默认仅读取本地文件，TTY 显示中英摘要，管道或 `--json` 保持 JSON；可另导出 CSV，不更新自有报告。`--remote-check` 只对已记录的本人任务 ID 发 API GET，不推进步骤、不下载、不修改批次状态；源任务 API 的 `status: null` 不能视为失败或完成。CSV 做公式起始字符转义，且不包含凭据。每项最终归档与验证报告位于其任务目录，报告含环境和结合位姿检查；验证通过不替代能量最小化、平衡和科学审查。
+During scheduling, `summary.json` and `summary.csv` in the batch directory are updated automatically, so there is no separate report path to manage; the summary also gives each item's `named_job`, which can be used with `jobs show` / `jobs resume`. By default `batch-status` and `sweep-status` only read local files, show an English or Chinese summary on a TTY, and stay JSON for pipes or `--json`; a separate CSV can be exported, and their own reports are not updated. `--remote-check` sends only API GETs for your own recorded job IDs and does not advance steps, download or change batch state; `status: null` from the source-task API cannot be treated as failure or completion. CSV output escapes leading formula characters and contains no credentials. Each item's final archive and validation report are in its task directory, and the report includes environment and bound-pose checks. Passing validation does not replace energy minimization, equilibration and scientific review.
 
-批量调度已通过本地合成结构与模拟传输测试，并在同一批次中恢复、验收两个真实任务的既有归档，两项 GROMACS 编译均通过；没有额外向 CHARMM-GUI 提交新的批量任务。测试范围详见 [验收记录](TESTING.md)。
+Batch scheduling has passed tests with local synthetic structures and a mock transport, and within one batch recovered and validated the existing archives of two real tasks, both with successful GROMACS compilation; no additional batch jobs were submitted to CHARMM-GUI. For test scope, see the [acceptance record](TESTING.md).

@@ -44,7 +44,15 @@ def session_lock(token_path, cookie_path=None):
             fd = os.open(path, os.O_CREAT | os.O_RDWR | getattr(os, "O_NOFOLLOW", 0), 0o600)
             descriptors.append(fd)
             os.fchmod(fd, 0o600)
-            fcntl.flock(fd, fcntl.LOCK_EX)
+            deadline = time.monotonic() + 180
+            while True:
+                try:
+                    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    break
+                except BlockingIOError:
+                    if time.monotonic() >= deadline:
+                        raise
+                    time.sleep(.1)
     except OSError:
         for fd in reversed(descriptors):
             os.close(fd)
@@ -203,6 +211,10 @@ def login_session(token_path, cookie_path, email, password, *, save_password=Fal
     backend = _backend() if save_password else None
     with session_lock(token_path, cookie_path):
         previous = None
+        try:
+            replaced = _read_profile(token_path)
+        except ToolError:
+            replaced = None  # An unreadable old profile cannot block a new login.
         if backend is not None:
             try:
                 previous = backend.get_password(_service(token_path), email)
@@ -210,24 +222,34 @@ def login_session(token_path, cookie_path, email, password, *, save_password=Fal
                 raise _error("keyring") from None
         token = api.login(email, password)
         result = web.login(email, password)
-        if backend is not None:
-            try:
-                backend.set_password(_service(token_path), email, password)
-            except Exception:
-                raise _error("keyring") from None
         source = "keyring" if backend is not None else "command" if os.environ.get("CHARMM_GUI_PASSWORD_COMMAND") else None
         try:
+            if backend is not None:
+                try:
+                    backend.set_password(_service(token_path), email, password)
+                except Exception:
+                    raise _error("keyring") from None
             save_pair(token_path, cookie_path, token, web, email, source, _backend_id(backend) if backend else None)
-        except ToolError:
+        except BaseException:  # Including Ctrl-C between the two stores.
             if backend is not None:
                 try:
                     if previous is None:
-                        backend.delete_password(_service(token_path), email)
+                        if backend.get_password(_service(token_path), email) is not None:
+                            backend.delete_password(_service(token_path), email)
                     else:
                         backend.set_password(_service(token_path), email, previous)
                 except Exception:
                     raise _error("keyring_rollback") from None
             raise
+        if (replaced and replaced["credential_source"] == "keyring"
+                and (backend is None or replaced["email"] != email or replaced["credential_backend"] != _backend_id(backend))):
+            # Logout can only find the entry named by the current profile.
+            try:
+                old = _backend(replaced["credential_backend"])
+                if old.get_password(_service(token_path), replaced["email"]) is not None:
+                    old.delete_password(_service(token_path), replaced["email"])
+            except Exception:
+                print(t("session.keyring_stale"), file=sys.stderr, flush=True)
     return result
 
 
@@ -248,9 +270,10 @@ def logout(token_path=None, cookie_path=None):
         if profile:
             if cookies != selected:
                 raise _error("changed")
-            for path, key in ((token_path, "token_hash"), (cookies, "cookie_hash")):
-                if not path.is_file() or _digest(path.read_bytes()) != profile[key]:
-                    raise _error("changed")
+            # The recorded cookie file may be one interrupted refresh ahead of
+            # its hash; its format is checked below. The token must still match.
+            if not token_path.is_file() or _digest(token_path.read_bytes()) != profile["token_hash"] or not cookies.is_file():
+                raise _error("changed")
         try:
             if token_path.exists():
                 token_info(token_path.read_text().strip())
@@ -337,9 +360,15 @@ class SessionManager:
             api, web = Client(), WebClient(post_timeout=60)
             print(t("session.renewing"), file=sys.stderr, flush=True)
             try:
-                token = api.login(profile["email"], password)
-                web.login(profile["email"], password)
-            except ToolError:
+                from .http_retry import long_get_retries
+                with long_get_retries(0):  # Do not hold the session lock for a long outage.
+                    token = api.login(profile["email"], password)
+                    web.login(profile["email"], password)
+            except ToolError as exc:
+                if exc.category in ("transient_network", "transient_http", "rate_limited"):
+                    self.last_login = -float("inf")
+                    exc.retryable = True  # No modeling request was involved.
+                    raise  # An outage says nothing about the credentials.
                 try:
                     _session_json(failure_path, {"generation": profile["generation"], "until_unix": time.time() + 60})
                 except OSError:
@@ -372,9 +401,19 @@ class SessionManager:
             profile = self._current()
             if profile["generation"] != getattr(web, "_credential_generation", None):
                 return  # A newer login must not be replaced by an old request.
-            _session_json(self.cookies, cookies_value(web))
-            profile["cookie_hash"] = _digest(self.cookies.read_bytes())
-            _session_json(account_path(self.path), profile)
+            value, before = cookies_value(web), self.cookies.read_bytes()
+            if (json.dumps(value, indent=2, ensure_ascii=False) + "\n").encode() == before:
+                return
+            try:
+                _session_json(self.cookies, value)
+                profile["cookie_hash"] = _digest(self.cookies.read_bytes())
+                _session_json(account_path(self.path), profile)
+            except BaseException:
+                # Keep the cookie file and its recorded hash consistent.
+                current = _read_profile(self.path)
+                if current and self.cookies.read_bytes() != before and current["cookie_hash"] == _digest(before):
+                    atomic_write(self.cookies, before.decode())
+                raise
             self.profile = profile
 
 

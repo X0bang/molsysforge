@@ -10,7 +10,7 @@ import requests
 from charmm_gui_cli.store.auth import ToolError, normalize_token, token_info, recovery_guidance
 from charmm_gui_cli.locales.i18n import t
 from .archive_transport import normalize_download, staging_directory
-from charmm_gui_cli.remote.http_retry import request as request_with_retry, retry_delay, transient_exception, RETRY_STATUSES
+from charmm_gui_cli.remote.http_retry import new_session, request as request_with_retry, retry_delay, transient_exception, RETRY_STATUSES
 from .diagnostics import diagnostic, secret_values
 
 API_BASE = "https://charmm-gui.org/api"
@@ -42,7 +42,7 @@ class SubmissionUnknown(ToolError):
 class Client:
     def __init__(self, token=None, session=None, *, renewer=None):
         self.token = token
-        self.session = session or requests.Session()
+        self.session = session or new_session()
         self.renewer = renewer
 
     def _secrets(self):

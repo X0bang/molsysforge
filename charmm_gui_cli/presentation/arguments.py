@@ -51,6 +51,18 @@ class FullHelpAction(argparse.Action):
         parser.exit()
 
 
+class JoinedOption(argparse.Action):
+    """Join repeated per-item values; never let the last one win silently."""
+
+    def __call__(self, parser, namespace, values, option_string=None):
+        previous = getattr(namespace, self.dest, None)
+        if previous is not None:
+            if self.dest != "drop_hetero" and ("=" not in previous or "=" not in values):
+                parser.error("argument " + self.option_strings[0] + ": repeated")
+            values = previous + "," + values
+        setattr(namespace, self.dest, values)
+
+
 def _context(parser, tokens):
     """Inspect grammar positions, never option values, for a safe typo hint.
 
@@ -136,9 +148,9 @@ class LocalizedParser(argparse.ArgumentParser):
                     rest.extend(args[index:])
                     break
                 option = item.split("=", 1)[0]
-                if option in ("--json", "--foreground", "--lang", "--token-file", "--help-all"):
+                if option in ("--json", "--foreground", "--lang", "--token-file", "--account", "--help-all"):
                     before.append(item)
-                    if "=" not in item and option in ("--lang", "--token-file") and index + 1 < len(args):
+                    if "=" not in item and option in ("--lang", "--token-file", "--account") and index + 1 < len(args):
                         index += 1
                         before.append(args[index])
                 else:

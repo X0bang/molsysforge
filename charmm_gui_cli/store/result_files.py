@@ -82,7 +82,10 @@ def verify_model(archive, model):
                     observed[str(Path(member.name))] = digest.hexdigest()
     except (tarfile.TarError, EOFError):
         raise ToolError(key="delivery.archive_invalid", next_step="charmm-gui-cli jobs status NAME") from None
-    if observed != {name[6:]: _digest(path) for name, path in files.items()}:
+    # File managers add metadata beside, never instead of, archive members.
+    files = {name[6:]: path for name, path in files.items()
+             if name[6:] in observed or not (path.name == ".DS_Store" or path.name.startswith("._"))}
+    if observed != {name: _digest(path) for name, path in files.items()}:
         raise ToolError(key="delivery.model_changed", next_step="charmm-gui-cli jobs status NAME")
 
 

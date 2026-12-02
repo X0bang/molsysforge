@@ -89,6 +89,126 @@ def default_cookie_path():
     return default_token_path().with_name("session.cookies.json")
 
 
+ACCOUNT_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
+ACCOUNT_ENV = "CHARMM_GUI_ACCOUNT"
+
+
+def config_directory():
+    return default_token_path().parent
+
+
+def check_account_name(name):
+    if not isinstance(name, str) or not ACCOUNT_NAME.fullmatch(name):
+        raise ToolError(key="account.invalid_name", category="usage", params={"name": str(name)[:80]})
+    return name
+
+
+def account_token_path(name):
+    """Token file of a named account; 'default' is the classic session location."""
+    if check_account_name(name) == "default":
+        return default_token_path()
+    return config_directory() / "accounts" / name / "session.token"
+
+
+def current_account_path():
+    return config_directory() / "current-account"
+
+
+def read_current_account():
+    """The account chosen with `account use`; 'default' when none was chosen."""
+    path = current_account_path()
+    if path.is_symlink() or path.exists() and not path.is_file():
+        raise ToolError(key="account.current_invalid", category="usage", params={"path": str(path)})
+    if not path.exists():
+        return "default"
+    try:
+        name = path.read_text(encoding="utf-8").strip()
+        return check_account_name(name)
+    except (OSError, UnicodeError, ToolError):
+        raise ToolError(key="account.current_invalid", category="usage", params={"path": str(path)}) from None
+
+
+def write_current_account(name):
+    atomic_write(current_account_path(), check_account_name(name) + "\n")
+
+
+def apply_account(args, environ=None):
+    """Select the account for this command and set args.token_file.
+
+    Order: --account or --token-file on the command line, then
+    CHARMM_GUI_ACCOUNT, then CHARMMGUI_TOKEN, then the account chosen with
+    `account use`. Ambiguous combinations are refused, never guessed.
+    """
+    environ = os.environ if environ is None else environ
+    explicit = getattr(args, "account", None)
+    token_file = getattr(args, "token_file", None)
+    save_to = getattr(args, "save_to", None)
+    if explicit is not None and token_file is not None:
+        raise ToolError(key="account.with_token_file", category="usage")
+    if explicit is not None and save_to is not None:
+        raise ToolError(key="account.with_save_to", category="usage")
+    name, origin = explicit, "option" if explicit is not None else None
+    if name is None and token_file is None and save_to is None:
+        name = environ.get(ACCOUNT_ENV) or None
+        if name is not None:
+            origin = "environment"
+            if environ.get("CHARMMGUI_TOKEN"):
+                raise ToolError(key="account.env_conflict", category="usage")
+        elif not environ.get("CHARMMGUI_TOKEN"):
+            current = read_current_account()
+            if current != "default":
+                name, origin = current, "current"
+    args.account, args.account_origin = name, origin
+    if name is not None:
+        args.token_file = account_token_path(name)
+    return name
+
+
+def account_identity(token):
+    """Stable, non-reversible label of the account behind a JWT (its 'sub')."""
+    try:
+        _, claims = normalize_token(token)
+    except ToolError:
+        return None
+    subject = claims.get("sub")
+    if not isinstance(subject, str) or not subject:
+        return None
+    import hashlib
+    return hashlib.sha256(b"charmm-gui-cli-account-v1\0" + subject.encode("utf-8")).hexdigest()
+
+
+def bind_task_account(directory, token, account=None):
+    """Record which account owns a task on first authenticated use; refuse others.
+
+    Remote jobs are visible only to the account that created them, so resuming
+    with another account cannot succeed and must not create new jobs.
+    """
+    identity = account_identity(token)
+    if identity is None or directory is None:
+        return None
+    path = Path(directory) / "account.json"
+    if path.is_symlink() or path.exists() and not path.is_file():
+        raise ToolError(key="account.record_invalid", category="authentication", params={"path": str(path)})
+    if path.exists():
+        try:
+            value = json.loads(path.read_text(encoding="utf-8"))
+            recorded = value["identity_sha256"]
+            label = value.get("account") or "default"
+            if not isinstance(recorded, str) or not isinstance(label, str):
+                raise TypeError
+        except (OSError, ValueError, KeyError, TypeError):
+            raise ToolError(key="account.record_invalid", category="authentication", params={"path": str(path)}) from None
+        if recorded != identity:
+            raise ToolError(key="account.mismatch", category="authentication", params={"account": label},
+                            next_step=t("account.mismatch_next", account=shlex.quote(label)))
+        return value
+    from .locking import now
+    value = {"version": 1, "identity_sha256": identity, "account": account or "default", "bound_at": now(),
+             "scope": "Hash of the CHARMM-GUI account subject; no email, token or cookie is stored"}
+    atomic_json(path, value)
+    return value
+
+
 def resolve_cookie_path(path=None, token_source=None):
     """Keep website and API sessions together; never mix directory fallbacks."""
     if path is not None:
@@ -143,12 +263,26 @@ def local_token_path():
     return next((path for path in candidates if path.is_file()), default_token_path())
 
 
+def _account_of(token_path):
+    """Name of the account whose token file this is, if it is one."""
+    path = Path(token_path).expanduser()
+    if path == default_token_path():
+        return "default"
+    if path.name == "session.token" and path.parent.parent == config_directory() / "accounts":
+        return path.parent.name
+    return None
+
+
 def load_token(path=None):
     if path is not None:
         selected = Path(path).expanduser()
         try:
             raw = selected.read_text(encoding="utf-8")
-        except OSError:
+        except (OSError, UnicodeError):
+            name = _account_of(selected)
+            if name is not None and not selected.exists():
+                raise ToolError(key="account.not_logged_in", category="authentication", params={"account": name},
+                                next_step="charmm-gui-cli account add " + name) from None
             raise ToolError(key="auth.read_explicit", category="authentication") from None
         source = str(selected)
     elif os.environ.get("CHARMMGUI_TOKEN"):
@@ -161,7 +295,7 @@ def load_token(path=None):
             raise ToolError(key="auth.missing", category="authentication")
         try:
             raw = selected.read_text(encoding="utf-8")
-        except OSError:
+        except (OSError, UnicodeError):
             raise ToolError(key="auth.read_discovered", category="authentication") from None
         source = str(selected)
     try:

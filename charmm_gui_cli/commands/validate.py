@@ -12,10 +12,25 @@ def execute(args):
         build_config = load_build_config(args.build_config)
     if args.out.exists():
         raise ToolError(key="cli.validation_exists")
-    args.out.mkdir(parents=True)
+    import tarfile
+    from ..store.paths import read_value
+    try:
+        manifest = read_value(args.input_manifest)
+        if not isinstance(manifest["ligand"]["resname"], str):
+            raise ValueError
+    except (ValueError, KeyError, TypeError):
+        raise ToolError(key="cli.manifest_invalid", params={"path": str(args.input_manifest)}, next_step="charmm-gui-cli validate -h") from None
     system = args.system
+    args.out.mkdir(parents=True)
     if system.is_file():
-        system = extract_for_validation(system, args.out / "extracted")
+        try:
+            system = extract_for_validation(system, args.out / "extracted")
+        except (tarfile.TarError, EOFError):
+            try:
+                args.out.rmdir()  # Only our own still-empty report directory.
+            except OSError:
+                pass
+            raise ToolError(key="cli.archive_invalid", params={"path": str(args.system)}, next_step="charmm-gui-cli validate -h") from None
     report = validate_system(system, args.input_manifest, run_grompp=args.grompp,
                              gmx=args.gmx, output_parent=args.out)
     if build_config is not None:
