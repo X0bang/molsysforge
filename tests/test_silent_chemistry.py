@@ -5,12 +5,12 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from charmm_gui_cli.chem.input_safety import validate_link_records, validate_protein
-from charmm_gui_cli.chem.inputs import Atom, _pdb, _sdf, prepare_inputs, read_ligand
-from charmm_gui_cli.chem.pdb_normalization import normalize_lines
-from charmm_gui_cli.chem.residues import validate_input_options
-from charmm_gui_cli.chem.validation import compare_bound_pose, validate_system
-from charmm_gui_cli.store.auth import ToolError
+from molsysforge.chem.input_safety import validate_link_records, validate_protein
+from molsysforge.chem.inputs import Atom, _pdb, _sdf, prepare_inputs, read_ligand
+from molsysforge.chem.pdb_normalization import normalize_lines
+from molsysforge.chem.residues import validate_input_options
+from molsysforge.chem.validation import compare_bound_pose, validate_system
+from molsysforge.store.auth import ToolError
 from tests.test_fragment_preparation import residue, ssbond
 from tests.test_pdb_boundaries import atom
 from tests import test_validation
@@ -37,7 +37,7 @@ class Base(unittest.TestCase):
 class LigandHydrogenTests(Base):
     def transfer(self, smiles):
         from rdkit import Chem
-        from charmm_gui_cli.chem.input_sources import _from_smiles
+        from molsysforge.chem.input_sources import _from_smiles
         template = Chem.MolFromSmiles(smiles)
         atoms = [Atom(i + 1, a.GetSymbol().upper() + str(i + 1), a.GetSymbol(), (1.4 * i, 0.0, 0.0))
                  for i, a in enumerate(template.GetAtoms())]

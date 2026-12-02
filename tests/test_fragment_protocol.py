@@ -13,17 +13,17 @@ from unittest.mock import Mock, patch
 
 import yaml
 
-from charmm_gui_cli.chem.inputs import Atom, _sdf, prepare_inputs
-from charmm_gui_cli.chem.protein_state_proof import canonical
-from charmm_gui_cli.chem.protein_states import intent_for
-from charmm_gui_cli.locales.i18n import set_language, t
-from charmm_gui_cli.pipeline import fragments, protein_states, full_build, sweep, managed
-from charmm_gui_cli.pipeline.build_config import load_build_config
-from charmm_gui_cli.remote.web import WebClient, merged_form_data, modeling_target, soup_for
-from charmm_gui_cli.remote.web_state import parse_page_state
-from charmm_gui_cli.remote.api import SubmissionUnknown
-from charmm_gui_cli.store.auth import ToolError, atomic_json
-from charmm_gui_cli.store.paths import read_value
+from molsysforge.chem.inputs import Atom, _sdf, prepare_inputs
+from molsysforge.chem.protein_state_proof import canonical
+from molsysforge.chem.protein_states import intent_for
+from molsysforge.locales.i18n import set_language, t
+from molsysforge.pipeline import fragments, protein_states, full_build, sweep, managed
+from molsysforge.pipeline.build_config import load_build_config
+from molsysforge.remote.web import WebClient, merged_form_data, modeling_target, soup_for
+from molsysforge.remote.web_state import parse_page_state
+from molsysforge.remote.api import SubmissionUnknown
+from molsysforge.store.auth import ToolError, atomic_json
+from molsysforge.store.paths import read_value
 from tests import test_fragment_proof as artifact_fixture
 from tests.test_full_build import rendered
 
@@ -517,8 +517,8 @@ class FragmentProtocolTests(unittest.TestCase):
             self.assertFalse(managed._cache_reusable({**report, 'fragment_validation': value}, evidence))
 
     def test_library_validation_needs_actual_fragment_mapping_and_checks_both_stages(self):
-        from charmm_gui_cli.chem.fragment_inputs import verify_input_archive
-        from charmm_gui_cli.chem.validation import validate_system
+        from molsysforge.chem.fragment_inputs import verify_input_archive
+        from molsysforge.chem.validation import validate_system
         self.prepare()
         self.stage()
         archive = self.archive()
@@ -562,8 +562,8 @@ class FragmentProtocolTests(unittest.TestCase):
         self.assertEqual(fragments.check_prepared(directory, read_value(directory / 'full-run.json')), proof)
 
     def test_fragment_parameter_views_do_not_apply_original_outer_requests_to_inner_ends(self):
-        from charmm_gui_cli.store.settings import parameter_summary
-        from charmm_gui_cli.presentation.parameters import parameter_lines
+        from molsysforge.store.settings import parameter_summary
+        from molsysforge.presentation.parameters import parameter_lines
         self.prepare(preparation={'terminals': {'A': {'n_terminal': 'NNEU', 'c_terminal': 'CT2'}}})
         self.stage()
         original = deepcopy(self.manifest)
@@ -584,8 +584,8 @@ class FragmentProtocolTests(unittest.TestCase):
         self.assertEqual(changed['submission']['preparation']['status'], 'invalid_record')
 
     def test_fragment_terminal_and_report_summaries_only_claim_authenticated_final_checks(self):
-        from charmm_gui_cli.presentation.reporting import display_result, render_text, render_html
-        from charmm_gui_cli.presentation.terminal_output import format_build
+        from molsysforge.presentation.reporting import display_result, render_text, render_html
+        from molsysforge.presentation.terminal_output import format_build
         self.prepare()
         self.stage()
         self.finish_proof()
@@ -619,7 +619,7 @@ class FragmentProtocolTests(unittest.TestCase):
             set_language(language)
             error = fragments.failure(self.directory)
             self.assertEqual(error.category, 'fragment_topology_unverified')
-            self.assertIn('charmm-gui-cli jobs status', error.next_step)
+            self.assertIn('molsysforge jobs status', error.next_step)
             self.assertEqual(error.localized(), t('fragment.proof_invalid'))
 
 

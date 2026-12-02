@@ -11,10 +11,10 @@ from unittest.mock import patch
 
 import yaml
 
-from charmm_gui_cli.chem.inputs import read_ligand, _apply_hydrogen_policy
-from charmm_gui_cli.chem.pdbqt import _rows
-from charmm_gui_cli.store.auth import ToolError
-from charmm_gui_cli.store.paths import read_value
+from molsysforge.chem.inputs import read_ligand, _apply_hydrogen_policy
+from molsysforge.chem.pdbqt import _rows
+from molsysforge.store.auth import ToolError
+from molsysforge.store.paths import read_value
 import test_input_policy as fixtures
 
 MEEKO = importlib.util.find_spec('meeko') is not None

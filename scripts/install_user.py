@@ -18,7 +18,19 @@ except ImportError:
 from build_release import build, metadata
 
 
-MARKER = "charmm-gui-cli-user-install-v1"
+def _load_legacy():
+    """The package's stdlib-only rename helpers, loaded before installation."""
+    path = Path(__file__).resolve().parents[1] / "molsysforge" / "store" / "legacy.py"
+    spec = importlib.util.spec_from_file_location("_molsysforge_legacy", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+LEGACY = _load_legacy()
+MARKER = "molsysforge-user-install-v1"
+# Releases installed under the former name are still ours to replace.
+KNOWN_MARKERS = (MARKER, LEGACY.OLD_INSTALLER_MARKER)
 
 
 def owned_link(link, prefix):
@@ -36,7 +48,7 @@ def owned_link(link, prefix):
         marker = json.loads((releases / relative.parts[0] / "install.json").read_text())
     except (OSError, ValueError):
         return False
-    return isinstance(marker, dict) and marker.get("installer") == MARKER and marker.get("status") == "ready"
+    return isinstance(marker, dict) and marker.get("installer") in KNOWN_MARKERS and marker.get("status") == "ready"
 
 
 def install(source, prefix, bin_dir, *, offline=False, wheelhouse=None):
@@ -74,7 +86,7 @@ def install(source, prefix, bin_dir, *, offline=False, wheelhouse=None):
     command.append(artifacts["wheel"] + "[chem,auth]")
     subprocess.run(command, check=True)
     health_check = ("import requests, yaml, bs4, numpy; from PIL import Image; from rdkit import Chem; "
-                    "from charmm_gui_cli.cli import parser; from charmm_gui_cli import __version__; "
+                    "from molsysforge.cli import parser; from molsysforge import __version__; "
                     "assert __version__ == " + repr(project["version"]) + "; parser()")
     subprocess.run([str(python), "-c", health_check], check=True, cwd=release)
     for name in project["scripts"]:
@@ -102,15 +114,18 @@ def install(source, prefix, bin_dir, *, offline=False, wheelhouse=None):
     print(f"Installed version {project['version']} at {release}")
     print(f"Commands: {', '.join(str(bin_dir / name) for name in project['scripts'])}")
     print(f"Add this directory to PATH if needed: {bin_dir}")
-    print("No CHARMM-GUI credentials were requested or copied. Next: charmm-gui-cli login")
+    print("No CHARMM-GUI credentials were requested or copied. Next: molsysforge login")
     return marker
 
 
 def main():
+    LEGACY.adopt_environment()
+    for old, new in LEGACY.migrate_directories():
+        print(f"Moved {old} to {new} (the old path is kept as a link).", flush=True)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", type=Path, required=True, help=argparse.SUPPRESS)
-    parser.add_argument("--prefix", type=Path, default=Path(os.environ.get("CHARMM_GUI_INSTALL_ROOT", str(Path.home() / ".local/share/charmm-gui-cli"))))
-    parser.add_argument("--bin-dir", type=Path, default=Path(os.environ.get("CHARMM_GUI_BIN_DIR", str(Path.home() / ".local/bin"))))
+    parser.add_argument("--prefix", type=Path, default=Path(os.environ.get("MOLSYSFORGE_INSTALL_ROOT", str(Path.home() / ".local/share/molsysforge"))))
+    parser.add_argument("--bin-dir", type=Path, default=Path(os.environ.get("MOLSYSFORGE_BIN_DIR", str(Path.home() / ".local/bin"))))
     parser.add_argument("--wheelhouse", type=Path, help="Local dependency wheels; must match this OS/Python/architecture")
     parser.add_argument("--offline", action="store_true", help="Use only --wheelhouse; never contact package indexes")
     args = parser.parse_args()

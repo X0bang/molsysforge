@@ -44,17 +44,17 @@ The flat fields above belong to the v1 format; v2 uses the sectioned format show
 
 ```bash
 # Prepare every member locally, without authentication or upload; the directory must not exist
-charmm-gui-cli batch batch.yaml --out runs/batch-a --dry-run
+molsysforge batch batch.yaml --out runs/batch-a --dry-run
 
 # After login, advance the existing batch; by default at most one active job over the whole remote lifecycle
-charmm-gui-cli login
-charmm-gui-cli batch-resume runs/batch-a
+molsysforge login
+molsysforge batch-resume runs/batch-a
 
 # Limited active concurrency: at most two active systems, started at least 30 seconds apart
-charmm-gui-cli batch-resume runs/batch-a --max-active 2 --submit-interval 30
+molsysforge batch-resume runs/batch-a --max-active 2 --submit-interval 30
 
 # Advance one round and return; resume the same batch later
-charmm-gui-cli batch-resume runs/batch-a --no-wait
+molsysforge batch-resume runs/batch-a --no-wait
 ```
 
 A new batch without `--dry-run` also prepares all items locally before it starts authentication and upload. `--max-active` defaults to 1 and ranges from 1 to 4. The active count covers upload, ligand parameterization, membrane building, download and final validation; it is not the number of HTTP request threads. Actual HTTP operations run one at a time, with waits between rounds. `--submit-interval` defaults to 30 seconds, persists across resumes, and controls the interval between different systems first entering the upload workflow; it is not the interval between form POSTs or clone build requests within one system. Setting it to 0 only removes local throttling and does not mean that the service permits high-frequency requests; please follow the CHARMM-GUI service rules.
@@ -88,9 +88,9 @@ Conflicts over local naming/registration locks are also saved as a temporary sta
 ## Read-only status and summaries
 
 ```bash
-charmm-gui-cli batch-status runs/batch-a
-charmm-gui-cli batch-status runs/batch-a --csv batch-summary.csv
-charmm-gui-cli batch-status runs/batch-a --remote-check
+molsysforge batch-status runs/batch-a
+molsysforge batch-status runs/batch-a --csv batch-summary.csv
+molsysforge batch-status runs/batch-a --remote-check
 ```
 
 During scheduling, `summary.json` and `summary.csv` in the batch directory are updated automatically, so there is no separate report path to manage; the summary also gives each item's `named_job`, which can be used with `jobs show` / `jobs resume`. By default `batch-status` and `sweep-status` only read local files, show an English or Chinese summary on a TTY, and stay JSON for pipes or `--json`; a separate CSV can be exported, and their own reports are not updated. `--remote-check` sends only API GETs for your own recorded job IDs and does not advance steps, download or change batch state; `status: null` from the source-task API cannot be treated as failure or completion. CSV output escapes leading formula characters and contains no credentials. Each item's final archive and validation report are in its task directory, and the report includes environment and bound-pose checks. Passing validation does not replace energy minimization, equilibration and scientific review.

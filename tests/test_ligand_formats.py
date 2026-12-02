@@ -9,11 +9,11 @@ from unittest.mock import Mock, patch
 
 import yaml
 
-from charmm_gui_cli.chem.inputs import Atom, _sdf, _pdb, read_ligand, _apply_hydrogen_policy
-from charmm_gui_cli.chem.input_sources import _chemical_sdf_in_complex
-from charmm_gui_cli.store.auth import ToolError, atomic_write
-from charmm_gui_cli.store.paths import read_value
-from charmm_gui_cli.pipeline import full_build
+from molsysforge.chem.inputs import Atom, _sdf, _pdb, read_ligand, _apply_hydrogen_policy
+from molsysforge.chem.input_sources import _chemical_sdf_in_complex
+from molsysforge.store.auth import ToolError, atomic_write
+from molsysforge.store.paths import read_value
+from molsysforge.pipeline import full_build
 import test_input_policy as fixtures
 import test_sweep as web_fixtures
 

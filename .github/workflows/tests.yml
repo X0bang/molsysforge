@@ -28,11 +28,11 @@ jobs:
       - run: python -m pip install '.[chem]'
       - name: English regression tests
         env:
-          CHARMM_GUI_CLI_LANG: en
+          MOLSYSFORGE_LANG: en
         run: python -m unittest discover -s tests -q 2>&1 | tee regression-en.log
       - name: Chinese regression tests
         env:
-          CHARMM_GUI_CLI_LANG: zh
+          MOLSYSFORGE_LANG: zh
         run: python -m unittest discover -s tests -q 2>&1 | tee regression-zh.log
       - name: Annotate regression failures
         if: failure()

@@ -8,20 +8,20 @@ from copy import deepcopy
 import unittest
 from unittest.mock import patch, Mock
 
-from charmm_gui_cli.chem.fragment_inputs import verify_prepared_fragments
-from charmm_gui_cli.chem.fragment_preparation import verify_fragment_preparation
-from charmm_gui_cli.chem.input_sources import prepare_sources
-from charmm_gui_cli.chem.inputs import Atom, _pdb, _sdf, prepare_inputs
-from charmm_gui_cli.chem.input_safety import validate_protein
-from charmm_gui_cli.chem.multicomponent import prepare_build_components
-from charmm_gui_cli.chem.pdb_normalization import attach_source_normalization
-from charmm_gui_cli.chem.precheck import check_inputs
-from charmm_gui_cli.locales.i18n import MESSAGES, set_language
-from charmm_gui_cli.presentation.terminal_output import format_check
-from charmm_gui_cli.pipeline import full_build, sweep
-from charmm_gui_cli.remote.api import SubmissionUnknown
-from charmm_gui_cli.store.auth import ToolError
-from charmm_gui_cli.store.paths import read_value
+from molsysforge.chem.fragment_inputs import verify_prepared_fragments
+from molsysforge.chem.fragment_preparation import verify_fragment_preparation
+from molsysforge.chem.input_sources import prepare_sources
+from molsysforge.chem.inputs import Atom, _pdb, _sdf, prepare_inputs
+from molsysforge.chem.input_safety import validate_protein
+from molsysforge.chem.multicomponent import prepare_build_components
+from molsysforge.chem.pdb_normalization import attach_source_normalization
+from molsysforge.chem.precheck import check_inputs
+from molsysforge.locales.i18n import MESSAGES, set_language
+from molsysforge.presentation.terminal_output import format_check
+from molsysforge.pipeline import full_build, sweep
+from molsysforge.remote.api import SubmissionUnknown
+from molsysforge.store.auth import ToolError
+from molsysforge.store.paths import read_value
 from tests.test_fragment_preparation import residue, ssbond
 from tests.test_pdb_boundaries import atom
 
@@ -284,7 +284,7 @@ class FragmentInputTests(unittest.TestCase):
 
     def test_advance_never_uploads_an_invalid_manually_registered_fragment_manifest(self):
         directory,manifest=self.workflow()
-        from charmm_gui_cli.store.auth import atomic_json
+        from molsysforge.store.auth import atomic_json
         atomic_json(directory/"full-run.json",manifest)
         web,api=Mock(),Mock()
         self.refused("fragment.proof_invalid",lambda:full_build.advance(directory,web,api))

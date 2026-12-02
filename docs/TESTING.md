@@ -10,8 +10,8 @@ In a Python environment with the dependencies installed, run from the source roo
 
 ```bash
 python -m pip install '.[chem]'
-CHARMM_GUI_CLI_LANG=en python -m unittest discover -s tests -q
-CHARMM_GUI_CLI_LANG=zh python -m unittest discover -s tests -q
+MOLSYSFORGE_LANG=en python -m unittest discover -s tests -q
+MOLSYSFORGE_LANG=zh python -m unittest discover -s tests -q
 ```
 
 Tests use synthetic structures, mock HTTP and separate temporary directories; they need no real account and create no website models. Release packages do not contain the private test-dataset; tests that depend on private structures explicitly skip rather than faking a pass. Some tests need local tools such as pip/venv, and installing dependencies itself needs network access or a complete local wheelhouse.

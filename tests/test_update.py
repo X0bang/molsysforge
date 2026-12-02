@@ -13,10 +13,10 @@ from unittest.mock import Mock, patch
 
 import requests
 
-from charmm_gui_cli import cli
-from charmm_gui_cli.locales import i18n
-from charmm_gui_cli.pipeline import updater
-from charmm_gui_cli.store.auth import ToolError
+from molsysforge import cli
+from molsysforge.locales import i18n
+from molsysforge.pipeline import updater
+from molsysforge.store.auth import ToolError
 
 
 COMMIT = "a" * 40
@@ -26,7 +26,7 @@ VERSION = "0.5.2"
 def archive_bytes(extra=(), version=VERSION, omit=()):
     files = {
         "pyproject.toml": f'[project]\nversion = "{version}"\n'.encode(),
-        "charmm_gui_cli/__init__.py": f'__version__ = "{version}"\n'.encode(),
+        "molsysforge/__init__.py": f'__version__ = "{version}"\n'.encode(),
         "install.sh": b"#!/bin/sh\n",
         "scripts/install_user.py": b"# fixture installer\n",
         "scripts/build_release.py": b"# fixture builder\n",
@@ -36,7 +36,7 @@ def archive_bytes(extra=(), version=VERSION, omit=()):
         for name, content in files.items():
             if name in omit:
                 continue
-            member = tarfile.TarInfo(f"charmm-gui-cli-{VERSION}/{name}")
+            member = tarfile.TarInfo(f"molsysforge-{VERSION}/{name}")
             member.size = len(content)
             archive.addfile(member, io.BytesIO(content))
         for name, kind, content in extra:
@@ -63,10 +63,10 @@ def transport(archive=None, version=VERSION, digest=None):
     payloads = {
         updater.RELEASE_URL: json.dumps({"tag_name": "v" + version, "draft": False, "prerelease": False,
             "assets": [{"name": name, "browser_download_url": base + "/" + name} for name in
-                       ("SHA256SUMS", f"charmm-gui-cli-{version}.tar.gz")]}).encode(),
+                       ("SHA256SUMS", f"molsysforge-{version}.tar.gz")]}).encode(),
         f"https://api.github.com/repos/{updater.REPOSITORY}/git/ref/tags/v{version}": json.dumps({"ref": "refs/tags/v" + version, "object": {"type": "commit", "sha": COMMIT}}).encode(),
-        base + "/SHA256SUMS": f"{digest}  charmm-gui-cli-{version}.tar.gz\n".encode(),
-        base + f"/charmm-gui-cli-{version}.tar.gz": archive,
+        base + "/SHA256SUMS": f"{digest}  molsysforge-{version}.tar.gz\n".encode(),
+        base + f"/molsysforge-{version}.tar.gz": archive,
     }
     session = Mock()
     session.get.side_effect = lambda url, **kwargs: response(payloads[url])
@@ -158,7 +158,7 @@ class UpdateTests(unittest.TestCase):
             self.assertNotIn("SECRET", str(caught.exception))
 
     def test_unpublished_or_duplicate_checksum_refused(self):
-        for checksum in (b"", b"BODY_SECRET", (b"a" * 64 + b"  charmm-gui-cli-0.5.2.tar.gz\n") * 2):
+        for checksum in (b"", b"BODY_SECRET", (b"a" * 64 + b"  molsysforge-0.5.2.tar.gz\n") * 2):
             session, payloads = transport()
             payloads[f"https://github.com/{updater.REPOSITORY}/releases/download/v{VERSION}/SHA256SUMS"] = checksum
             with self.assertRaises(ToolError) as caught:
@@ -203,7 +203,7 @@ class UpdateTests(unittest.TestCase):
 
     def test_checksum_failure_keeps_original_entrypoint_and_download(self):
         self.bin_dir.mkdir()
-        link = self.bin_dir / "charmm-gui-cli"
+        link = self.bin_dir / "molsysforge"
         link.symlink_to(self.directory / "old-version")
         session, _ = transport(digest="0" * 64)
         with patch.object(updater.subprocess, "run") as run:
@@ -229,7 +229,7 @@ class UpdateTests(unittest.TestCase):
 
     def test_failed_installer_keeps_old_command_and_staging(self):
         self.bin_dir.mkdir()
-        link = self.bin_dir / "charmm-gui-cli"
+        link = self.bin_dir / "molsysforge"
         link.symlink_to(self.directory / "old-version")
         with patch.object(updater.subprocess, "run", return_value=subprocess.CompletedProcess([], 1)):
             with self.assertRaises(ToolError) as caught:
@@ -240,18 +240,18 @@ class UpdateTests(unittest.TestCase):
 
     def test_valid_archive_extraction(self):
         result = self.extract(archive_bytes())
-        self.assertEqual(result.name, "charmm-gui-cli-" + VERSION)
+        self.assertEqual(result.name, "molsysforge-" + VERSION)
         self.assertTrue((result / "scripts/install_user.py").is_file())
 
     def test_unsafe_archive_members_refused(self):
         cases = [("../outside", tarfile.REGTYPE, b"secret"),
-                 (f"charmm-gui-cli-{VERSION}/../outside", tarfile.REGTYPE, b"x"),
+                 (f"molsysforge-{VERSION}/../outside", tarfile.REGTYPE, b"x"),
                  ("/absolute", tarfile.REGTYPE, b"x"),
                  ("other-root/file", tarfile.REGTYPE, b"x"),
-                 (f"charmm-gui-cli-{VERSION}/link", tarfile.SYMTYPE, b""),
-                 (f"charmm-gui-cli-{VERSION}/hard", tarfile.LNKTYPE, b""),
-                 (f"charmm-gui-cli-{VERSION}/dir", tarfile.DIRTYPE, b""),
-                 (f"charmm-gui-cli-{VERSION}/install.sh", tarfile.REGTYPE, b"duplicate")]
+                 (f"molsysforge-{VERSION}/link", tarfile.SYMTYPE, b""),
+                 (f"molsysforge-{VERSION}/hard", tarfile.LNKTYPE, b""),
+                 (f"molsysforge-{VERSION}/dir", tarfile.DIRTYPE, b""),
+                 (f"molsysforge-{VERSION}/install.sh", tarfile.REGTYPE, b"duplicate")]
         for index, member in enumerate(cases):
             archive = self.directory / f"case-{index}.tar.gz"
             archive.write_bytes(archive_bytes(extra=(member,)))
@@ -289,13 +289,22 @@ class UpdateTests(unittest.TestCase):
         release = self.prefix / "releases/old"
         release.mkdir(parents=True)
         self.bin_dir.mkdir()
-        target = release / "venv/bin/charmm-gui-cli"
-        (self.bin_dir / "charmm-gui-cli").symlink_to(target)
+        target = release / "venv/bin/molsysforge"
+        (self.bin_dir / "molsysforge").symlink_to(target)
         (release / "install.json").write_text(json.dumps({"installer": updater.INSTALLER_MARKER,
                                                          "status": "ready", "bin_dir": str(self.bin_dir)}))
         with patch.object(updater.sys, "prefix", str(release / "venv")), patch.object(updater.sys, "argv", ["/unused"]), patch.object(updater.shutil, "which", return_value=None):
             self.assertEqual(updater.install_context(), (self.prefix, self.bin_dir))
         # Old installers did not record bin_dir; the active symlink still works.
+        (release / "install.json").write_text(json.dumps({"installer": updater.INSTALLER_MARKER, "status": "ready"}))
+        with patch.object(updater.sys, "prefix", str(release / "venv")), patch.object(updater.sys, "argv", [str(self.bin_dir / "molsysforge")]), patch.object(updater.shutil, "which", return_value=None):
+            self.assertEqual(updater.install_context(), (self.prefix, self.bin_dir))
+
+    def test_alias_from_before_rename_is_recognized(self):
+        release = self.prefix / "releases/current"
+        release.mkdir(parents=True)
+        self.bin_dir.mkdir()
+        (self.bin_dir / "charmm-gui-cli").symlink_to(release / "venv/bin/charmm-gui-cli")
         (release / "install.json").write_text(json.dumps({"installer": updater.INSTALLER_MARKER, "status": "ready"}))
         with patch.object(updater.sys, "prefix", str(release / "venv")), patch.object(updater.sys, "argv", [str(self.bin_dir / "charmm-gui-cli")]), patch.object(updater.shutil, "which", return_value=None):
             self.assertEqual(updater.install_context(), (self.prefix, self.bin_dir))

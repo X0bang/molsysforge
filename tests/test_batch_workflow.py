@@ -1,6 +1,6 @@
 """Public batch/sweep plans, nested configuration, retries and terminal logs."""
 
-import charmm_gui_cli.store.tasks as _task_store
+import molsysforge.store.tasks as _task_store
 
 import io
 import json
@@ -10,12 +10,12 @@ from unittest.mock import patch
 
 import yaml
 
-from charmm_gui_cli.pipeline import batch
-from charmm_gui_cli.pipeline.batch_progress import BatchReporter
-from charmm_gui_cli.pipeline import build_command
-from charmm_gui_cli.store.auth import ToolError, atomic_json
-from charmm_gui_cli.store.paths import read_value
-from charmm_gui_cli.locales.i18n import set_language
+from molsysforge.pipeline import batch
+from molsysforge.pipeline.batch_progress import BatchReporter
+from molsysforge.pipeline import build_command
+from molsysforge.store.auth import ToolError, atomic_json
+from molsysforge.store.paths import read_value
+from molsysforge.locales.i18n import set_language
 import test_input_policy as fixtures
 
 
@@ -70,7 +70,7 @@ class BatchWorkflowTests(unittest.TestCase):
             batch.load_batch(self.path)
 
     def test_v2_implicit_hydrogen_policy_matches_build_yaml_not_v1_default(self):
-        from charmm_gui_cli.pipeline.build_config import load_build_config
+        from molsysforge.pipeline.build_config import load_build_config
         self.raw["defaults"].pop("ligand_hydrogens")
         self.write()
         single = self.root / "single.yaml"
@@ -186,7 +186,7 @@ class BatchWorkflowTests(unittest.TestCase):
         self.assertNotIn(b"\x1b", raw)
         self.assertEqual(log.count("jobid=123"), 1)
         self.assertEqual(log.count("jobid=456"), 1)
-        from charmm_gui_cli.presentation.progress import format_progress
+        from molsysforge.presentation.progress import format_progress
         expected = format_progress({"state": "running ffconverter", "source_job_id": "123", "build_job_id": "456"})
         self.assertEqual(log.count(expected), 1)
         self.assertNotIn("run=", stream.getvalue())
@@ -206,12 +206,12 @@ class BatchWorkflowTests(unittest.TestCase):
     def test_completed_elapsed_time_is_frozen_even_when_resumed_again(self):
         self.assertEqual(self.plan()[0], 0)
         with patch.object(build_command, "execute", return_value=({"state": "validated"}, 0)), \
-                patch("charmm_gui_cli.pipeline.managed._final_summary", return_value={"state": "validated"}):
+                patch("molsysforge.pipeline.managed._final_summary", return_value={"state": "validated"}):
             result, code = batch.advance(self.directory, wait=False, submit_interval=0)
         self.assertEqual(result["completed"], 2)
         old = json.loads((self.directory / "batch.json").read_text())["finished_at"]
         with patch.object(build_command, "execute") as execute, \
-                patch("charmm_gui_cli.pipeline.managed._final_summary", return_value={"state": "validated"}):
+                patch("molsysforge.pipeline.managed._final_summary", return_value={"state": "validated"}):
             repeated, code = batch.advance(self.directory, wait=False, submit_interval=0)
             execute.assert_not_called()
         self.assertEqual(json.loads((self.directory / "batch.json").read_text())["finished_at"], old)
@@ -233,9 +233,9 @@ class BatchWorkflowTests(unittest.TestCase):
             atomic_json(directory / "bilayer/run.json", {"state": "running ffconverter", "job_id": "456"})
             kwargs["progress"]({"state": "running ffconverter", "source_job_id": "123", "build_job_id": "456"})
             return manifest
-        with patch.object(build_command, "load_token", return_value=("fixture", "CHARMMGUI_TOKEN")), \
-                patch.object(build_command, "Client"), patch("charmm_gui_cli.remote.web.WebClient"), \
-                patch("charmm_gui_cli.pipeline.full_build.advance", side_effect=advance) as remote, \
+        with patch.object(build_command, "load_token", return_value=("fixture", "MOLSYSFORGE_TOKEN")), \
+                patch.object(build_command, "Client"), patch("molsysforge.remote.web.WebClient"), \
+                patch("molsysforge.pipeline.full_build.advance", side_effect=advance) as remote, \
                 patch("time.monotonic", side_effect=lambda: clock[0]), patch("time.time", side_effect=lambda: clock[0]), \
                 patch("time.sleep", side_effect=lambda seconds: clock.__setitem__(0, clock[0] + seconds)):
             batch.advance(self.directory, cookies=cookies, wait=True, submit_interval=0, interval=10, max_wait=35, progress=reporter)
@@ -260,7 +260,7 @@ class BatchWorkflowTests(unittest.TestCase):
 
     def test_real_local_name_lock_is_deferred_and_complete_inputs_are_adopted(self):
         pass
-        from charmm_gui_cli.pipeline.workflow import run_lock
+        from molsysforge.pipeline.workflow import run_lock
         assign = _task_store.assign_name
         calls = []
         def contended(directory, name):

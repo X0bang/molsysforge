@@ -1,7 +1,7 @@
 """Single-copy output and compatibility tests using tiny synthetic archives."""
 
-import charmm_gui_cli.store.result_files as _result_files
-import charmm_gui_cli.store.tasks as _task_store
+import molsysforge.store.result_files as _result_files
+import molsysforge.store.tasks as _task_store
 
 import contextlib
 import importlib
@@ -11,12 +11,12 @@ from pathlib import Path
 import unittest
 from unittest.mock import patch
 
-from charmm_gui_cli.pipeline import managed, delivery
-from charmm_gui_cli.pipeline import workflow
-from charmm_gui_cli.store.auth import ToolError, atomic_json
-from charmm_gui_cli.cli import main
-from charmm_gui_cli.store.layout import full_archive_path, log_path, inputs_path
-from charmm_gui_cli.chem.validation import extract_for_validation
+from molsysforge.pipeline import managed, delivery
+from molsysforge.pipeline import workflow
+from molsysforge.store.auth import ToolError, atomic_json
+from molsysforge.cli import main
+from molsysforge.store.layout import full_archive_path, log_path, inputs_path
+from molsysforge.chem.validation import extract_for_validation
 from tests import test_managed_provenance as provenance
 
 
@@ -39,7 +39,7 @@ class SingleDirectoryTests(unittest.TestCase):
         fixture.save()
         self.stack = contextlib.ExitStack()
         self.addCleanup(self.stack.close)
-        self.stack.enter_context(patch("charmm_gui_cli.store.tasks._registry", return_value=fixture.root / "index"))
+        self.stack.enter_context(patch("molsysforge.store.tasks._registry", return_value=fixture.root / "index"))
         managed._evidence(fixture.manifest, fixture.archive, False, "gmx", create_receipt=True)
         self.report = fixture.publish_report()
         self.model = self.root / "model"
@@ -121,7 +121,7 @@ class SingleDirectoryTests(unittest.TestCase):
         self.assertEqual(path.read_text(), "user edit")
 
     def test_written_report_has_confirmed_job_ids_and_no_grompp_state(self):
-        from charmm_gui_cli.locales.i18n import set_language
+        from molsysforge.locales.i18n import set_language
         set_language("en")
         delivery.auto_export(self.run)
         content = (self.root / "report.txt").read_text()
@@ -140,8 +140,8 @@ class SingleDirectoryTests(unittest.TestCase):
         self.assertEqual(caught.exception.key, "delivery.unsafe")
 
     def test_new_layout_preview_reaches_renderer(self):
-        from charmm_gui_cli.pipeline.preview import preview_run
-        with patch("charmm_gui_cli.chem.preview.render_model", return_value={"images": [], "model": "mock"}) as render:
+        from molsysforge.pipeline.preview import preview_run
+        with patch("molsysforge.chem.preview.render_model", return_value={"images": [], "model": "mock"}) as render:
             preview_run(self.run)
         self.assertEqual(render.call_args.args[0].resolve(),
                          (self.model / "charmm-gui-200/step5_assembly.pdb").resolve())
@@ -151,7 +151,7 @@ class SingleDirectoryTests(unittest.TestCase):
         def interrupted(source, output):
             output.write(b"x")
             raise KeyboardInterrupt
-        with patch("charmm_gui_cli.chem.validation.shutil.copyfileobj", side_effect=interrupted):
+        with patch("molsysforge.chem.validation.shutil.copyfileobj", side_effect=interrupted):
             with self.assertRaises(KeyboardInterrupt):
                 extract_for_validation(self.fixture.archive, destination)
         self.assertFalse(destination.exists())
@@ -181,7 +181,7 @@ class SingleDirectoryTests(unittest.TestCase):
     def test_old_imports_are_identical_not_duplicate_modules(self):
         for old, new in (("api", "remote.api"), ("managed", "store.managed"), ("inputs", "chem.inputs"),
                          ("i18n", "locales.i18n"), ("full_build", "pipeline.full_build")):
-            self.assertIs(importlib.import_module("charmm_gui_cli." + old), importlib.import_module("charmm_gui_cli." + new))
+            self.assertIs(importlib.import_module("molsysforge." + old), importlib.import_module("molsysforge." + new))
 
     def test_no_managed_staging_file_is_left_after_index_write(self):
         self.assertFalse(list((self.fixture.root / "index").rglob(".managed-*")))
@@ -205,11 +205,11 @@ class SingleDirectoryTests(unittest.TestCase):
         self.assertFalse((fixture.root / "charmm-gui-runs").exists())
 
     def test_foreign_root_is_not_overwritten(self):
-        from charmm_gui_cli.pipeline.full_build import initialize
+        from molsysforge.pipeline.full_build import initialize
         foreign = self.fixture.root / "foreign"
         foreign.mkdir()
         (foreign / "keep.txt").write_text("user file")
-        with patch("charmm_gui_cli.pipeline.full_build.load_build_config", return_value={}), self.assertRaises(ToolError):
+        with patch("molsysforge.pipeline.full_build.load_build_config", return_value={}), self.assertRaises(ToolError):
             initialize("unused.yaml", foreign / ".charmm-gui")
         self.assertEqual((foreign / "keep.txt").read_text(), "user file")
         self.assertFalse((foreign / ".charmm-gui").exists())

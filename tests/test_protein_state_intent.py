@@ -8,14 +8,14 @@ from unittest.mock import Mock, patch
 
 import yaml
 
-from charmm_gui_cli.chem.inputs import _pdb
-from charmm_gui_cli.chem.pdb_normalization import normalize_lines
-from charmm_gui_cli.chem.protein_states import intent_for, validate_intent
-from charmm_gui_cli.pipeline import full_build, sweep
-from charmm_gui_cli.remote.protein_states import state_fields, literal_catalogue
-from charmm_gui_cli.remote.web import soup_for
-from charmm_gui_cli.store.auth import ToolError
-from charmm_gui_cli.store.paths import read_value
+from molsysforge.chem.inputs import _pdb
+from molsysforge.chem.pdb_normalization import normalize_lines
+from molsysforge.chem.protein_states import intent_for, validate_intent
+from molsysforge.pipeline import full_build, sweep
+from molsysforge.remote.protein_states import state_fields, literal_catalogue
+from molsysforge.remote.web import soup_for
+from molsysforge.store.auth import ToolError
+from molsysforge.store.paths import read_value
 import test_input_policy as fixtures
 
 
@@ -187,7 +187,7 @@ class ProteinStateIntentTests(unittest.TestCase):
             self.assertEqual(error.exception.key, "state.intent_invalid")
 
     def test_unverified_state_cannot_be_accepted_by_standalone_validation(self):
-        from charmm_gui_cli.chem.validation import validate_system, validate_charmm_source
+        from molsysforge.chem.validation import validate_system, validate_charmm_source
         self.rename("ASH")
         _, plan = self.normalize()
         manifest = {"input_normalization": {"protein_state_intent": plan}, "ligand": {"resname": "LIG"}}
@@ -199,8 +199,8 @@ class ProteinStateIntentTests(unittest.TestCase):
         self.assertEqual(error.exception.key, "state.proof_invalid")
 
     def test_existing_unknown_submission_keeps_priority_over_the_temporary_state_gate(self):
-        from charmm_gui_cli.remote.api import SubmissionUnknown
-        from charmm_gui_cli.store.auth import atomic_json
+        from molsysforge.remote.api import SubmissionUnknown
+        from molsysforge.store.auth import atomic_json
         self.rename("ASH")
         out = self.root / "unknown"
         code, output, errors = self.fixture.call(["build", "--protein", str(self.protein), "--ligand", str(self.ligand),
@@ -233,7 +233,7 @@ class ProteinStateIntentTests(unittest.TestCase):
     def test_background_preflight_still_requires_authentication_for_explicit_states(self):
         self.rename("ASH")
         out = self.root / "background"
-        with patch("charmm_gui_cli.pipeline.background.subprocess.Popen") as spawn:
+        with patch("molsysforge.pipeline.background.subprocess.Popen") as spawn:
             code, output, errors = self.fixture.call(["build", "--protein", str(self.protein), "--ligand", str(self.ligand),
                 "--out", str(out), "--no-preview", "--json"])
         self.assertEqual(code, 2)

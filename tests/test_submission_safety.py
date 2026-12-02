@@ -12,12 +12,12 @@ from unittest.mock import Mock, patch
 
 import yaml
 
-from charmm_gui_cli.pipeline import background, batch, build_command, cleanup, delivery, full_build, managed, sweep
-from charmm_gui_cli.remote.reconcile import reconcile
-from charmm_gui_cli.store import workers
-from charmm_gui_cli.store.auth import ToolError, atomic_json, atomic_write
-from charmm_gui_cli.store.discovery import relink
-from charmm_gui_cli.store.paths import read_value
+from molsysforge.pipeline import background, batch, build_command, cleanup, delivery, full_build, managed, sweep
+from molsysforge.remote.reconcile import reconcile
+from molsysforge.store import workers
+from molsysforge.store.auth import ToolError, atomic_json, atomic_write
+from molsysforge.store.discovery import relink
+from molsysforge.store.paths import read_value
 from tests import (test_acceptance, test_batch, test_full_build, test_quarantine, test_reconcile,
                    test_single_directory, test_sweep)
 
@@ -129,7 +129,7 @@ class SealedInputTests(Base):
         start.assert_not_called()
 
     def test_edit_between_local_preparation_and_upload_is_refused(self):
-        from charmm_gui_cli.pipeline.input_seal import seal
+        from molsysforge.pipeline.input_seal import seal
         directory, web = self.make(), self.web()
         manifest = json.loads((directory / "full-run.json").read_text())
         seal(directory, manifest)
@@ -262,7 +262,7 @@ class QueueProgressTests(Base):
         self.assertLess(clock[0], 100)
 
     def test_unknown_submission_still_pauses_the_whole_queue(self):
-        from charmm_gui_cli.remote.api import SubmissionUnknown
+        from molsysforge.remote.api import SubmissionUnknown
         b = self.queue(started=True)
         with patch.object(build_command, "execute", side_effect=SubmissionUnknown("unknown")) as execute:
             summary, code = batch.advance(b.directory, wait=False, submit_interval=0, max_active=3)

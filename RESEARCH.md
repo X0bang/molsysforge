@@ -110,7 +110,7 @@ HTTP 表单适配不是官方承诺稳定的 REST API。当前支持范围、配
 复核命令（输出需选新目录）：
 
 ```bash
-charmm-gui-cli validate runs/crtw-full-build-corrected-ions/bilayer/charmm-gui.tgz \
+molsysforge validate runs/crtw-full-build-corrected-ions/bilayer/charmm-gui.tgz \
   --input-manifest runs/crtw-full-build-corrected-ions/inputs/input-manifest.json \
   --build-config examples/crtw-build.yaml \
   --reference-pdb runs/crtw-full-build-corrected-ions/inputs/complex.pdb \

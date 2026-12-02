@@ -44,17 +44,17 @@ v2 未指定氢策略时，与 build 的 YAML 一样默认为 `preserve`；需�
 
 ```bash
 # 全员本地准备，不认证、不上传；指定目录必须不存在
-charmm-gui-cli batch batch.yaml --out runs/batch-a --dry-run
+molsysforge batch batch.yaml --out runs/batch-a --dry-run
 
 # 登录后推进已有批次，默认整个远端生命周期最多一个活跃任务
-charmm-gui-cli login
-charmm-gui-cli batch-resume runs/batch-a
+molsysforge login
+molsysforge batch-resume runs/batch-a
 
 # 有限主动并发：最多两个活跃体系，启动间隔至少30秒
-charmm-gui-cli batch-resume runs/batch-a --max-active 2 --submit-interval 30
+molsysforge batch-resume runs/batch-a --max-active 2 --submit-interval 30
 
 # 单轮推进后返回；后续再恢复同一批次
-charmm-gui-cli batch-resume runs/batch-a --no-wait
+molsysforge batch-resume runs/batch-a --no-wait
 ```
 
 省略 `--dry-run` 的新批次也会先对全部项目做本地准备，再开始认证和上传。`--max-active` 默认 1，范围 1–4；活跃数量包含上传、配体参数化、建膜、下载和最终验证，不是 HTTP 请求线程数量。实际 HTTP 操作逐项执行，轮次间等待；`--submit-interval` 默认 30 秒并跨恢复保留，控制不同体系首次进入上传流程的间隔，不是同一体系内每个表单 POST 或克隆建膜请求之间的间隔。设为 0 仅取消本地节流，不代表服务允许高频请求；请遵守 CHARMM-GUI 服务使用规则。
@@ -88,9 +88,9 @@ CLI 的 dry-run 不写全局任务索引或 latest-run；计划保存在批次�
 ## 只读状态与汇总
 
 ```bash
-charmm-gui-cli batch-status runs/batch-a
-charmm-gui-cli batch-status runs/batch-a --csv batch-summary.csv
-charmm-gui-cli batch-status runs/batch-a --remote-check
+molsysforge batch-status runs/batch-a
+molsysforge batch-status runs/batch-a --csv batch-summary.csv
+molsysforge batch-status runs/batch-a --remote-check
 ```
 
 调度期间自动更新批次目录内的 `summary.json` 与 `summary.csv`，无需另行管理报告路径；汇总同时给出每项 `named_job`，可用于 `jobs show` / `jobs resume`。`batch-status` 和 `sweep-status` 默认仅读取本地文件，TTY 显示中英摘要，管道或 `--json` 保持 JSON；可另导出 CSV，不更新自有报告。`--remote-check` 只对已记录的本人任务 ID 发 API GET，不推进步骤、不下载、不修改批次状态；源任务 API 的 `status: null` 不能视为失败或完成。CSV 做公式起始字符转义，且不包含凭据。每项最终归档与验证报告位于其任务目录，报告含环境和结合位姿检查；验证通过不替代能量最小化、平衡和科学审查。

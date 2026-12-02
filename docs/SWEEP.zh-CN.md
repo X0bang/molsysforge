@@ -35,14 +35,14 @@ axes:
 
 ```bash
 # 无凭据、无远端请求地展开并准备全部输入
-charmm-gui-cli sweep sweep.yaml --out runs/scan-a --dry-run
+molsysforge sweep sweep.yaml --out runs/scan-a --dry-run
 
 # 登录后推进原扫描；调度限制沿用 batch
-charmm-gui-cli login
-charmm-gui-cli sweep-resume runs/scan-a --max-active 2 --submit-interval 30
+molsysforge login
+molsysforge sweep-resume runs/scan-a --max-active 2 --submit-interval 30
 
 # 底层批次与每项结果
-charmm-gui-cli sweep-status runs/scan-a
+molsysforge sweep-status runs/scan-a
 ```
 
 扫描目录保留 `sweep.json`、`expanded-batch.json` 和 `batch/`。默认先完成全部本地预检；同一前处理身份只选一个尚未失败的源任务，其他项等待其完成前处理，再绑定源 ID。限制覆盖整个远端生命周期，绑定共享源 ID 本身不代表该子体系已提交。已开始上传或已经有提交 intent 的子项永不重新绑定。

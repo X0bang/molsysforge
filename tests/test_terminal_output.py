@@ -5,9 +5,9 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from charmm_gui_cli import cli
-from charmm_gui_cli.locales import i18n
-from charmm_gui_cli.presentation.terminal_output import format_build
+from molsysforge import cli
+from molsysforge.locales import i18n
+from molsysforge.presentation.terminal_output import format_build
 
 
 class TerminalOutputTests(unittest.TestCase):
@@ -43,7 +43,7 @@ class TerminalOutputTests(unittest.TestCase):
             self.assertIn(expected, output)
             self.assertIn("user@example.invalid", output)
             self.assertIn("0600", output)
-            self.assertIn("charmm-gui-cli build", output)
+            self.assertIn("molsysforge build", output)
             for secret in ("PASSWORD_SECRET", "TOKEN_SECRET", "COOKIE_SECRET", "BODY_SECRET"):
                 self.assertNotIn(secret, output)
 

@@ -5,8 +5,8 @@
 ## Terminal summaries and offline result reports
 
 ```bash
-charmm-gui-cli jobs report receptor-a --format text
-charmm-gui-cli jobs report receptor-a --format html --out result.html
+molsysforge jobs report receptor-a --format text
+molsysforge jobs report receptor-a --format html --out result.html
 ```
 
 Piped output and `--json` stay JSON; commands with a summary print a localized one in an interactive terminal. The HTML is a single-file report showing modeling parameters, system composition, leaflets, ligand poses, compilation status and original review warnings. Existing PNGs are embedded after their coordinate/archive/image hashes are verified. Without a valid preview, the report explains why and does not borrow images from other tasks; it generates no images, uploads nothing and does not access the network. You can view the HTML in a browser, but modeling needs no browser. An export must name a file that does not exist yet; original models and reports are not overwritten. Reports may contain private task numbers, paths and structure images, so check them before sharing; nothing is uploaded to GitHub automatically.
@@ -16,11 +16,11 @@ Piped output and `--json` stay JSON; commands with a summary print a localized o
 `check` additionally reports each ligand's coordinate range, geometric center, nearest protein heavy-atom distance, contacts within 4 Å and close atom pairs across components. Protein–ligand heavy atoms closer than 2.2 Å are blocked as a possible covalent contact or coordinate error; C–N distances above 2.0 Å between adjacent protein residues are reported as backbone breaks. Contact/overlap statistics in the spatial review are auxiliary indicators: chemical bonds are not guessed from distances, van der Waals clashes and membrane orientation are not certified, and structures are not moved or repaired automatically.
 
 ```bash
-charmm-gui-cli check --protein protein.pdb --ligand bound.sdf
-charmm-gui-cli check --complex bound.pdb --ligand chemical.sdf --ligand-resname LIG
-charmm-gui-cli check --complex bound.pdb --components components.yaml
-charmm-gui-cli preview receptor-a
-charmm-gui-cli preview structure.pdb --ligand LIG --out images --width 1400
+molsysforge check --protein protein.pdb --ligand bound.sdf
+molsysforge check --complex bound.pdb --ligand chemical.sdf --ligand-resname LIG
+molsysforge check --complex bound.pdb --components components.yaml
+molsysforge preview receptor-a
+molsysforge preview structure.pdb --ligand LIG --out images --width 1400
 ```
 
 `check` does not log in, register a remote task or upload. By default it prints a short summary; `--full` shows the full chemical graph and per-residue records. New output directories are managed automatically, or set with `--out`. `check.json` stores the input SHA256, chemical definition, net formal charge, missing heavy atoms and residue-numbering gaps, and the result of strict input preparation. Failures keep the report and partial files and do not overwrite existing directories. Missing atoms/numbering gaps need review: they are not repaired automatically, missing residues are not asserted from numbering alone, and no sequence alignment is performed. Passing the precheck does not prove protonation, force-field quality or protein completeness.

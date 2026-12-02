@@ -1,5 +1,5 @@
 # 默认建模模板：复制为 system.yaml，修改输入路径和所需参数。
-# 运行：charmm-gui-cli build system.yaml --name receptor-a
+# 运行：molsysforge build system.yaml --name receptor-a
 # 仅本地准备/检查：在上述命令末尾添加 --dry-run。
 # 程序不会自动读取本文件；需要在 build 后明确指定配置路径。
 version: 2
@@ -43,5 +43,5 @@ ions:
   concentration_M: 0.15
 
 # 本模板与直接 build 的默认模型设置一致，不是科学推荐。
-# 不放账户、密码或 token；先单独运行 charmm-gui-cli login。
+# 不放账户、密码或 token；先单独运行 molsysforge login。
 # --name / --out / --grompp 等运行选项在命令中指定，不作为 YAML 字段。

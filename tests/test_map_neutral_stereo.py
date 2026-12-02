@@ -5,9 +5,9 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from charmm_gui_cli.chem.ligand_stereo import PROPERTY, annotation, declared
-from charmm_gui_cli.chem.inputs import read_ligand, _apply_hydrogen_policy
-from charmm_gui_cli.store.auth import ToolError
+from molsysforge.chem.ligand_stereo import PROPERTY, annotation, declared
+from molsysforge.chem.inputs import read_ligand, _apply_hydrogen_policy
+from molsysforge.store.auth import ToolError
 
 
 @unittest.skipUnless(importlib.util.find_spec('rdkit'), 'RDKit chemistry extra is not installed')

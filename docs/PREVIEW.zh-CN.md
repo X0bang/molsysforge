@@ -5,8 +5,8 @@
 ## 终端摘要与离线结果报告
 
 ```bash
-charmm-gui-cli jobs report receptor-a --format text
-charmm-gui-cli jobs report receptor-a --format html --out result.html
+molsysforge jobs report receptor-a --format text
+molsysforge jobs report receptor-a --format html --out result.html
 ```
 
 管道输出和 `--json` 保留 JSON；支持摘要的命令在交互式终端输出本地化摘要。HTML 是单文件报告，展示建模参数、体系组成、膜叶、配体位姿、编译状态与原始审查警告，已有 PNG 经坐标/归档/图片哈希核对后嵌入。没有有效预览时报告说明原因，不从其他任务借用图片；不会生成图片、上传或联网。查看 HTML 可以使用浏览器，但建模不需要浏览器。导出必须指定尚不存在的文件，原模型和报告不覆盖。报告可能含私有任务编号、路径及结构图片，分享前应检查；不自动上传 GitHub。
@@ -16,11 +16,11 @@ charmm-gui-cli jobs report receptor-a --format html --out result.html
 `check` 另外报告各配体的坐标范围、几何中心、最近蛋白重原子距离、4 Å 邻域接触和跨组分近距离原子对。蛋白与配体重原子相距小于 2.2 Å 时会拦截可能的共价接触或坐标错误；相邻蛋白残基 C–N 大于 2.0 Å 时会报告主链断裂。空间审阅中的接触/重叠统计是辅助指标，不依距离猜化学键，也不认证范德华冲突或膜取向；不自动移动或修补结构。
 
 ```bash
-charmm-gui-cli check --protein protein.pdb --ligand bound.sdf
-charmm-gui-cli check --complex bound.pdb --ligand chemical.sdf --ligand-resname LIG
-charmm-gui-cli check --complex bound.pdb --components components.yaml
-charmm-gui-cli preview receptor-a
-charmm-gui-cli preview structure.pdb --ligand LIG --out images --width 1400
+molsysforge check --protein protein.pdb --ligand bound.sdf
+molsysforge check --complex bound.pdb --ligand chemical.sdf --ligand-resname LIG
+molsysforge check --complex bound.pdb --components components.yaml
+molsysforge preview receptor-a
+molsysforge preview structure.pdb --ligand LIG --out images --width 1400
 ```
 
 `check` 不登录、不注册远端任务、不上传。默认输出简短摘要，`--full` 可显示完整化学图和逐残基记录。自动管理新的输出目录，也可用 `--out` 指定；`check.json` 保存输入 SHA256、化学定义、净形式电荷、缺失重原子和残基编号缺口，以及严格输入准备的结果。失败保留报告和部分文件，不覆盖已有目录。缺失原子/编号缺口要求复核，不自动修复，不仅凭编号断言有缺失残基，也不进行序列比对。预检通过不能证明质子化、力场质量或蛋白完整性。

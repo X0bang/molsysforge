@@ -5,9 +5,9 @@
 ## 归档不需要的本地索引
 
 ```bash
-charmm-gui-cli jobs forget receptor-a             # 只显示计划，不写文件
-charmm-gui-cli jobs forget receptor-a --yes       # 确认后归档索引
-charmm-gui-cli jobs relink receptor-a /path/to/receptor-a  # 恢复注册
+molsysforge jobs forget receptor-a             # 只显示计划，不写文件
+molsysforge jobs forget receptor-a --yes       # 确认后归档索引
+molsysforge jobs relink receptor-a /path/to/receptor-a  # 恢复注册
 ```
 
 `forget` 只将同一任务的名称、历史和最新记录移到各索引目录的 `forgotten/<操作编号>/`，保存原始字节、校验值和操作记录；不删除任务目录、模型、输入、日志、提交意图、会话或官网任务。它不会释放模型占用的磁盘空间。默认或 `--dry-run` 都只读，`--yes` 才执行。运行中的进程、未结束的建膜任务、结果不明或不可读取的提交意图会阻止操作。
@@ -21,11 +21,11 @@ charmm-gui-cli jobs relink receptor-a /path/to/receptor-a  # 恢复注册
 ## 可撤回的整任务整理
 
 ```bash
-charmm-gui-cli jobs clean receptor-a                 # 只预览，不写文件
-charmm-gui-cli jobs clean receptor-a --yes           # 移入可恢复隔离目录
-charmm-gui-cli jobs restore 操作编号                  # 只预览恢复
-charmm-gui-cli jobs restore 操作编号 --yes            # 恢复原目录并重新登记索引
-charmm-gui-cli jobs restore 操作编号 --to ./restored-a --no-register --yes
+molsysforge jobs clean receptor-a                 # 只预览，不写文件
+molsysforge jobs clean receptor-a --yes           # 移入可恢复隔离目录
+molsysforge jobs restore 操作编号                  # 只预览恢复
+molsysforge jobs restore 操作编号 --yes            # 恢复原目录并重新登记索引
+molsysforge jobs restore 操作编号 --to ./restored-a --no-register --yes
 ```
 
 `clean` 默认使用原任务旁的 `.charmm-gui-trash/<操作编号>/task/`，`--trash-dir PARENT` 可指定同一文件系统上的隔离父目录。归档、解压模型、输入、报告、日志和内部证据作为一个目录整体移动，文件不另复制，验收记录不重写。任务名/历史索引按 `forget` 的规则保留原字节备份。全局 `index/clean-history/<操作编号>.json` 与隔离容器中的 `restore.json` 保留位置和身份记录；也可向 `restore` 传该 `restore.json` 路径。
@@ -43,13 +43,13 @@ charmm-gui-cli jobs restore 操作编号 --to ./restored-a --no-register --yes
 ## 建模与恢复命令
 
 ```bash
-charmm-gui-cli build --name receptor-a --protein protein.pdb --ligand bound.sdf
-charmm-gui-cli jobs
-charmm-gui-cli jobs watch receptor-a
-charmm-gui-cli jobs status receptor-a
-charmm-gui-cli jobs status receptor-a --remote-check
-charmm-gui-cli jobs resume receptor-a
-charmm-gui-cli jobs report receptor-a
+molsysforge build --name receptor-a --protein protein.pdb --ligand bound.sdf
+molsysforge jobs
+molsysforge jobs watch receptor-a
+molsysforge jobs status receptor-a
+molsysforge jobs status receptor-a --remote-check
+molsysforge jobs resume receptor-a
+molsysforge jobs report receptor-a
 ```
 
 任务名为 1–128 个 ASCII 字母、数字、点、下划线或连字符，首字符为字母或数字。同名只能指向同一个任务；创建同名新任务会被拒绝并提示恢复原任务。目录路径和旧 `build-resume` 仍可用。名称索引保存在 XDG 数据目录，登录会话单独保存；换工作目录后可直接恢复。
@@ -61,11 +61,11 @@ charmm-gui-cli jobs report receptor-a
 按名字找不到原目录时，程序会在当前目录及子目录按 `task_id` 查找；没有 UUID 的旧名称索引必须同时匹配原始名称、路径和注册时间，不靠名称猜测。查找不进入模型、输入、虚拟环境、隐藏目录或符号链接；达到查找上限或找到多个副本时，要求明确指定目录。只读查询不会修改索引。
 
 ```bash
-charmm-gui-cli jobs status ./new-location/receptor-a
-charmm-gui-cli jobs relink receptor-a /new/location/receptor-a
-charmm-gui-cli jobs report receptor-a
-charmm-gui-cli jobs export receptor-a --to ./exported
-charmm-gui-cli --foreground jobs resume receptor-a
+molsysforge jobs status ./new-location/receptor-a
+molsysforge jobs relink receptor-a /new/location/receptor-a
+molsysforge jobs report receptor-a
+molsysforge jobs export receptor-a --to ./exported
+molsysforge --foreground jobs resume receptor-a
 ```
 
 `relink` 只修改任务索引，不搬运模型或重发提交；拒绝身份不符、正在运行的任务，以及原目录仍存在的副本。前处理复用源也按 UUID 重新查找，继续核对原始快照、提交意图和输入哈希；任何证据变动仍会阻止复用。完成任务的本地恢复使用已有归档与模型，不需要再次建模。
@@ -86,7 +86,7 @@ charmm-gui-cli --foreground jobs resume receptor-a
 
 | 分类 | 处理方式 |
 | --- | --- |
-| authentication | 普通会话运行 `login` 后恢复原任务；显式配置 `login --remember` 或 `CHARMM_GUI_PASSWORD_COMMAND` 的会话可自动成对续期，不重发建模 POST |
+| authentication | 普通会话运行 `login` 后恢复原任务；显式配置 `login --remember` 或 `MOLSYSFORGE_PASSWORD_COMMAND` 的会话可自动成对续期，不重发建模 POST |
 | access_denied | 确认登录账户拥有该任务，切换正确账户后恢复 |
 | transient_network / transient_http | 建模期间 GET 默认退避等待最多 20 分钟；独立查询最多尝试三次，耗尽后记录可恢复错误 |
 | transport_error | TLS/代理等非瞬时错误进入 `paused_network`，修复后显式恢复同一批次，不关闭证书验证或循环自动重试 |
@@ -101,7 +101,7 @@ charmm-gui-cli --foreground jobs resume receptor-a
 
 自动重试只适用于只读 GET。上传与建模 POST 始终保留提交意图；网络失败、认证响应或 Ctrl-C 都不能证明服务端没有创建任务。认证问题也可能同时伴随 `submission_unknown`，此时登录后仍需核对原任务。
 
-`CHARMM_GUI_GET_RETRY_SECONDS` 可设置建模 GET 的等待窗口（0–1800 秒，默认 1200；0 使用原短重试）。单次读取超时保持不变，TLS 证书错误和 401/403 不进入长重试。等待每次不超过 30 秒，`run.log` 记录等待阶段和心跳，`jobs status` 显示等待时间；网络恢复后清除等待标记并继续原步骤。
+`MOLSYSFORGE_GET_RETRY_SECONDS` 可设置建模 GET 的等待窗口（0–1800 秒，默认 1200；0 使用原短重试）。单次读取超时保持不变，TLS 证书错误和 401/403 不进入长重试。等待每次不超过 30 秒，`run.log` 记录等待阶段和心跳，`jobs status` 显示等待时间；网络恢复后清除等待标记并继续原步骤。
 
 给 `report.txt` 或 `README.txt` 添加的备注不作为验收证据；重新生成时，先保存为 `.user-edited`（重复备注使用编号备份）。若唯一的 `model/` 不见了，恢复从原始归档重新解压并验收；修改过的模型或输入配置不会被覆盖。
 
@@ -110,15 +110,15 @@ charmm-gui-cli --foreground jobs resume receptor-a
 若不确定的 Quick Bilayer 提交实际上已创建任务，关联其**新建膜** job ID：
 
 ```bash
-charmm-gui-cli jobs attach receptor-a --jobid YOUR_EXISTING_BUILD_ID
-charmm-gui-cli jobs resume receptor-a
+molsysforge jobs attach receptor-a --jobid YOUR_EXISTING_BUILD_ID
+molsysforge jobs resume receptor-a
 ```
 
 关联前会只读验证该 ID 可访问，并拒绝把前处理源 ID 当作建膜 ID。这只恢复 Quick Bilayer 提交；初始上传、选择或参数化表单的未知结果仍需要检查保留的响应和意图，不能用此命令任意跳过前处理。
 
-网页准备意图使用 `charmm-gui-cli jobs reconcile receptor-a` 仅 GET 核对。确认已进入后续步骤时保存快照，之后 `jobs resume`。原步骤仍在时，人工确认确实未提交后才加 `--confirm-not-submitted`；记录归档保留，不自动 POST。上传响应丢失 ID 时加 `--source-jobid ID` 显式关联人工核对过的任务；与已记录编号不同的 ID 会被拒绝。无法判断时按显示的官网链接核对，意图保持不变。
+网页准备意图使用 `molsysforge jobs reconcile receptor-a` 仅 GET 核对。确认已进入后续步骤时保存快照，之后 `jobs resume`。原步骤仍在时，人工确认确实未提交后才加 `--confirm-not-submitted`；记录归档保留，不自动 POST。上传响应丢失 ID 时加 `--source-jobid ID` 显式关联人工核对过的任务；与已记录编号不同的 ID 会被拒绝。无法判断时按显示的官网链接核对，意图保持不变。
 
-0.6.0 的恢复默认在后台运行；需要同步退出码时执行 `charmm-gui-cli --foreground jobs resume receptor-a`。陈旧锁在重新启动时复用，活跃操作系统锁阻止重复启动；锁文件和日志保留。
+0.6.0 的恢复默认在后台运行；需要同步退出码时执行 `molsysforge --foreground jobs resume receptor-a`。陈旧锁在重新启动时复用，活跃操作系统锁阻止重复启动；锁文件和日志保留。
 
 ## 离线验收与证据
 

@@ -3,7 +3,7 @@ import string
 import unittest
 from unittest.mock import patch
 
-from charmm_gui_cli.locales import i18n
+from molsysforge.locales import i18n
 
 
 class LanguageTests(unittest.TestCase):
@@ -15,7 +15,7 @@ class LanguageTests(unittest.TestCase):
             ({"LC_ALL": "C.UTF-8", "LANG": "zh_CN.UTF-8"}, "zh"),
             ({"LANGUAGE": "zh_CN:en"}, "zh"),
             ({"LC_ALL": "POSIX"}, "en"),
-            ({"CHARMM_GUI_CLI_LANG": "en", "LANG": "zh_CN.UTF-8"}, "en"),
+            ({"MOLSYSFORGE_LANG": "en", "LANG": "zh_CN.UTF-8"}, "en"),
             ({"LANG": "ja_JP.UTF-8"}, "en"),
             ({"LANGUAGE": "C:POSIX:zh-HK.UTF-8@variant"}, "zh"),
             ({"LC_ALL": "", "LC_MESSAGES": "ZH_tw@variant", "LANG": "en_US"}, "zh"),
@@ -27,7 +27,7 @@ class LanguageTests(unittest.TestCase):
                 self.assertEqual(i18n.detect_lang(), expected)
 
     def test_explicit_language_overrides_environment(self):
-        with patch.dict(os.environ, {"CHARMM_GUI_CLI_LANG": "en"}, clear=True):
+        with patch.dict(os.environ, {"MOLSYSFORGE_LANG": "en"}, clear=True):
             self.assertEqual(i18n.detect_lang("zh"), "zh")
 
     def test_language_is_cached_until_startup_reset(self):

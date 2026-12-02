@@ -12,7 +12,7 @@ Python 实现使用规范子包路径导入，不使用历史遗留的顶层别�
 - `presentation/`：进度标签、终端摘要、稳定的 JSON 摘要和经转义的报告。视图不导入 pipeline、远端请求或命令处理模块。
 - `locales/`：双语文案目录、语言选择和帮助文本。
 
-`_compat.MODULE_ALIASES` 是 `charmm_gui_cli.auth` 等历史 Python 导入的唯一登记处。小型兼容垫片只在被显式导入时查询它，返回与规范路径相同的模块对象；没有全局导入钩子。内部实现和回归测试的 mock 使用规范路径。现有顶层导入和历史后台 worker 模块入口仍可使用。
+`_compat.MODULE_ALIASES` 是 `molsysforge.auth` 等历史 Python 导入的唯一登记处。小型兼容垫片只在被显式导入时查询它，返回与规范路径相同的模块对象；没有全局导入钩子。内部实现和回归测试的 mock 使用规范路径。现有顶层导入和历史后台 worker 模块入口仍可使用。
 
 以前位于 `commands/` 的实现库现在位于 `pipeline.build_command`、`pipeline.updater`、`presentation.reporting` 和 `presentation.terminal_output`。任务管理、后台执行和交付编排使用 `pipeline.managed`、`pipeline.background` 和 `pipeline.delivery`；原来的 `store.managed/background/delivery` 模块是显式兼容垫片，不是内部依赖。集成方应使用规范路径或保留的顶层兼容导入。
 

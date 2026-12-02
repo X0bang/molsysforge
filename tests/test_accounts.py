@@ -16,9 +16,9 @@ import time
 import unittest
 from unittest.mock import patch
 
-from charmm_gui_cli.cli import main
-from charmm_gui_cli.store.accounts import mask_email
-from charmm_gui_cli.store.auth import (ToolError, account_identity, account_token_path, apply_account, bind_task_account,
+from molsysforge.cli import main
+from molsysforge.store.accounts import mask_email
+from molsysforge.store.auth import (ToolError, account_identity, account_token_path, apply_account, bind_task_account,
                                       current_account_path, default_token_path, load_token, read_current_account)
 import test_input_policy as fixtures
 
@@ -41,7 +41,7 @@ def save_account(name, subject="account-a", email="someone@example.org", lifetim
         {"version": 1, "cookies": [{"name": "PHPSESSID", "value": "x", "domain": "www.charmm-gui.org", "path": "/",
                                     "secure": True, "expires": None, "rest": {}}]}))
     # The same complete record that a real login writes (validated strictly).
-    from charmm_gui_cli.remote.sessions import _digest
+    from molsysforge.remote.sessions import _digest
     token.with_name("session.token.account.json").write_text(json.dumps(
         {"version": 1, "email": email, "credential_source": None, "credential_backend": None,
          "cookie_file": str(cookies), "generation": "g" * 32,
@@ -57,7 +57,7 @@ class Isolated(unittest.TestCase):
         self.addCleanup(stack.close)
         stack.enter_context(patch("pathlib.Path.home", return_value=self.home))
         environment = {key: value for key, value in os.environ.items()
-                       if key not in ("CHARMMGUI_TOKEN", "CHARMM_GUI_ACCOUNT", "CHARMM_GUI_PASSWORD_COMMAND")}
+                       if key not in ("MOLSYSFORGE_TOKEN", "MOLSYSFORGE_ACCOUNT", "MOLSYSFORGE_PASSWORD_COMMAND")}
         environment["XDG_DATA_HOME"] = str(self.root / "xdg")
         stack.enter_context(patch.dict("os.environ", environment, clear=True))
         stack.enter_context(patch("requests.Session.request", side_effect=AssertionError("No live network")))
@@ -75,7 +75,7 @@ class Isolated(unittest.TestCase):
 class AccountSelectionTests(Isolated):
     def test_named_accounts_live_under_the_config_directory(self):
         self.assertEqual(account_token_path("default"), default_token_path())
-        self.assertEqual(account_token_path("senior"), self.home / ".config/charmm-gui-cli/accounts/senior/session.token")
+        self.assertEqual(account_token_path("senior"), self.home / ".config/molsysforge/accounts/senior/session.token")
 
     def test_unsafe_names_are_refused(self):
         for name in ("", "../x", "a/b", ".hidden", "-x", "x" * 65, "a b", "é"):
@@ -86,7 +86,7 @@ class AccountSelectionTests(Isolated):
     def test_ambiguous_selections_are_refused(self):
         for values, environ, key in (({"account": "lab", "token_file": Path("x")}, {}, "account.with_token_file"),
                                      ({"account": "lab", "save_to": Path("x")}, {}, "account.with_save_to"),
-                                     ({}, {"CHARMM_GUI_ACCOUNT": "lab", "CHARMMGUI_TOKEN": jwt()}, "account.env_conflict")):
+                                     ({}, {"MOLSYSFORGE_ACCOUNT": "lab", "MOLSYSFORGE_TOKEN": jwt()}, "account.env_conflict")):
             with self.subTest(key=key), self.assertRaises(ToolError) as error:
                 apply_account(self.namespace(**values), environ)
             self.assertEqual(error.exception.key, key)
@@ -96,11 +96,11 @@ class AccountSelectionTests(Isolated):
         current_account_path().write_text("current\n")
         cases = (
             ({}, {}, "current", account_token_path("current")),                                   # account use
-            ({}, {"CHARMMGUI_TOKEN": jwt()}, None, None),                                         # env token beats it
-            ({}, {"CHARMM_GUI_ACCOUNT": "hpc"}, "hpc", account_token_path("hpc")),                 # env account beats it
-            ({"account": "lab"}, {"CHARMM_GUI_ACCOUNT": "hpc"}, "lab", account_token_path("lab")),  # option beats env
-            ({"account": "lab"}, {"CHARMMGUI_TOKEN": jwt()}, "lab", account_token_path("lab")),
-            ({"token_file": Path("t")}, {"CHARMM_GUI_ACCOUNT": "hpc"}, None, Path("t")),          # explicit file wins
+            ({}, {"MOLSYSFORGE_TOKEN": jwt()}, None, None),                                         # env token beats it
+            ({}, {"MOLSYSFORGE_ACCOUNT": "hpc"}, "hpc", account_token_path("hpc")),                 # env account beats it
+            ({"account": "lab"}, {"MOLSYSFORGE_ACCOUNT": "hpc"}, "lab", account_token_path("lab")),  # option beats env
+            ({"account": "lab"}, {"MOLSYSFORGE_TOKEN": jwt()}, "lab", account_token_path("lab")),
+            ({"token_file": Path("t")}, {"MOLSYSFORGE_ACCOUNT": "hpc"}, None, Path("t")),          # explicit file wins
             ({"account": "default"}, {}, "default", default_token_path()),                        # back to own account
         )
         for values, environ, name, token_file in cases:
@@ -131,7 +131,7 @@ class AccountSelectionTests(Isolated):
         with self.assertRaises(ToolError) as error:
             load_token(args.token_file)
         self.assertEqual(error.exception.key, "account.not_logged_in")
-        self.assertEqual(error.exception.next_step, "charmm-gui-cli account add senior")
+        self.assertEqual(error.exception.next_step, "molsysforge account add senior")
 
 
 class AccountCommandTests(Isolated):
@@ -142,7 +142,7 @@ class AccountCommandTests(Isolated):
             seen.update(token=Path(token_path), cookies=Path(cookie_path), remember=kwargs.get("save_password"))
             return {"web_authenticated": True, "reused_session": False}
 
-        with patch("charmm_gui_cli.remote.sessions.login_session", side_effect=fake_login), \
+        with patch("molsysforge.remote.sessions.login_session", side_effect=fake_login), \
                 patch("getpass.getpass", return_value="not-a-real-password"):
             code, output, errors = self.call("account", "add", "senior", "--email", "someone@example.org", "--remember", "--json")
         self.assertEqual(code, 0, errors)
@@ -267,7 +267,7 @@ class BuildAccountBindingTests(unittest.TestCase):
     def test_foreground_and_background_resume_refuse_another_account(self):
         for extra in (["--foreground"], []):
             with self.subTest(mode=extra or "background"), \
-                    patch("charmm_gui_cli.pipeline.background.subprocess.Popen") as spawn:
+                    patch("molsysforge.pipeline.background.subprocess.Popen") as spawn:
                 code, _, errors = self.fixture.call([*extra, "--account", "other", "build-resume", str(self.directory),
                                                      "--no-preview", "--json"])
                 self.assertEqual(code, 2, errors)

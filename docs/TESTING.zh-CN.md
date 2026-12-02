@@ -10,8 +10,8 @@
 
 ```bash
 python -m pip install '.[chem]'
-CHARMM_GUI_CLI_LANG=en python -m unittest discover -s tests -q
-CHARMM_GUI_CLI_LANG=zh python -m unittest discover -s tests -q
+MOLSYSFORGE_LANG=en python -m unittest discover -s tests -q
+MOLSYSFORGE_LANG=zh python -m unittest discover -s tests -q
 ```
 
 测试使用合成结构、模拟 HTTP 和独立临时目录，不要求真实账户，也不创建官网模型。发布包不含私有 test-dataset；依赖私有结构的测试明确 skip，而不是伪造通过。部分测试需要 pip/venv 等本地工具，安装依赖本身需要网络或完整的本地 wheelhouse。

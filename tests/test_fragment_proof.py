@@ -12,13 +12,13 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from charmm_gui_cli.chem.fragment_preparation import prepare_fragmented_lines
-from charmm_gui_cli.chem.fragment_proof import verify_fragment_artifact, verify_fragment_archive
-from charmm_gui_cli.chem.terminal_topology import read_terminal_topology, terminal_profile
-from charmm_gui_cli.locales.i18n import set_language
-from charmm_gui_cli.pipeline.build_config import validate_preparation
-from charmm_gui_cli.pipeline.full_build import _preparation_fields
-from charmm_gui_cli.store.auth import ToolError
+from molsysforge.chem.fragment_preparation import prepare_fragmented_lines
+from molsysforge.chem.fragment_proof import verify_fragment_artifact, verify_fragment_archive
+from molsysforge.chem.terminal_topology import read_terminal_topology, terminal_profile
+from molsysforge.locales.i18n import set_language
+from molsysforge.pipeline.build_config import validate_preparation
+from molsysforge.pipeline.full_build import _preparation_fields
+from molsysforge.store.auth import ToolError
 from tests.test_fragment_preparation import residue, ssbond
 from tests.test_pdb_boundaries import atom
 
@@ -477,7 +477,7 @@ class FragmentProofTests(unittest.TestCase):
 
     def test_changing_artifact_cannot_receive_a_stale_hash_receipt(self):
         files = self.model()
-        with patch("charmm_gui_cli.chem.fragment_proof._digest", side_effect=["a"*64]*3+["b"*64]*3):
+        with patch("molsysforge.chem.fragment_proof._digest", side_effect=["a"*64]*3+["b"*64]*3):
             self.refused(lambda: self.verify(files))
 
     def test_topology_read_is_bounded_before_parsing(self):
@@ -512,7 +512,7 @@ class FragmentProofTests(unittest.TestCase):
 
     def test_archive_read_permission_failure_is_localized_not_raw_oserror(self):
         with patch.object(Path, "is_file", return_value=True), \
-                patch("charmm_gui_cli.chem.fragment_proof._digest", side_effect=PermissionError("private details")):
+                patch("molsysforge.chem.fragment_proof._digest", side_effect=PermissionError("private details")):
             error = self.refused(lambda: verify_fragment_archive(self.root/"unreadable", self.preparation,
                 self.source, self.prepared, self.plan, self.receipt))
             self.assertNotIn("private details", error.localized())
@@ -531,7 +531,7 @@ class FragmentProofTests(unittest.TestCase):
                 path = root/"step1_pdbreader.psf"
                 path.write_text(path.read_text().replace("NH3 -0.300000", "NH3 -0.200000", 1))
             return result
-        with patch("charmm_gui_cli.chem.fragment_proof.verify_fragment_artifact", side_effect=check):
+        with patch("molsysforge.chem.fragment_proof.verify_fragment_artifact", side_effect=check):
             self.refused(lambda: verify_fragment_archive(root, self.preparation, self.source, self.prepared, self.plan, self.receipt))
 
     def test_archive_rejects_real_engine_files_and_mixed_model_roots(self):

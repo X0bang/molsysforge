@@ -45,7 +45,7 @@ class PackagingTests(unittest.TestCase):
         result = build_release.build(ROOT, self.directory / "release")
         with zipfile.ZipFile(result["wheel"]) as wheel:
             names = wheel.namelist()
-            self.assertTrue(all(name.startswith("charmm_gui_cli/") or ".dist-info/" in name for name in names))
+            self.assertTrue(all(name.startswith("molsysforge/") or ".dist-info/" in name for name in names))
             record_name = next(name for name in names if name.endswith("/RECORD"))
             rows = list(csv.reader(io.StringIO(wheel.read(record_name).decode())))
             self.assertEqual({row[0] for row in rows}, set(names))
@@ -83,7 +83,7 @@ class PackagingTests(unittest.TestCase):
                                   "--disable-pip-version-check", "--target", str(destination), result["wheel"]],
                                  capture_output=True, text=True)
         self.assertEqual(process.returncode, 0, process.stderr)
-        self.assertTrue((destination / "charmm_gui_cli" / "cli.py").is_file())
+        self.assertTrue((destination / "molsysforge" / "cli.py").is_file())
 
     def test_symlinked_release_input_is_rejected(self):
         source = self.directory / "source"
@@ -95,7 +95,7 @@ class PackagingTests(unittest.TestCase):
     def test_unknown_user_entrypoint_is_preserved(self):
         bin_dir = self.directory / "bin"
         bin_dir.mkdir()
-        entry = bin_dir / "charmm-gui-cli"
+        entry = bin_dir / "molsysforge"
         entry.write_text("user-owned command")
         with patch("install_user.importlib.util.find_spec", return_value=object()), self.assertRaisesRegex(RuntimeError, "unknown entry point"):
             install_user.install(ROOT, self.directory / "prefix", bin_dir)
@@ -115,7 +115,7 @@ class PackagingTests(unittest.TestCase):
     def test_owned_marker_required_before_updating_symlink(self):
         prefix = self.directory / "prefix"
         release = prefix / "releases" / "old"
-        target = release / "venv/bin/charmm-gui-cli"
+        target = release / "venv/bin/molsysforge"
         target.parent.mkdir(parents=True)
         target.write_text("old command")
         link = self.directory / "command"
@@ -130,13 +130,13 @@ class PackagingTests(unittest.TestCase):
     def test_failed_health_check_never_publishes_new_command(self):
         prefix = self.directory / "prefix"
         old_release = prefix / "releases/old"
-        target = old_release / "venv/bin/charmm-gui-cli"
+        target = old_release / "venv/bin/molsysforge"
         target.parent.mkdir(parents=True)
         target.write_text("old command")
         (old_release / "install.json").write_text(json.dumps({"installer": install_user.MARKER, "status": "ready"}))
         bin_dir = self.directory / "bin"
         bin_dir.mkdir()
-        link = bin_dir / "charmm-gui-cli"
+        link = bin_dir / "molsysforge"
         link.symlink_to(target)
         with patch("install_user.importlib.util.find_spec", return_value=object()), \
                 patch("install_user.venv.EnvBuilder"), patch("install_user.subprocess.run") as run:

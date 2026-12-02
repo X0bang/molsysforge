@@ -3,9 +3,9 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "charmm-gui-cli"
+name = "molsysforge"
 version = "0.8.11"
-description = "Experimental, resumable CHARMM-GUI membrane-protein/ligand API client"
+description = "Build CHARMM-GUI membrane protein-ligand systems from the command line"
 readme = "README.md"
 license = "GPL-3.0-only"
 license-files = ["LICENSE"]
@@ -17,7 +17,8 @@ chem = ["rdkit>=2024.3", "numpy>=1.23", "Pillow>=10", "meeko>=0.8,<0.9", "gemmi>
 auth = ["keyring>=25,<26"]
 
 [project.scripts]
-charmm-gui-cli = "charmm_gui_cli.cli:main"
+molsysforge = "molsysforge.cli:run"
+charmm-gui-cli = "molsysforge.cli:run"
 
 [tool.setuptools.packages.find]
-include = ["charmm_gui_cli*"]
+include = ["molsysforge*"]

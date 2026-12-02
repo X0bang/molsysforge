@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-from charmm_gui_cli.store.exclusive_move import move_exclusive
+from molsysforge.store.exclusive_move import move_exclusive
 
 
 class ExclusiveMoveTests(unittest.TestCase):

@@ -14,9 +14,9 @@ import time
 import unittest
 from unittest.mock import patch
 
-from charmm_gui_cli.store import locking
-from charmm_gui_cli.store.auth import ToolError
-from charmm_gui_cli.store.locking import index_lock, run_lock
+from molsysforge.store import locking
+from molsysforge.store.auth import ToolError
+from molsysforge.store.locking import index_lock, run_lock
 import test_input_policy as fixtures
 
 
@@ -71,7 +71,7 @@ class ConcurrentRegistrationTests(unittest.TestCase):
         self.addCleanup(self.fixture.doCleanups)
 
     def test_new_task_waits_while_another_command_holds_the_index(self):
-        from charmm_gui_cli.store import tasks
+        from molsysforge.store import tasks
         names = tasks._registry() / "names"
         names.mkdir(parents=True, exist_ok=True)
         ready = threading.Event()

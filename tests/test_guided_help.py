@@ -7,10 +7,10 @@ import re
 import unittest
 from unittest.mock import patch
 
-from charmm_gui_cli import cli
-from charmm_gui_cli.locales.i18n import set_language, t
-from charmm_gui_cli.presentation.arguments import COMMON_COMMANDS
-from charmm_gui_cli.pipeline.build_config import validate_preparation
+from molsysforge import cli
+from molsysforge.locales.i18n import set_language, t
+from molsysforge.presentation.arguments import COMMON_COMMANDS
+from molsysforge.pipeline.build_config import validate_preparation
 
 
 class GuidedHelpTests(unittest.TestCase):
@@ -36,7 +36,7 @@ class GuidedHelpTests(unittest.TestCase):
             self.assertEqual(choices, list(COMMON_COMMANDS))
             for command in ("login", "check --protein protein.pdb --ligand bound.sdf",
                             "jobs watch receptor-a", "jobs status receptor-a", "jobs resume receptor-a"):
-                self.assertIn("charmm-gui-cli " + command, output)
+                self.assertIn("molsysforge " + command, output)
             for old in ("--no-wait", "Do not build again", "不要重新 build", "web-upload", "build-resume"):
                 self.assertNotIn(old, output)
             self.assertIn("--help-all", output)
@@ -113,7 +113,7 @@ class GuidedHelpTests(unittest.TestCase):
                     self.assertFalse(output)
                     self.assertIn(typo, error)
                     self.assertIn(suggested, error)
-                    self.assertIn("charmm-gui-cli " + command, error)
+                    self.assertIn("molsysforge " + command, error)
                     self.assertNotIn("SECRET", error)
                     self.assertLessEqual(len(error.splitlines()), 3)
 

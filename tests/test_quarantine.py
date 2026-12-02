@@ -12,16 +12,16 @@ import time
 import unittest
 from unittest.mock import patch
 
-from charmm_gui_cli.cli import main
-from charmm_gui_cli.pipeline import cleanup, managed
-from charmm_gui_cli.store import quarantine as q, tasks
-from charmm_gui_cli.store.auth import ToolError, atomic_json
-from charmm_gui_cli.store.discovery import source_directory, task_id
-from charmm_gui_cli.store.exclusive_move import move_exclusive
-from charmm_gui_cli.store.lifecycle import forget, remember
-from charmm_gui_cli.store.paths import read_value
-from charmm_gui_cli.store.workers import claim
-from charmm_gui_cli.locales.i18n import set_language
+from molsysforge.cli import main
+from molsysforge.pipeline import cleanup, managed
+from molsysforge.store import quarantine as q, tasks
+from molsysforge.store.auth import ToolError, atomic_json
+from molsysforge.store.discovery import source_directory, task_id
+from molsysforge.store.exclusive_move import move_exclusive
+from molsysforge.store.lifecycle import forget, remember
+from molsysforge.store.paths import read_value
+from molsysforge.store.workers import claim
+from molsysforge.locales.i18n import set_language
 import test_single_directory as fixtures
 
 
@@ -35,7 +35,7 @@ class QuarantineTests(unittest.TestCase):
         self.addCleanup(self.stack.close)
         self.addCleanup(set_language)
         self.stack.enter_context(patch('pathlib.Path.cwd',return_value=self.base))
-        self.stack.enter_context(patch('charmm_gui_cli.store.tasks._registries',return_value=(self.base/'index',)))
+        self.stack.enter_context(patch('molsysforge.store.tasks._registries',return_value=(self.base/'index',)))
         self.stack.enter_context(patch('requests.Session.request',side_effect=AssertionError('No cleanup HTTP')))
         self.identifier=task_id(self.run)
 
@@ -195,15 +195,15 @@ class QuarantineTests(unittest.TestCase):
 import os,signal,sys
 from pathlib import Path
 from unittest.mock import patch
-from charmm_gui_cli.pipeline import cleanup
-from charmm_gui_cli.store.exclusive_move import move_exclusive
+from molsysforge.pipeline import cleanup
+from molsysforge.store.exclusive_move import move_exclusive
 base=Path(sys.argv[1]); marker=Path(sys.argv[2])
 def stop(source,destination):
     move_exclusive(source,destination)
     marker.touch()
     signal.pause()
-with patch('charmm_gui_cli.store.tasks._registry',return_value=base/'index'), \\
-     patch('charmm_gui_cli.store.tasks._registries',return_value=(base/'index',)), \\
+with patch('molsysforge.store.tasks._registry',return_value=base/'index'), \\
+     patch('molsysforge.store.tasks._registries',return_value=(base/'index',)), \\
      patch('pathlib.Path.cwd',return_value=base), \\
      patch('requests.Session.request',side_effect=AssertionError('No cleanup HTTP')), \\
      patch.object(cleanup,'move_exclusive',side_effect=stop):
@@ -266,8 +266,8 @@ with patch('charmm_gui_cli.store.tasks._registry',return_value=base/'index'), \\
         self.assertTrue(self.root.exists())
 
     def test_completed_batch_child_remains_validated_after_clean_and_restore(self):
-        from charmm_gui_cli.pipeline import batch, build_command
-        from charmm_gui_cli.store.discovery import relink
+        from molsysforge.pipeline import batch, build_command
+        from molsysforge.store.discovery import relink
         parent=self.base/'batch'
         child=parent/'jobs/first'
         child.parent.mkdir(parents=True)
@@ -293,12 +293,12 @@ with patch('charmm_gui_cli.store.tasks._registry',return_value=base/'index'), \\
         self.assertEqual(batch.status(parent)['jobs'][0]['state'],'validated')
 
     def test_running_batch_prevents_child_clean_without_creating_a_ledger(self):
-        from charmm_gui_cli.pipeline import batch
+        from molsysforge.pipeline import batch
         parent=self.base/'batch'
         child=parent/'jobs/first'
         child.parent.mkdir(parents=True)
         self.root.rename(child)
-        from charmm_gui_cli.store.discovery import relink
+        from molsysforge.store.discovery import relink
         relink('receptor-a',child)
         config={'source':str(self.base/'batch.yaml'),'jobs':[{'name':'first'}]}
         atomic_json(parent/'batch.json',{'version':1,'state':'running','last_start_unix':0,'config':config,
@@ -386,7 +386,7 @@ with patch('charmm_gui_cli.store.tasks._registry',return_value=base/'index'), \\
 
     @unittest.skipUnless(hasattr(os,'mkfifo'),'POSIX FIFO required')
     def test_special_receipts_are_rejected_without_blocking_normal_queries(self):
-        from charmm_gui_cli.store.lifecycle import _record
+        from molsysforge.store.lifecycle import _record
         q.ledger().mkdir()
         fifo=q.ledger()/('f'*32+'.json')
         os.mkfifo(fifo)

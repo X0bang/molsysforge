@@ -11,12 +11,26 @@ from unittest.mock import Mock, patch
 
 import requests
 
-from charmm_gui_cli.remote import http_retry
-from charmm_gui_cli.pipeline import managed
-from charmm_gui_cli.store.auth import atomic_json
-from charmm_gui_cli.pipeline import build_command
-from charmm_gui_cli.presentation.terminal_output import format_job_status
+from molsysforge.remote import http_retry
+from molsysforge.pipeline import managed
+from molsysforge.store.auth import atomic_json
+from molsysforge.pipeline import build_command
+from molsysforge.presentation.terminal_output import format_job_status
 from tests.test_recovery import response, token
+import os
+from unittest.mock import patch
+
+
+def setUpModule():
+    # Account slots and the task index live under XDG_DATA_HOME; keep them out
+    # of the developer's real data directory.
+    global _data_home
+    _data_home = patch.dict(os.environ, {"XDG_DATA_HOME": tempfile.mkdtemp(prefix="cgui-xdg-")})
+    _data_home.start()
+
+
+def tearDownModule():
+    _data_home.stop()
 
 
 class LongGetRetryTests(unittest.TestCase):
@@ -148,12 +162,12 @@ class LongGetRetryTests(unittest.TestCase):
 
         output = io.StringIO()
         with patch("requests.Session", return_value=self.session), \
-                patch("charmm_gui_cli.pipeline.build_command.load_token", return_value=(token(), "fixture")), \
-                patch("charmm_gui_cli.store.tasks._registry", return_value=root / "index"), \
-                patch("charmm_gui_cli.pipeline.full_build.advance", side_effect=advance), \
-                patch.dict("os.environ", {"CHARMM_GUI_GET_RETRY_SECONDS": "1200", "CHARMM_GUI_CLI_LANG": "en"}), \
+                patch("molsysforge.pipeline.build_command.load_token", return_value=(token(), "fixture")), \
+                patch("molsysforge.store.tasks._registry", return_value=root / "index"), \
+                patch("molsysforge.pipeline.full_build.advance", side_effect=advance), \
+                patch.dict("os.environ", {"MOLSYSFORGE_GET_RETRY_SECONDS": "1200", "MOLSYSFORGE_LANG": "en"}), \
                 redirect_stderr(output):
-            from charmm_gui_cli.locales.i18n import set_language
+            from molsysforge.locales.i18n import set_language
             set_language("en")
             result, code = build_command.execute(args)
         self.assertEqual(code, 0)

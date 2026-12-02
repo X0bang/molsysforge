@@ -4,8 +4,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from charmm_gui_cli.presentation.progress import ProgressReporter
-from charmm_gui_cli.store.run_logging import LogStream
+from molsysforge.presentation.progress import ProgressReporter
+from molsysforge.store.run_logging import LogStream
 
 
 class RunLoggingTests(unittest.TestCase):

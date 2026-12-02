@@ -1,8 +1,8 @@
-# Benchmark：charmm-gui-cli 与 CHARMM-GUI 网页端手动构建的对比
+# Benchmark：molsysforge 与 CHARMM-GUI 网页端手动构建的对比
 
 [English](README.md) | **简体中文**
 
-本 benchmark 以相同的蛋白坐标和配体输入，比较 charmm-gui-cli 构建的膜体系与 CHARMM-GUI 网页端手动构建的参考体系。共包含 8 个 CLI 体系和 5 个网页参考体系，构建于 2026 年 12 月 1 日。文中数值均取自 [`results/summary.json`](results/summary.json)。
+本 benchmark 以相同的蛋白坐标和配体输入，比较 molsysforge 构建的膜体系与 CHARMM-GUI 网页端手动构建的参考体系。共包含 8 个 CLI 体系和 5 个网页参考体系，构建于 2026 年 12 月 1 日。文中数值均取自 [`results/summary.json`](results/summary.json)。
 
 ## 设计
 

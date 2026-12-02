@@ -1,6 +1,6 @@
 """Moved task regression tests retain evidence and never replay unknown POSTs."""
 
-import charmm_gui_cli.store.tasks as _task_store
+import molsysforge.store.tasks as _task_store
 
 from contextlib import ExitStack, redirect_stdout, redirect_stderr
 import io
@@ -10,13 +10,13 @@ import shutil
 import unittest
 from unittest.mock import Mock, patch
 
-from charmm_gui_cli.pipeline import managed, delivery
-from charmm_gui_cli.store.auth import ToolError, atomic_json, atomic_write
-from charmm_gui_cli.store.paths import read_value, encode, decode
-from charmm_gui_cli.store.discovery import relink
-from charmm_gui_cli.cli import main
-from charmm_gui_cli.pipeline import full_build, sweep
-from charmm_gui_cli.remote.api import SubmissionUnknown
+from molsysforge.pipeline import managed, delivery
+from molsysforge.store.auth import ToolError, atomic_json, atomic_write
+from molsysforge.store.paths import read_value, encode, decode
+from molsysforge.store.discovery import relink
+from molsysforge.cli import main
+from molsysforge.pipeline import full_build, sweep
+from molsysforge.remote.api import SubmissionUnknown
 from tests import test_single_directory as single, test_precheck as precheck
 from tests import test_sweep as fixtures
 
@@ -32,7 +32,7 @@ class PortableTaskTests(unittest.TestCase):
         self.addCleanup(self.stack.close)
         self.stack.enter_context(patch("pathlib.Path.cwd", return_value=self.base))
         self.stack.enter_context(patch("requests.Session.request", side_effect=AssertionError("No live network")))
-        self.stack.enter_context(patch("charmm_gui_cli.store.tasks._registries", return_value=(self.base / "index",)))
+        self.stack.enter_context(patch("molsysforge.store.tasks._registries", return_value=(self.base / "index",)))
 
     def portable(self):
         atomic_json(self.run / "path-mode.json", {"version": 1})
@@ -153,7 +153,7 @@ class PortableTaskTests(unittest.TestCase):
 
     def test_relink_refuses_a_worker_with_a_real_held_lock(self):
         import os
-        from charmm_gui_cli.store.workers import claim
+        from molsysforge.store.workers import claim
         self.portable()
         self.move()
         record = (self.base / "index/names/receptor-a.json").read_bytes()
@@ -167,15 +167,15 @@ class PortableTaskTests(unittest.TestCase):
         self.assertEqual(record, (self.base / "index/names/receptor-a.json").read_bytes())
 
     def test_discovery_does_not_choose_after_unreadable_or_incomplete_search(self):
-        from charmm_gui_cli.store.discovery import discover
+        from molsysforge.store.discovery import discover
         record = {"name": "receptor-a", "directory": str(self.run), "task_id": "f" * 32}
         def unreadable(path, *, followlinks, onerror):
             onerror(PermissionError(13, "permission denied", "/fixture/unreadable"))
-        with patch("charmm_gui_cli.store.discovery.os.walk", side_effect=unreadable), self.assertRaises(ToolError) as caught:
+        with patch("molsysforge.store.discovery.os.walk", side_effect=unreadable), self.assertRaises(ToolError) as caught:
             discover(record)
         self.assertEqual(caught.exception.key, "jobs.discovery_unreadable")
         self.assertIn("jobs relink receptor-a", caught.exception.next_step)
-        with patch("charmm_gui_cli.store.discovery.os.walk", return_value=((self.base / str(i), [], []) for i in range(10001))), self.assertRaises(ToolError) as caught:
+        with patch("molsysforge.store.discovery.os.walk", return_value=((self.base / str(i), [], []) for i in range(10001))), self.assertRaises(ToolError) as caught:
             discover(record)
         self.assertEqual(caught.exception.key, "jobs.discovery_limit")
 
@@ -265,8 +265,8 @@ class PreparedPortableTests(unittest.TestCase):
         self.base = self.fixture.root
         self.stack = ExitStack()
         self.addCleanup(self.stack.close)
-        self.stack.enter_context(patch("charmm_gui_cli.store.tasks._registry", return_value=self.base / "index"))
-        self.stack.enter_context(patch("charmm_gui_cli.store.tasks._registries", return_value=(self.base / "index",)))
+        self.stack.enter_context(patch("molsysforge.store.tasks._registry", return_value=self.base / "index"))
+        self.stack.enter_context(patch("molsysforge.store.tasks._registries", return_value=(self.base / "index",)))
         self.stack.enter_context(patch("pathlib.Path.cwd", return_value=self.base))
 
     def test_real_cli_dryrun_moved_then_upload_uses_new_local_inputs(self):
@@ -339,7 +339,7 @@ class PreparedPortableTests(unittest.TestCase):
         self._bound_preparation_relocation(quarantine=True)
 
     def _bound_preparation_relocation(self, *, quarantine=False):
-        from charmm_gui_cli.remote.web import soup_for, form_data, modeling_target
+        from molsysforge.remote.web import soup_for, form_data, modeling_target
         runs = {}
         for name in ("source", "child"):
             runs[name] = managed.create_managed_build(protein=self.fixture.protein, ligand=self.fixture.ligand,
@@ -371,7 +371,7 @@ class PreparedPortableTests(unittest.TestCase):
         applied = read_value(child / "full-run.json")["applied_terminals"]
         self.assertEqual(applied["terminal[PROA][first]"], "NTER")
         if quarantine:
-            from charmm_gui_cli.pipeline.cleanup import clean
+            from molsysforge.pipeline.cleanup import clean
             # The synthetic membrane job is terminal, while its verified
             # preparation source remains reusable. Active builds stay guarded.
             for path in (source / 'full-run.json', source / 'bilayer/run.json'):

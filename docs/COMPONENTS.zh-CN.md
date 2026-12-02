@@ -3,8 +3,8 @@
 [English](COMPONENTS.md) | **中文**
 
 ```bash
-charmm-gui-cli check --complex bound.pdb --components components.yaml
-charmm-gui-cli build --complex bound.pdb --components components.yaml --name complex-a
+molsysforge check --complex bound.pdb --components components.yaml
+molsysforge build --complex bound.pdb --components components.yaml --name complex-a
 ```
 
 配置见 [示例](../examples/components.yaml)。按 `resname`、`chain`、`resid` 精确选择实例；必要时增加 `icode`、`segment`。远端组名限定 1–3 个大写字母/数字、以字母开头，各组名必须不同。每组提供可靠 V2000 单分子 SDF，原子名称必须与 PDB 唯一对应，坐标以复合物为准，重原子不移动。SDF 缺少原子名映射、元素/电荷/图不匹配、未登记的 HETATM、跨组件 CONECT 或 LINK 都会阻断，不按距离猜键级、不做分子对接。

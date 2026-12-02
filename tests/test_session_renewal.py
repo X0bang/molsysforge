@@ -17,11 +17,11 @@ from unittest.mock import Mock, patch
 
 import requests
 
-from charmm_gui_cli.cli import main
-from charmm_gui_cli.remote import sessions
-from charmm_gui_cli.remote.api import Client, AuthError, SubmissionUnknown
-from charmm_gui_cli.remote.web import WebClient
-from charmm_gui_cli.store.auth import ToolError, atomic_write
+from molsysforge.cli import main
+from molsysforge.remote import sessions
+from molsysforge.remote.api import Client, AuthError, SubmissionUnknown
+from molsysforge.remote.web import WebClient
+from molsysforge.store.auth import ToolError, atomic_write
 
 
 def jwt(expiry, label="old"):
@@ -113,7 +113,7 @@ class SessionRenewalTests(unittest.TestCase):
     def test_cli_headless_password_command_and_command_not_stored(self):
         self.login_mocks()
         command = shlex.join([sys.executable, "-c", f"print({self.password!r})"])
-        with patch.dict(os.environ, {"CHARMM_GUI_PASSWORD_COMMAND": command}), patch("getpass.getpass") as prompt:
+        with patch.dict(os.environ, {"MOLSYSFORGE_PASSWORD_COMMAND": command}), patch("getpass.getpass") as prompt:
             code, output, error = self.call(["login", "--email", self.email, "--save-to", str(self.token), "--json"])
         self.assertEqual(code, 0, error)
         prompt.assert_not_called()
@@ -139,6 +139,23 @@ class SessionRenewalTests(unittest.TestCase):
         self.assertNotIn(self.password, error.getvalue())
         self.assertEqual(self.token.read_text().strip(), self.new)
         self.assertIn("fixture-new-cookie", self.cookies.read_text())
+
+    def test_password_remembered_before_rename_is_found_and_copied(self):
+        manager = self.profile()
+        legacy = sessions._legacy_service(self.token)
+        self.assertTrue(legacy.startswith("charmm-gui-cli/"))
+        self.vault.passwords = {(legacy, self.email): self.password}
+        api_login, _ = self.login_mocks()
+        client = Client(self.old)
+        sessions.bind(client, str(self.token), self.cookies, manager)
+        response = Mock(status_code=200)
+        response.json.return_value = {"jobid": "123", "status": "done"}
+        client.session.request = Mock(return_value=response)
+        with redirect_stderr(io.StringIO()):
+            self.assertEqual(client.status("123")["status"], "done")
+        api_login.assert_called_once_with(self.email, self.password)
+        self.assertEqual(self.vault.get_password(sessions._service(self.token), self.email), self.password)
+        self.assertEqual(self.vault.get_password(legacy, self.email), self.password)
 
     def test_http_401_get_can_refresh_once_but_403_cannot(self):
         for code in (401, 403):
@@ -269,7 +286,7 @@ class SessionRenewalTests(unittest.TestCase):
             web.validate_auth()
             self.assertEqual(web.session.cookies.get("sid"), "fixture-new-cookie")
             return {"state": "bilayer_submitted", "source_job_id": "123", "build_job_id": "456"}
-        with patch("charmm_gui_cli.pipeline.full_build.advance", side_effect=advance):
+        with patch("molsysforge.pipeline.full_build.advance", side_effect=advance):
             code, output, error = self.call(["--foreground", "--token-file", str(self.token), "build", "--protein", str(fixture.protein),
                 "--ligand", str(fixture.ligand), "--out", str(self.root / "foreground-task"), "--hydrogens", "preserve", "--no-grompp", "--no-preview", "--json"])
         self.assertEqual(code, 0, error)
@@ -307,7 +324,7 @@ class SessionRenewalTests(unittest.TestCase):
             manager.token(self.old)
         self.assertEqual(error.exception.key, "session.not_configured")
         login.assert_not_called()
-        env = sessions.SessionManager("CHARMMGUI_TOKEN")
+        env = sessions.SessionManager("MOLSYSFORGE_TOKEN")
         self.assertIsNone(env.profile)
         self.assertEqual(env.token(self.old), self.old)
 
@@ -332,7 +349,7 @@ class SessionRenewalTests(unittest.TestCase):
     def test_password_command_bounds_output_and_hides_failure_stdout_and_stderr(self):
         for body in (f"import sys; print({self.password!r}); sys.exit(1)", "print('x'*5000)", "print('a\\nb')"):
             command = shlex.join([sys.executable, "-c", body])
-            with patch.dict(os.environ, {"CHARMM_GUI_PASSWORD_COMMAND": command}), self.assertRaises(ToolError) as error:
+            with patch.dict(os.environ, {"MOLSYSFORGE_PASSWORD_COMMAND": command}), self.assertRaises(ToolError) as error:
                 sessions.command_password()
             self.assertEqual(error.exception.key, "session.command")
             self.assertNotIn(self.password, error.exception.localized())
@@ -362,7 +379,7 @@ class SessionRenewalTests(unittest.TestCase):
         task = self.root / "existing-task"
         task.mkdir()
         (task / "run.log").write_text("retained")
-        with patch.dict(os.environ, {"CHARMMGUI_TOKEN": self.new}):
+        with patch.dict(os.environ, {"MOLSYSFORGE_TOKEN": self.new}):
             code, output, error = self.call(["--token-file", str(self.token), "logout", "--json"])
         self.assertEqual(code, 0, error)
         report = json.loads(output)
@@ -408,7 +425,7 @@ class SessionRenewalTests(unittest.TestCase):
 
     def test_command_timeout_terminates_only_the_credential_helper(self):
         command = shlex.join([sys.executable, "-c", "import time; time.sleep(120)"])
-        with patch.dict(os.environ, {"CHARMM_GUI_PASSWORD_COMMAND": command}), \
+        with patch.dict(os.environ, {"MOLSYSFORGE_PASSWORD_COMMAND": command}), \
                 patch.object(sessions.time, "monotonic", side_effect=[0., 31.]), self.assertRaises(ToolError) as error:
             sessions.command_password()
         self.assertEqual(error.exception.key, "session.command")

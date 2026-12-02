@@ -5,9 +5,9 @@ import re
 import unittest
 from unittest.mock import patch
 
-from charmm_gui_cli import cli
-from charmm_gui_cli.locales import i18n
-from charmm_gui_cli.presentation import progress, reporting
+from molsysforge import cli
+from molsysforge.locales import i18n
+from molsysforge.presentation import progress, reporting
 
 
 class LocalizedHelpTests(unittest.TestCase):
@@ -37,7 +37,7 @@ class LocalizedHelpTests(unittest.TestCase):
             self.assertIn("--json", text)
 
     def test_explicit_help_language_precedes_environment(self):
-        with patch.dict(os.environ, {"CHARMM_GUI_CLI_LANG": "zh"}, clear=True):
+        with patch.dict(os.environ, {"MOLSYSFORGE_LANG": "zh"}, clear=True):
             self.assertIn("Quick start", self.help([], "en"))
 
     def test_invalid_arguments_do_not_echo_secrets(self):

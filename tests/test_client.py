@@ -14,14 +14,14 @@ from unittest.mock import Mock, patch
 
 import requests
 
-from charmm_gui_cli.remote.api import API_BASE, AuthError, Client, SubmissionUnknown
-from charmm_gui_cli.pipeline.artifacts import inspect_archive
-from charmm_gui_cli.store.auth import ToolError, atomic_write, load_token, normalize_token, token_info
-from charmm_gui_cli.cli import main
-from charmm_gui_cli.pipeline.config import load_config, plan, payload_for
-from charmm_gui_cli.store.configuration import validate_config
-from charmm_gui_cli.pipeline import workflow
-from charmm_gui_cli.chem.structure import analyze_pdb
+from molsysforge.remote.api import API_BASE, AuthError, Client, SubmissionUnknown
+from molsysforge.pipeline.artifacts import inspect_archive
+from molsysforge.store.auth import ToolError, atomic_write, load_token, normalize_token, token_info
+from molsysforge.cli import main
+from molsysforge.pipeline.config import load_config, plan, payload_for
+from molsysforge.store.configuration import validate_config
+from molsysforge.pipeline import workflow
+from molsysforge.chem.structure import analyze_pdb
 
 
 def token(exp=None):
@@ -85,7 +85,7 @@ class AuthTests(TemporaryTest):
     def test_explicit_file_beats_environment(self):
         value = token()
         atomic_write(self.root / "official.token", value)
-        with patch.dict(os.environ, {"CHARMMGUI_TOKEN": "wrong"}):
+        with patch.dict(os.environ, {"MOLSYSFORGE_TOKEN": "wrong"}):
             self.assertEqual(load_token(self.root / "official.token")[0], value)
         self.assertEqual(stat.S_IMODE((self.root / "official.token").stat().st_mode), 0o600)
 

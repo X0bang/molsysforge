@@ -35,14 +35,14 @@ To explicitly accept backbone separation, write `split_chain_breaks: true` in `i
 
 ```bash
 # Expand and prepare all inputs without credentials or remote requests
-charmm-gui-cli sweep sweep.yaml --out runs/scan-a --dry-run
+molsysforge sweep sweep.yaml --out runs/scan-a --dry-run
 
 # After login, advance the original sweep; scheduling limits follow batch
-charmm-gui-cli login
-charmm-gui-cli sweep-resume runs/scan-a --max-active 2 --submit-interval 30
+molsysforge login
+molsysforge sweep-resume runs/scan-a --max-active 2 --submit-interval 30
 
 # Underlying batch and per-item results
-charmm-gui-cli sweep-status runs/scan-a
+molsysforge sweep-status runs/scan-a
 ```
 
 The sweep directory keeps `sweep.json`, `expanded-batch.json` and `batch/`. By default all local prechecks complete first; for each preprocessing identity, one source task that has not failed is selected, and other items wait for it to finish preprocessing before binding its source ID. Limits cover the whole remote lifecycle; binding a shared source ID does not itself mean that the child system has been submitted. A child item that has started uploading or already has a submission intent is never rebound.

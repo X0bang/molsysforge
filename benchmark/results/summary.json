@@ -2,7 +2,7 @@
  "schema_version": 1,
  "generated": "2026-12-01",
  "system": "one membrane protein-ligand complex (wild type and three variants), 40-carbon polyene ligand, POPE:POPG 7:3 bilayer, KCl 0.15 M",
- "comparison": "systems built by charmm-gui-cli vs systems built by hand on the CHARMM-GUI website from the same inputs",
+ "comparison": "systems built by molsysforge vs systems built by hand on the CHARMM-GUI website from the same inputs",
  "decision_rule": {
   "tolerance": "tol = max(floor, 3 * replicate_noise), replicate_noise = max(|ref-wt-a - ref-wt-b|, |cli-wt-1 - cli-wt-2|) for the same metric",
   "pass": "a CLI-vs-web pair passes a metric when |difference| <= tol; relative metrics use |a-b|/mean(a,b)",

@@ -12,14 +12,14 @@ from unittest.mock import patch
 
 import yaml
 
-from charmm_gui_cli.cli import main
-from charmm_gui_cli.locales.i18n import set_language
-from charmm_gui_cli.pipeline.build_config import load_build_config, validate_preparation
-from charmm_gui_cli.store.auth import ToolError, atomic_json
-from charmm_gui_cli.store.configuration import bind_config_error
-from charmm_gui_cli.store.diagnostics import filesystem_error
-from charmm_gui_cli.store.local_build import local_initialization
-from charmm_gui_cli.store.tasks import _read_json
+from molsysforge.cli import main
+from molsysforge.locales.i18n import set_language
+from molsysforge.pipeline.build_config import load_build_config, validate_preparation
+from molsysforge.store.auth import ToolError, atomic_json
+from molsysforge.store.configuration import bind_config_error
+from molsysforge.store.diagnostics import filesystem_error
+from molsysforge.store.local_build import local_initialization
+from molsysforge.store.tasks import _read_json
 import test_input_policy as fixtures
 
 
@@ -65,9 +65,9 @@ class ActionableErrorTests(unittest.TestCase):
                     self.assertEqual(code, 2, error)
                     self.assertIn(expected, error)
                     self.assertIn(str(self.config), error)
-                    self.assertIn(shlex.join(["charmm-gui-cli", "build", str(self.config), "--dry-run"]), error)
+                    self.assertIn(shlex.join(["molsysforge", "build", str(self.config), "--dry-run"]), error)
                     self.assertNotIn("VALUE_SECRET", error)
-                    self.assertNotIn("charmm-gui-cli -h", error)
+                    self.assertNotIn("molsysforge -h", error)
                     self.assertFalse(out.exists())
 
     def test_yaml_parser_and_duplicate_key_errors_never_echo_values(self):
@@ -121,7 +121,7 @@ class ActionableErrorTests(unittest.TestCase):
         set_language("en")
         bind_config_error(raised.exception, self.config)
         command = shlex.split(raised.exception.next_step.split("check locally: ", 1)[1])
-        self.assertEqual(command[:2], ["charmm-gui-cli", "build"])
+        self.assertEqual(command[:2], ["molsysforge", "build"])
         self.write()
         code, output, error = self.call(command[1:] + ["--out", str(self.root / "corrected")])
         self.assertEqual(code, 0, error)
@@ -149,14 +149,14 @@ class ActionableErrorTests(unittest.TestCase):
         self.write({"version": 1, "unknown": "VALUE_SECRET"})
         code, _, error = self.call(["plan", str(self.config)])
         self.assertEqual(code, 2)
-        self.assertIn(shlex.join(["charmm-gui-cli", "plan", str(self.config)]), error)
+        self.assertIn(shlex.join(["molsysforge", "plan", str(self.config)]), error)
         self.assertNotIn("--dry-run", error)
         self.assertNotIn("VALUE_SECRET", error)
         self.write()
         code, _, error = self.call(["build", str(self.config), "--protein", "VALUE_SECRET", "--dry-run"])
         self.assertEqual(code, 2)
         self.assertIn("不能混用", error)
-        self.assertIn(shlex.join(["charmm-gui-cli", "build", str(self.config), "--dry-run"]), error)
+        self.assertIn(shlex.join(["molsysforge", "build", str(self.config), "--dry-run"]), error)
         self.assertNotIn("VALUE_SECRET", error)
 
     def test_missing_inputs_and_files_have_localized_non_looping_routes(self):
@@ -195,15 +195,15 @@ class ActionableErrorTests(unittest.TestCase):
     def test_filesystem_errno_path_and_privacy_in_cli_and_saved_check(self):
         for number, zh in ((errno.EACCES, "没有权限"), (errno.EROFS, "只读"), (errno.ENOSPC, "空间不足")):
             exception = OSError(number, "BODY_SECRET", str(self.protein))
-            with patch("charmm_gui_cli.cli.dispatch", side_effect=exception):
+            with patch("molsysforge.cli.dispatch", side_effect=exception):
                 code, _, error = self.call(["doctor"])
             self.assertEqual(code, 2)
             self.assertIn(zh, error)
             self.assertIn(str(self.protein), error)
             self.assertNotIn("BODY_SECRET", error)
-            self.assertNotIn("charmm-gui-cli -h", error)
+            self.assertNotIn("molsysforge -h", error)
         out = self.root / "unreadable-check"
-        with patch("charmm_gui_cli.chem.precheck._file_evidence", side_effect=PermissionError(errno.EACCES, "BODY_SECRET", str(self.protein))):
+        with patch("molsysforge.chem.precheck._file_evidence", side_effect=PermissionError(errno.EACCES, "BODY_SECRET", str(self.protein))):
             code, output, _ = self.call(["check", "--protein", str(self.protein), "--ligand", str(self.ligand), "--out", str(out)], tty=True)
         self.assertEqual(code, 2)
         self.assertIn("没有权限", output)
@@ -235,8 +235,8 @@ class ActionableErrorTests(unittest.TestCase):
     def test_filesystem_build_error_is_logged_and_saved_without_exception_text(self):
         from argparse import Namespace
         import sys
-        from charmm_gui_cli.pipeline import build_command
-        from charmm_gui_cli.store.run_logging import LogStream
+        from molsysforge.pipeline import build_command
+        from molsysforge.store.run_logging import LogStream
         run = self.root / "logged-task/.charmm-gui"
         run.mkdir(parents=True)
         atomic_json(run / "full-run.json", {"schema_version": 2, "state": "inputs_ready"})
@@ -281,7 +281,7 @@ class ActionableErrorTests(unittest.TestCase):
             code, _, error = self.call(["jobs", "status", "unrecorded-job"], language=language)
             self.assertEqual(code, 2)
             self.assertIn(expected, error)
-            self.assertIn("charmm-gui-cli jobs list", error)
+            self.assertIn("molsysforge jobs list", error)
         path = self.root / "full-run.json"
         for contents, key in (("invalid BODY_SECRET", "jobs.metadata"), ("[]", "jobs.metadata_type")):
             path.write_text(contents)
@@ -295,7 +295,7 @@ class ActionableErrorTests(unittest.TestCase):
 
     def test_config_context_cannot_change_unknown_submission_recovery(self):
         error = ToolError("Uncertain POST", key="config.fields", params={"name": "x", "allowed": "y"},
-                          category="submission_unknown", next_step="charmm-gui-cli jobs reconcile real-job")
+                          category="submission_unknown", next_step="molsysforge jobs reconcile real-job")
         old = copy.deepcopy(error.as_dict())
         bind_config_error(error, self.config)
         self.assertEqual(error.as_dict(), old)

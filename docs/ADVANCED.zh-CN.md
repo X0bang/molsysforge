@@ -15,8 +15,8 @@
 可直接输入 [Meeko](https://meeko.readthedocs.io/en/develop/export_usage.html) 保留了 `REMARK SMILES`、`REMARK SMILES IDX` 和已有氢的 `REMARK H PARENT` 的配体 PDBQT：
 
 ```bash
-charmm-gui-cli check --protein protein.pdb --ligand docked.pdbqt --ligand-pose 2
-charmm-gui-cli build --protein protein.pdb --ligand docked.pdbqt --ligand-pose 2 --name receptor-a
+molsysforge check --protein protein.pdb --ligand docked.pdbqt --ligand-pose 2
+molsysforge build --protein protein.pdb --ligand docked.pdbqt --ligand-pose 2 --name receptor-a
 ```
 
 只有一个姿势时不必写 `--ligand-pose`；多个 MODEL 必须明确选择，分数只用于展示。原文件、原有氢和重原子的坐标不改。转换临时恢复出的缺失氢不会直接写入结果；最终由 `--hydrogens preserve/add_missing` 决定是否按已定义价态补氢。电荷和手性/E/Z 来自 SMILES，不从部分电荷、距离或对接分数推断。显式声明通过带原子索引的 SDF 化学定义保存在中间文件中，并在再次读取和补氢时验证。
@@ -42,7 +42,7 @@ charmm-gui-cli build --protein protein.pdb --ligand docked.pdbqt --ligand-pose 2
 原 0.5.2 发布源码包不含后来新增的模板；只安装了程序或使用该源码包的用户，可单独下载。以下命令在自己的项目目录执行，先确认没有同名配置，避免覆盖：
 
 ```bash
-curl -fL https://raw.githubusercontent.com/X0bang/charmm-gui-cli/main/examples/default-build.yaml \
+curl -fL https://raw.githubusercontent.com/X0bang/molsysforge/main/examples/default-build.yaml \
   -o system.yaml
 ```
 
@@ -99,8 +99,8 @@ input_options:
 默认拒绝相邻残基 C–N 距离超过 2.0 Å 的主链断裂，即使残基编号连续。若确实要把这些位置当作独立片段，可明确选择实验性入口：
 
 ```bash
-charmm-gui-cli check --protein protein.pdb --ligand bound-ligand.sdf --split-chain-breaks
-charmm-gui-cli build --protein protein.pdb --ligand bound-ligand.sdf --split-chain-breaks --name fragments-a
+molsysforge check --protein protein.pdb --ligand bound-ligand.sdf --split-chain-breaks
+molsysforge build --protein protein.pdb --ligand bound-ligand.sdf --split-chain-breaks --name fragments-a
 ```
 
 YAML 写法如下；不要同时传直接输入开关和 build 配置文件：
@@ -161,11 +161,11 @@ CYX 只在 SG–SG 距离 1.8–2.3 Å 且配对唯一时记录 DISU 候选；�
 
 ```bash
 # 只做本地准备和检查，不登录、不上传
-charmm-gui-cli --lang zh build system.yaml --name receptor-a --dry-run
+molsysforge --lang zh build system.yaml --name receptor-a --dry-run
 
 # 上一步成功后登录，然后继续同一任务
-charmm-gui-cli login
-charmm-gui-cli --lang zh jobs resume receptor-a
+molsysforge login
+molsysforge --lang zh jobs resume receptor-a
 ```
 
 `--dry-run` 会创建并保存任务，不只是查看参数。恢复时使用任务保存的配置，不会重新读取后来修改的原 YAML。若要测试另一组参数，先编辑配置，再以新任务名（例如 `receptor-b`）创建任务；不要删除或手改中间文件，也不要在已提交任务上强行换参数。
@@ -173,20 +173,20 @@ charmm-gui-cli --lang zh jobs resume receptor-a
 不需要分步检查时，登录后直接执行：
 
 ```bash
-charmm-gui-cli login
-charmm-gui-cli --lang zh build system.yaml --name receptor-a
+molsysforge login
+molsysforge --lang zh build system.yaml --name receptor-a
 ```
 
-这两种启动方式二选一。已创建 `receptor-a` 时使用 resume。默认由后台进程等待、下载并验收，终端立即返回启动信息；`jobs watch receptor-a` 跟踪日志。脚本或 Slurm 使用 `charmm-gui-cli --foreground build ...` 等待最终退出码。保留的兼容选项 `--wait/--no-wait` 不再出现在常用帮助中：`--no-wait` 只推进一轮，之后需恢复，不能代替后台运行。`batch/sweep` 的队列调度仍在前台，可 Ctrl-C 后用相应的 `batch-resume/sweep-resume` 继续。
+这两种启动方式二选一。已创建 `receptor-a` 时使用 resume。默认由后台进程等待、下载并验收，终端立即返回启动信息；`jobs watch receptor-a` 跟踪日志。脚本或 Slurm 使用 `molsysforge --foreground build ...` 等待最终退出码。保留的兼容选项 `--wait/--no-wait` 不再出现在常用帮助中：`--no-wait` 只推进一轮，之后需恢复，不能代替后台运行。`batch/sweep` 的队列调度仍在前台，可 Ctrl-C 后用相应的 `batch-resume/sweep-resume` 继续。
 
 ### 4. 查看进度、结果和中断恢复
 
 ```bash
-charmm-gui-cli jobs status receptor-a
-charmm-gui-cli jobs watch receptor-a
-charmm-gui-cli jobs resume receptor-a
-charmm-gui-cli jobs report receptor-a --format text
-charmm-gui-cli jobs report receptor-a --format html --out receptor-a.html
+molsysforge jobs status receptor-a
+molsysforge jobs watch receptor-a
+molsysforge jobs resume receptor-a
+molsysforge jobs report receptor-a --format text
+molsysforge jobs report receptor-a --format html --out receptor-a.html
 ```
 
 HTML 输出文件需尚未存在。网络中断或 Ctrl-C 后恢复原任务，不重新 build；提示提交结果不明时先核对远端任务，不盲目重发。`validated` 才表示自动验收完成；官网 Done 不代表已经下载、验收、平衡或适合生产模拟。
@@ -208,7 +208,7 @@ HTML 输出文件需尚未存在。网络中断或 Ctrl-C 后恢复原任务，�
 默认 `login` 只保存 token 和 Cookie，不保存密码。需要后台任务、batch 或 sweep 到期后自动继续时，先明确启用其中一种方式：
 
 ```bash
-charmm-gui-cli login --remember
+molsysforge login --remember
 ```
 
 密码保存在系统凭据库，接受内置 macOS 钥匙串、Linux Secret Service/KWallet 等系统后端，不回落到明文或自行加密的文件。系统凭据库须可用且已解锁；完整安装器包含 `auth` 依赖，从源码仅用 pip 安装时可执行 `python -m pip install '.[auth]'`。后端和接口说明见 [keyring 官方文档](https://keyring.readthedocs.io/en/latest/)。
@@ -216,40 +216,40 @@ charmm-gui-cli login --remember
 无图形界面或系统凭据库不可用时，可用自己的可信秘密管理器命令：
 
 ```bash
-export CHARMM_GUI_PASSWORD_COMMAND='/absolute/path/to/password-helper'
-charmm-gui-cli login --email your-email@example.org
+export MOLSYSFORGE_PASSWORD_COMMAND='/absolute/path/to/password-helper'
+molsysforge login --email your-email@example.org
 ```
 
 命令应只向 stdout 返回单行 UTF-8 密码，退出码为 0；最多 4096 字节，超时 30 秒。不经过隐式 shell，不提供交互 stdin，也不记录命令、stdout 或 stderr；不要在命令参数中硬编码密码。需要管道时，在自己受控的辅助脚本中实现。环境变量须在 worker/Slurm 的实际环境中保留；辅助命令本身由用户信任和维护。
 
-必须先完成一次 `login` 建立账户记录；单独设置密码命令不会从旧 token 猜测账户。环境变量 `CHARMMGUI_TOKEN` 仍优先于默认文件，不自动续期；自定义 token 文件只使用与其账户记录绑定的 Cookie 和凭据库。API 与网页均确认登录后才保存成对文件，原 session 格式和 0600 权限不变，新增账户记录不包含密码或命令。Cookie、账户或文件被外部改动时，停止自动使用并要求重新登录。
+必须先完成一次 `login` 建立账户记录；单独设置密码命令不会从旧 token 猜测账户。环境变量 `MOLSYSFORGE_TOKEN` 仍优先于默认文件，不自动续期；自定义 token 文件只使用与其账户记录绑定的 Cookie 和凭据库。API 与网页均确认登录后才保存成对文件，原 session 格式和 0600 权限不变，新增账户记录不包含密码或命令。Cookie、账户或文件被外部改动时，停止自动使用并要求重新登录。
 
 续期发生在已知未提交的预检或只读请求中；已发出的建模 POST 失败仍保留不确定提交记录，不自动重发。多个进程通过会话锁共享一次续期；失败会有短暂冷却。`jobs reconcile` 不自动登录，仍只做远端 GET，过期时先单独运行 `login`。旧 `web-login` 不能覆盖成对会话，请用完整 `login`，或显式指定独立 Cookie 文件。
 
 ```bash
-charmm-gui-cli doctor
-charmm-gui-cli logout
-charmm-gui-cli --token-file /path/to/account.token logout
+molsysforge doctor
+molsysforge logout
+molsysforge --token-file /path/to/account.token logout
 ```
 
-`doctor` 只读本地 JWT 有效期，不访问凭据库或服务器；不足两小时会在启动建模时提醒。`logout` 仅清除所选 token、Cookie、账户记录以及对应的记住密码；锁文件和非秘密的失败冷却记录可保留，模型/日志/任务索引不动，也不撤销服务端令牌。系统凭据库删除失败时会明确报错，不伪称退出成功；解锁后重试。若设了 `CHARMMGUI_TOKEN`，还须自行 `unset CHARMMGUI_TOKEN`。
+`doctor` 只读本地 JWT 有效期，不访问凭据库或服务器；不足两小时会在启动建模时提醒。`logout` 仅清除所选 token、Cookie、账户记录以及对应的记住密码；锁文件和非秘密的失败冷却记录可保留，模型/日志/任务索引不动，也不撤销服务端令牌。系统凭据库删除失败时会明确报错，不伪称退出成功；解锁后重试。若设了 `MOLSYSFORGE_TOKEN`，还须自行 `unset MOLSYSFORGE_TOKEN`。
 
 ### 多账号与 HPC 部署
 
 一台机器上可以保存多个 CHARMM-GUI 账号，例如个人账号和课题组账号，各自独立登录。只有一个账号时什么都不用变：`login`、`logout` 照旧，作用于名为 `default` 的账号。
 
 ```bash
-charmm-gui-cli account add lab          # 添加一个叫 lab 的账号（会提示输入邮箱和密码）
-charmm-gui-cli account list             # 查看所有账号、登录状态和登录有效期
-charmm-gui-cli account use lab          # 切换：之后的命令默认用 lab
-charmm-gui-cli account use default      # 切回自己的账号
-charmm-gui-cli --account lab build ...  # 只这一条命令用 lab，不切换
-charmm-gui-cli account remove lab       # 退出 lab 并删除它的登录信息
+molsysforge account add lab          # 添加一个叫 lab 的账号（会提示输入邮箱和密码）
+molsysforge account list             # 查看所有账号、登录状态和登录有效期
+molsysforge account use lab          # 切换：之后的命令默认用 lab
+molsysforge account use default      # 切回自己的账号
+molsysforge --account lab build ...  # 只这一条命令用 lab，不切换
+molsysforge account remove lab       # 退出 lab 并删除它的登录信息
 ```
 
 `account list` 显示打码后的邮箱、是否已登录，以及登录还能用多久（`login` 后约 12 小时；加 `--remember` 时会自动续登）。`login`、`logout` 作用于当前账号。`account add 名称 --remember` 会把该账号的密码存进系统凭据库，各账号分开保存。
 
-`--account` 可放在子命令前后。作业脚本里可以设置环境变量 `CHARMM_GUI_ACCOUNT=lab`。优先顺序是：命令行的 `--account` 或 `--token-file`，然后 `CHARMM_GUI_ACCOUNT`，然后 `CHARMMGUI_TOKEN`，最后是 `account use` 选定的账号。`--account` 不能与 `--token-file` 或 `login --save-to` 同时使用；同时设置 `CHARMM_GUI_ACCOUNT` 和 `CHARMMGUI_TOKEN` 时，命令会停下，不会替你猜用哪个账号。账号名称只能用 1–64 个 ASCII 字母、数字、点、下划线或连字符。登录信息保存在 `~/.config/charmm-gui-cli/accounts/名称/`，目录权限为 0700。
+`--account` 可放在子命令前后。作业脚本里可以设置环境变量 `MOLSYSFORGE_ACCOUNT=lab`。优先顺序是：命令行的 `--account` 或 `--token-file`，然后 `MOLSYSFORGE_ACCOUNT`，然后 `MOLSYSFORGE_TOKEN`，最后是 `account use` 选定的账号。`--account` 不能与 `--token-file` 或 `login --save-to` 同时使用；同时设置 `MOLSYSFORGE_ACCOUNT` 和 `MOLSYSFORGE_TOKEN` 时，命令会停下，不会替你猜用哪个账号。账号名称只能用 1–64 个 ASCII 字母、数字、点、下划线或连字符。登录信息保存在 `~/.config/molsysforge/accounts/名称/`，目录权限为 0700。
 
 任务会记录第一次使用它的账号：任务目录里的 `account.json` 只保存账号标识的哈希，不含邮箱、token 或 Cookie。CHARMM-GUI 的任务只对创建它的账号可见，所以换另一个账号续跑时，会在本地发出任何请求之前停下，并告诉你原来用的是哪个账号。后台任务始终使用启动时的账号，之后用 `account use` 切换不影响它。每个账号各自遵守 `--max-active` 和 `--submit-interval`；程序不会把一个队列分摊到多个账号。使用他人的账号须经本人同意：请对方亲自运行 `account add` 并输入自己的密码，不再需要时执行 `account remove`。
 
@@ -260,23 +260,23 @@ charmm-gui-cli account remove lab       # 退出 lab 并删除它的登录信息
 官方 JWT 可以按相同 Bearer 协议使用，但不等于网站 Cookie。从原始结构建模需要同一账户的两种会话，默认 `login` 自动处理。
 
 ```bash
-charmm-gui-cli login --save-to /path/to/account.token
-charmm-gui-cli --token-file /path/to/account.token build system.yaml
+molsysforge login --save-to /path/to/account.token
+molsysforge --token-file /path/to/account.token build system.yaml
 ```
 
 默认 Cookie 写到 token 同目录的 `session.cookies.json`；可以用 `--cookies` 覆盖。已有官方 token 时：
 
 ```bash
-charmm-gui-cli web-login --cookies /path/to/account.cookies.json
-charmm-gui-cli --token-file ~/.charmmgui_token build system.yaml \
+molsysforge web-login --cookies /path/to/account.cookies.json
+molsysforge --token-file ~/.charmmgui_token build system.yaml \
   --cookies /path/to/account.cookies.json
 ```
 
-`--token-file` 可放在子命令前后。凭据优先级为：显式文件或 `--account` → `CHARMM_GUI_ACCOUNT` → `CHARMMGUI_TOKEN` 环境变量 → `account use` 选定的账号（未选定时为全局会话） → 旧版当前目录 `session.token` → `~/.charmmgui_token`。选中的凭据失效不会静默换账户。环境变量 token 默认配全局 Cookie，用户必须确保同账户；无法确认时使用显式路径或默认 `login`。
+`--token-file` 可放在子命令前后。凭据优先级为：显式文件或 `--account` → `MOLSYSFORGE_ACCOUNT` → `MOLSYSFORGE_TOKEN` 环境变量 → `account use` 选定的账号（未选定时为全局会话） → 旧版当前目录 `session.token` → `~/.charmmgui_token`。选中的凭据失效不会静默换账户。环境变量 token 默认配全局 Cookie，用户必须确保同账户；无法确认时使用显式路径或默认 `login`。
 
 ```bash
-charmm-gui-cli auth --check --jobid 1234567890
-charmm-gui-cli status 1234567890 --diagnostic
+molsysforge auth --check --jobid 1234567890
+molsysforge status 1234567890 --diagnostic
 ```
 
 `auth` 默认只解析本地 JWT 格式/有效期，不验证签名；`--check` 需要真实任务 ID，用只读远端访问验证可用性。`status=null` 的新上传任务不代表准备完成。
@@ -286,13 +286,13 @@ charmm-gui-cli status 1234567890 --diagnostic
 常规 `build/build-resume` 已自动验证，无需找中间路径。以后安装 GROMACS 后，对任务补充编译检查：
 
 ```bash
-charmm-gui-cli build-resume /path/to/run --grompp --gmx /path/to/gmx
+molsysforge build-resume /path/to/run --grompp --gmx /path/to/gmx
 ```
 
 独立导入归档时使用底层命令：
 
 ```bash
-charmm-gui-cli validate /path/to/charmm-gui.tgz \
+molsysforge validate /path/to/charmm-gui.tgz \
   --input-manifest /path/to/run/inputs/input-manifest.json \
   --build-config system.yaml \
   --reference-pdb /path/to/run/inputs/complex.pdb \
@@ -306,8 +306,8 @@ charmm-gui-cli validate /path/to/charmm-gui.tgz \
 写请求发出后网络中断，不一定代表服务器没创建任务。程序保留 intent，不自动重发，也不允许删掉 intent 强行再试。如果核对官网任务记录后确定 API 建膜 job ID：
 
 ```bash
-charmm-gui-cli attach /path/to/run/bilayer --jobid 2345678901
-charmm-gui-cli build-resume /path/to/run
+molsysforge attach /path/to/run/bilayer --jobid 2345678901
+molsysforge build-resume /path/to/run
 ```
 
 `attach` 只能绑定尚未记录 ID 的 API 建膜提交，不能恢复未知 ID 的原始上传；访问成功也不能证明该 ID 就属于原请求，需人工核对。正常流程不需要浏览器，异常身份/页面变化可能需要人工处理。

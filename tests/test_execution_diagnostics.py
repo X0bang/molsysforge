@@ -8,16 +8,16 @@ import shlex
 import unittest
 from unittest.mock import patch
 
-from charmm_gui_cli.cli import main
-from charmm_gui_cli.locales.i18n import set_language
-from charmm_gui_cli.pipeline import managed
-from charmm_gui_cli.presentation.execution import describe_execution
-from charmm_gui_cli.presentation.terminal_output import format_build, format_job_status
-from charmm_gui_cli.store import tasks
-from charmm_gui_cli.store.auth import ToolError, atomic_json
-from charmm_gui_cli.store.execution_evidence import submission_evidence
-from charmm_gui_cli.store.paths import read_value
-from charmm_gui_cli.store.workers import claim, metadata, write_lock
+from molsysforge.cli import main
+from molsysforge.locales.i18n import set_language
+from molsysforge.pipeline import managed
+from molsysforge.presentation.execution import describe_execution
+from molsysforge.presentation.terminal_output import format_build, format_job_status
+from molsysforge.store import tasks
+from molsysforge.store.auth import ToolError, atomic_json
+from molsysforge.store.execution_evidence import submission_evidence
+from molsysforge.store.paths import read_value
+from molsysforge.store.workers import claim, metadata, write_lock
 import test_jobs as fixtures
 
 
@@ -30,8 +30,8 @@ class ExecutionDiagnosticTests(unittest.TestCase):
         self.stack=contextlib.ExitStack()
         self.addCleanup(self.stack.close)
         self.addCleanup(set_language)
-        self.stack.enter_context(patch('charmm_gui_cli.store.tasks._registry',return_value=self.base/'index'))
-        self.stack.enter_context(patch('charmm_gui_cli.store.tasks._registries',return_value=(self.base/'index',)))
+        self.stack.enter_context(patch('molsysforge.store.tasks._registry',return_value=self.base/'index'))
+        self.stack.enter_context(patch('molsysforge.store.tasks._registries',return_value=(self.base/'index',)))
         tasks.assign_name(self.run,'example')
 
     def save(self,state='bilayer_submitted',**fields):
@@ -208,7 +208,7 @@ class ExecutionDiagnosticTests(unittest.TestCase):
         with self.assertRaises(ToolError) as caught: tasks.check_name_available('example')
         self.assertEqual(caught.exception.key,'jobs.name_taken')
         self.assertIn('already registered',str(caught.exception))
-        self.assertEqual(shlex.split(caught.exception.next_step),['charmm-gui-cli','jobs','status','example'])
+        self.assertEqual(shlex.split(caught.exception.next_step),['molsysforge','jobs','status','example'])
         for language,label in (('en','registered'),('zh','已登记')):
             set_language(language)
             self.assertIn(label,caught.exception.localized())
@@ -227,7 +227,7 @@ class ExecutionDiagnosticTests(unittest.TestCase):
         moved=self.base/'run space 中文'
         self.run.rename(moved)
         saved=tasks.record_recovery(moved,ToolError('Network',category='transient_network',retryable=True))
-        self.assertEqual(shlex.split(saved['next_step']),['charmm-gui-cli','jobs','resume',str(moved)])
+        self.assertEqual(shlex.split(saved['next_step']),['molsysforge','jobs','resume',str(moved)])
 
     def test_early_flat_received_responses_need_matching_downstream_lineage_and_never_override_unknown(self):
         snapshot=self.run/'preparation/parameterization.html'
@@ -263,7 +263,7 @@ class ExecutionDiagnosticTests(unittest.TestCase):
         for render in (format_job_status,format_build):
             output=render(value)
             next_line=next(line for line in output.splitlines() if line.startswith('Next: '))
-            self.assertEqual(shlex.split(next_line[len('Next: '):]),['charmm-gui-cli','jobs','watch',str(root)])
+            self.assertEqual(shlex.split(next_line[len('Next: '):]),['molsysforge','jobs','watch',str(root)])
             self.assertNotIn('.charmm-gui',output)
 
 

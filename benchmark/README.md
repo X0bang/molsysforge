@@ -1,8 +1,8 @@
-# Benchmark: charmm-gui-cli versus manual CHARMM-GUI assembly
+# Benchmark: molsysforge versus manual CHARMM-GUI assembly
 
 **English** | [简体中文](README.zh-CN.md)
 
-This benchmark compares membrane systems assembled by charmm-gui-cli with systems assembled manually through the CHARMM-GUI web interface from identical protein coordinates and ligand input. It covers eight CLI systems and five web references, built on 1 December 2026. All values below come from [`results/summary.json`](results/summary.json).
+This benchmark compares membrane systems assembled by molsysforge with systems assembled manually through the CHARMM-GUI web interface from identical protein coordinates and ligand input. It covers eight CLI systems and five web references, built on 1 December 2026. All values below come from [`results/summary.json`](results/summary.json).
 
 ## Design
 

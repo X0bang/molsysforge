@@ -12,28 +12,28 @@
 bash install.sh
 ```
 
-默认安装到 `~/.local/share/charmm-gui-cli/releases/<版本-时间-随机标识>/venv`，在 `~/.local/bin` 创建项目声明的命令入口。每次运行创建新版本目录，旧版本和失败记录均保留。重新安装时只更新安装器识别并标记的入口链接，不覆盖未知文件。
+默认安装到 `~/.local/share/molsysforge/releases/<版本-时间-随机标识>/venv`，在 `~/.local/bin` 创建项目声明的命令入口。每次运行创建新版本目录，旧版本和失败记录均保留。重新安装时只更新安装器识别并标记的入口链接，不覆盖未知文件。
 
 若系统提示缺少 Python 或 venv，需用户/管理员先安装相应系统包，例如 Ubuntu 的 `python3`、[`python3-venv`](https://packages.ubuntu.com/jammy/python3-venv)；自定义 Python 可能需要匹配版本的 `python3.X-venv`。安装器会给出提示，自己不会安装系统包。RDKit 的 pip 安装方式见[官方安装文档](https://www.rdkit.org/docs/Install.html)。
 
 ```bash
 # 可指定解释器（--python 必须放在最前面）和安装位置；全程不交互
 bash install.sh --python /usr/bin/python3 \
-  --prefix /path/to/user-software/charmm-gui-cli \
+  --prefix /path/to/user-software/molsysforge \
   --bin-dir /path/to/user-software/bin
 
 # 查看全部选项
 bash install.sh --help
 ```
 
-也可通过 `CHARMM_GUI_PYTHON`、`CHARMM_GUI_INSTALL_ROOT`、`CHARMM_GUI_BIN_DIR` 设置相同配置。不要用 sudo 运行用户级安装器。若安装目录不在 PATH，可直接运行 `~/.local/bin/charmm-gui-cli`，或在自己的 shell 配置中添加 `~/.local/bin`。
+也可通过 `MOLSYSFORGE_PYTHON`、`MOLSYSFORGE_INSTALL_ROOT`、`MOLSYSFORGE_BIN_DIR` 设置相同配置。不要用 sudo 运行用户级安装器。若安装目录不在 PATH，可直接运行 `~/.local/bin/molsysforge`，或在自己的 shell 配置中添加 `~/.local/bin`。
 
 ```bash
-~/.local/bin/charmm-gui-cli --version
-~/.local/bin/charmm-gui-cli --help
+~/.local/bin/molsysforge --version
+~/.local/bin/molsysforge --help
 ```
 
-开始建模的登录、独立蛋白 PDB/配体 SDF 配置、运行与验证见 [使用手册](USAGE.zh-CN.md)。批量清单见 [批量建模](BATCH.zh-CN.md)，命名任务与恢复见 [恢复说明](RECOVERY.zh-CN.md)。安装器包含化学依赖，但不安装 GROMACS；`--grompp` 需另外配置 GROMACS。它也不安装浏览器。
+开始建模的登录、独立蛋白 PDB/配体 SDF 配置、运行与验证见 [功能与使用](FEATURES.zh-CN.md)。批量清单见 [批量建模](BATCH.zh-CN.md)，命名任务与恢复见 [恢复说明](RECOVERY.zh-CN.md)。安装器包含化学依赖，但不安装 GROMACS；`--grompp` 需另外配置 GROMACS。它也不安装浏览器。
 
 ## 离线安装
 
@@ -50,10 +50,10 @@ bash install.sh --offline --wheelhouse /path/to/wheels
 通过本项目安装器管理的安装支持：
 
 ```bash
-charmm-gui-cli update --check
-charmm-gui-cli update
-charmm-gui-cli --lang zh update
-charmm-gui-cli --json update --check
+molsysforge update --check
+molsysforge update
+molsysforge --lang zh update
+molsysforge --json update --check
 ```
 
 从本仓库 GitHub Releases 查询最新正式发布，读取对应标签的源码包和 SHA256SUMS，校验后调用用户级安装器。不会把尚未发布的 main 分支版本当作可更新版本，也不自动降级。校验和通过同一发布的 HTTPS 资产获取，不是独立数字签名；需信任仓库及其发布流程。仍查询旧 download 路径的更新器，需从 Releases 下载源码并执行一次 `bash install.sh`，或 `git pull` 后重新安装。
@@ -61,13 +61,31 @@ charmm-gui-cli --json update --check
 自动识别本安装器管理的安装根和命令目录；自定义目录仍可自动识别。其他安装方式不自动修改，可按原 pip/venv 方式升级，或明确创建隔离安装：
 
 ```bash
-charmm-gui-cli update --prefix /path/to/user-software/charmm-gui-cli \
+molsysforge update --prefix /path/to/user-software/molsysforge \
   --bin-dir /path/to/user-software/bin
 ```
 
 两个路径选项必须同时提供；不会覆盖无法识别的现有命令。更新下载 GitHub 源包，并根据原 pip 配置安装依赖，需要网络、venv/ensurepip 和足够磁盘。更新锁防止同一安装根的并发更新。校验、依赖安装或健康检查失败不切换入口；中断时可再次运行更新。临时下载保留在安装根 `updates/`，旧版本/失败安装保留在 `releases/`。不读取或改写登录会话、任务和模型，也不会自动重提任何建模任务。
 
-尚无 `update` 的旧版本先获取新版源码/源包，执行一次 `bash install.sh`。新版本源码/源包也仍可直接执行该安装命令。旧版本可通过其 `venv/bin/charmm-gui-cli` 直接运行。安装器不提供旧安装版本的自动删除或卸载。`jobs clean` 仅用于可恢复地隔离任务，不用于清理安装目录，也不释放磁盘空间。
+尚无 `update` 的旧版本先获取新版源码/源包，执行一次 `bash install.sh`。新版本源码/源包也仍可直接执行该安装命令。旧版本可通过其 `venv/bin/molsysforge` 直接运行。安装器不提供旧安装版本的自动删除或卸载。`jobs clean` 仅用于可恢复地隔离任务，不用于清理安装目录，也不释放磁盘空间。
+
+## 从 charmm-gui-cli 升级
+
+molsysforge 原名 charmm-gui-cli。charmm-gui-cli 0.8.x 的 `update` 无法找到改名后的仓库，需手动升级一次：
+
+```bash
+git clone https://github.com/X0bang/molsysforge.git && cd molsysforge
+bash install.sh
+```
+
+安装器和新版本的首次运行会自动迁移原有安装：
+
+- `~/.config/charmm-gui-cli` 与 `~/.local/share/charmm-gui-cli`（或 `$XDG_DATA_HOME/charmm-gui-cli`）重命名为 `molsysforge`，并在原路径保留符号链接，旧版本、登录与任务索引仍可正常使用。新名称下已存在的目录不会被替换。
+- 系统凭据库中记住的密码可通过原条目读取，并复制到新条目；原条目保留。
+- 同时安装 `molsysforge` 与 `charmm-gui-cli` 两个命令；原安装器创建的入口链接可被识别并更新。
+- 环境变量统一以 `MOLSYSFORGE_` 开头（如 `MOLSYSFORGE_TOKEN`、`MOLSYSFORGE_ACCOUNT`、`MOLSYSFORGE_LANG`）。新名称未设置时，仍读取原名称（`CHARMMGUI_TOKEN`、`CHARMM_GUI_ACCOUNT`、`CHARMM_GUI_CLI_LANG` 等）。
+
+此后的版本照常通过 `molsysforge update` 升级。
 
 ## 构建发布包
 

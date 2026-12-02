@@ -14,15 +14,15 @@ from unittest.mock import patch
 
 import yaml
 
-from charmm_gui_cli.cli import main, parser
-from charmm_gui_cli.chem.fragment_inputs import resolve_fragment_option, verify_prepared_fragments
-from charmm_gui_cli.chem.inputs import prepare_inputs
-from charmm_gui_cli.chem.residues import validate_input_options
-from charmm_gui_cli.locales.i18n import set_language
-from charmm_gui_cli.pipeline import batch, sweep, full_build
-from charmm_gui_cli.pipeline.fragments import LOCAL_RECEIPT, seal_local_inputs
-from charmm_gui_cli.store.auth import ToolError
-from charmm_gui_cli.store.paths import read_value
+from molsysforge.cli import main, parser
+from molsysforge.chem.fragment_inputs import resolve_fragment_option, verify_prepared_fragments
+from molsysforge.chem.inputs import prepare_inputs
+from molsysforge.chem.residues import validate_input_options
+from molsysforge.locales.i18n import set_language
+from molsysforge.pipeline import batch, sweep, full_build
+from molsysforge.pipeline.fragments import LOCAL_RECEIPT, seal_local_inputs
+from molsysforge.store.auth import ToolError
+from molsysforge.store.paths import read_value
 from tests import test_fragment_inputs as fixtures
 from tests import test_fragment_protocol as protocol_fixtures
 from tests.test_fragment_preparation import residue
@@ -277,7 +277,7 @@ class FragmentCliTests(unittest.TestCase):
         return out, parent, directory
 
     def adopt(self, out, parent):
-        from charmm_gui_cli.store.locking import run_lock
+        from molsysforge.store.locking import run_lock
         with run_lock(out):
             batch._prepare(out, parent)
         return parent['jobs'][0]
@@ -286,7 +286,7 @@ class FragmentCliTests(unittest.TestCase):
         out, parent, directory = self.prepared_queue()
         self.assertTrue((directory / LOCAL_RECEIPT).is_file())
         original = {path.relative_to(directory.parent): path.read_bytes() for path in directory.parent.rglob('*') if path.is_file()}
-        with patch('charmm_gui_cli.pipeline.build_command.execute', side_effect=AssertionError('Do not prepare twice')):
+        with patch('molsysforge.pipeline.build_command.execute', side_effect=AssertionError('Do not prepare twice')):
             row = self.adopt(out, parent)
         self.assertEqual(row['state'], 'inputs_ready')
         current = {path.relative_to(directory.parent): path.read_bytes() for path in directory.parent.rglob('*') if path.is_file()}
@@ -309,11 +309,11 @@ class FragmentCliTests(unittest.TestCase):
             path = Path(manifest['inputs']['files'][name])
             path.write_text(path.read_text() + '\nchanged local input\n')
             changed = path.read_bytes()
-            with patch('charmm_gui_cli.pipeline.build_command.execute', side_effect=AssertionError('No silent reprepare')):
+            with patch('molsysforge.pipeline.build_command.execute', side_effect=AssertionError('No silent reprepare')):
                 row = self.adopt(out, parent)
             self.assertEqual(row['state'], 'local_failed')
             self.assertEqual(row['error_detail']['message_key'], 'fragment.adoption_invalid')
-            self.assertIn('charmm-gui-cli check', row['error_detail']['next_step'])
+            self.assertIn('molsysforge check', row['error_detail']['next_step'])
             self.assertIn('--split-chain-breaks', row['error_detail']['next_step'])
             self.assertEqual(path.read_bytes(), changed)
 
@@ -326,7 +326,7 @@ class FragmentCliTests(unittest.TestCase):
         self.assertFalse(receipt.exists())
 
     def test_dropping_the_embedded_fragment_marker_does_not_drop_its_ownership_proof(self):
-        from charmm_gui_cli.store.auth import atomic_json
+        from molsysforge.store.auth import atomic_json
         out, parent, directory = self.prepared_queue()
         manifest = read_value(directory / 'full-run.json')
         del manifest['inputs']['manifest']['input_normalization']['fragment_preparation']
@@ -378,7 +378,7 @@ class FragmentCliTests(unittest.TestCase):
         self.assertEqual(manifest['config']['input_options']['ligand_pose'], 2)
 
     def test_input_recovery_command_contains_a_boolean_flag_not_a_true_value_argument(self):
-        from charmm_gui_cli.chem.input_diagnostics import check_command
+        from molsysforge.chem.input_diagnostics import check_command
         command = check_command(protein=self.f.protein, ligand=self.f.ligand, input_options={'split_chain_breaks': True})
         self.assertIn('--split-chain-breaks', command)
         self.assertNotIn(' True', command)
@@ -400,8 +400,8 @@ class FragmentCliTests(unittest.TestCase):
         self.assertEqual(api.method_calls, [])
 
     def test_uncertain_post_still_precedes_stale_input_checks_when_split_policy_was_a_noop(self):
-        from charmm_gui_cli.remote.api import SubmissionUnknown
-        from charmm_gui_cli.store.auth import atomic_json
+        from molsysforge.remote.api import SubmissionUnknown
+        from molsysforge.store.auth import atomic_json
         self.f.lines = residue(10, 1, 0) + residue(40, 2, 2.3, name='GLY')
         self.f.write()
         code, out, _, error = self.build('--split-chain-breaks', '--json')
@@ -427,10 +427,10 @@ class FragmentCliTests(unittest.TestCase):
         api.submit.return_value = '1234567891'
         cookies = self.root / 'synthetic.cookies.json'
         cookies.write_text('{"version":1,"cookies":[]}')
-        with patch('charmm_gui_cli.pipeline.build_command.load_token', return_value=('synthetic-token', str(self.root / 'session.token'))), \
-             patch('charmm_gui_cli.pipeline.build_command.Client', return_value=api), \
-             patch('charmm_gui_cli.remote.web.WebClient', return_value=web), \
-             patch('charmm_gui_cli.remote.sessions.bind'):
+        with patch('molsysforge.pipeline.build_command.load_token', return_value=('synthetic-token', str(self.root / 'session.token'))), \
+             patch('molsysforge.pipeline.build_command.Client', return_value=api), \
+             patch('molsysforge.remote.web.WebClient', return_value=web), \
+             patch('molsysforge.remote.sessions.bind'):
             code, output, error = self.call(['build', '--protein', str(protocol.root / 'protein.pdb'),
                 '--ligand', str(protocol.root / 'ligand.sdf'), '--out', str(out), '--hydrogens', 'preserve',
                 '--split-chain-breaks', '--foreground', '--no-wait', '--no-preview', '--no-grompp', '--cookies', str(cookies), '--json'])
@@ -447,11 +447,11 @@ class FragmentCliTests(unittest.TestCase):
         out = self.f.out()
         cookies = self.root / 'synthetic.cookies.json'
         cookies.write_text('{"version":1,"cookies":[]}')
-        with patch('charmm_gui_cli.pipeline.background.load_token', return_value=('synthetic-token', str(self.root / 'session.token'))), \
-             patch('charmm_gui_cli.remote.api.Client', return_value=api), \
-             patch('charmm_gui_cli.remote.web.WebClient', return_value=web), \
-             patch('charmm_gui_cli.remote.sessions.bind'), \
-             patch('charmm_gui_cli.pipeline.background.subprocess.Popen', return_value=Mock(pid=999123456)):
+        with patch('molsysforge.pipeline.background.load_token', return_value=('synthetic-token', str(self.root / 'session.token'))), \
+             patch('molsysforge.remote.api.Client', return_value=api), \
+             patch('molsysforge.remote.web.WebClient', return_value=web), \
+             patch('molsysforge.remote.sessions.bind'), \
+             patch('molsysforge.pipeline.background.subprocess.Popen', return_value=Mock(pid=999123456)):
             code, output, error = self.call(['build', '--protein', str(self.f.protein), '--ligand', str(self.f.ligand),
                 '--out', str(out), '--hydrogens', 'preserve', '--split-chain-breaks', '--cookies', str(cookies),
                 '--no-grompp', '--no-preview', '--json'])

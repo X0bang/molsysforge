@@ -3,8 +3,8 @@
 **English** | [中文](COMPONENTS.zh-CN.md)
 
 ```bash
-charmm-gui-cli check --complex bound.pdb --components components.yaml
-charmm-gui-cli build --complex bound.pdb --components components.yaml --name complex-a
+molsysforge check --complex bound.pdb --components components.yaml
+molsysforge build --complex bound.pdb --components components.yaml --name complex-a
 ```
 
 For configuration, see the [example](../examples/components.yaml). Instances are selected exactly by `resname`, `chain` and `resid`, with `icode` and `segment` added if necessary. Remote group names are limited to 1–3 uppercase letters/digits starting with a letter, and all group names must differ. Each group supplies a reliable V2000 single-molecule SDF; atom names must correspond uniquely to the PDB, coordinates come from the complex, and heavy atoms do not move. An SDF without an atom-name mapping, element/charge/graph mismatches, unregistered HETATM records, cross-component CONECT records or LINK all block the build; bond orders are not guessed from distances and no docking is performed.

@@ -10,12 +10,12 @@ import shlex
 import unittest
 from unittest.mock import Mock, patch
 
-from charmm_gui_cli.cli import main
-from charmm_gui_cli.locales.i18n import set_language
-from charmm_gui_cli.pipeline import checked_inputs, full_build
-from charmm_gui_cli.store.auth import ToolError, atomic_json
-from charmm_gui_cli.store.paths import read_value
-from charmm_gui_cli.remote.api import SubmissionUnknown
+from molsysforge.cli import main
+from molsysforge.locales.i18n import set_language
+from molsysforge.pipeline import checked_inputs, full_build
+from molsysforge.store.auth import ToolError, atomic_json
+from molsysforge.store.paths import read_value
+from molsysforge.remote.api import SubmissionUnknown
 from tests import test_precheck as fixtures
 import yaml
 
@@ -62,7 +62,7 @@ class NamedPrecheckTests(unittest.TestCase):
 
     def test_named_check_is_one_owned_task_and_does_not_load_credentials(self):
         original = digest(self.f.protein), digest(self.f.ligand)
-        with patch('charmm_gui_cli.store.auth.load_token') as auth:
+        with patch('molsysforge.store.auth.load_token') as auth:
             code, root, output, error = self.check()
         self.assertEqual(code, 0, error)
         value = json.loads(output)
@@ -77,7 +77,7 @@ class NamedPrecheckTests(unittest.TestCase):
         report, _, request = checked_inputs.verify(root / '.charmm-gui')
         self.assertTrue(report['passed'])
         self.assertIsNone(request)
-        self.assertEqual(shlex.split(value['next_step']), ['charmm-gui-cli', 'build', '--from-check', root.name])
+        self.assertEqual(shlex.split(value['next_step']), ['molsysforge', 'build', '--from-check', root.name])
         self.assertEqual(original, (digest(self.f.protein), digest(self.f.ligand)))
         auth.assert_not_called()
         self.network.assert_not_called()
@@ -87,9 +87,9 @@ class NamedPrecheckTests(unittest.TestCase):
         self.assertEqual(code, 0, error)
         paths = list((root / 'inputs').iterdir())
         before = {p.name: (digest(p), p.stat().st_ino) for p in paths}
-        with patch('charmm_gui_cli.chem.precheck.check_inputs', side_effect=AssertionError('No new check')), \
-             patch('charmm_gui_cli.chem.inputs.prepare_inputs', side_effect=AssertionError('No restaging')), \
-             patch('charmm_gui_cli.chem.input_sources.prepare_sources', side_effect=AssertionError('No source preparation')):
+        with patch('molsysforge.chem.precheck.check_inputs', side_effect=AssertionError('No new check')), \
+             patch('molsysforge.chem.inputs.prepare_inputs', side_effect=AssertionError('No restaging')), \
+             patch('molsysforge.chem.input_sources.prepare_sources', side_effect=AssertionError('No source preparation')):
             code, output, error = self.build(root, '--upper', 'POPC:POPE=7:3', '--salt-concentration', '.2')
         self.assertEqual(code, 0, error)
         self.assertEqual(json.loads(output)['state'], 'inputs_ready')
@@ -144,7 +144,7 @@ class NamedPrecheckTests(unittest.TestCase):
         before = seal.read_bytes()
         sdf = root / 'inputs/ligand.sdf'
         sdf.write_text(sdf.read_text() + '\nchanged\n')
-        with patch('charmm_gui_cli.pipeline.build_command.load_token') as auth:
+        with patch('molsysforge.pipeline.build_command.load_token') as auth:
             code, _, error = self.build(root)
         self.assertEqual(code, 2, error)
         self.assertIn('sealed evidence', error)
@@ -227,7 +227,7 @@ class NamedPrecheckTests(unittest.TestCase):
         code, output, error = self.call(['jobs', 'report', root.name, '--out', str(saved)])
         self.assertEqual(code, 2, error)
         self.assertFalse(json.loads(output)['passed'])
-        with patch('charmm_gui_cli.pipeline.build_command.load_token') as auth:
+        with patch('molsysforge.pipeline.build_command.load_token') as auth:
             code, _, error = self.call(['jobs', 'resume', root.name, '--foreground', '--no-grompp', '--no-preview'])
         self.assertEqual(code, 2, error)
         self.assertIn('precheck failed', error)
@@ -266,7 +266,7 @@ class NamedPrecheckTests(unittest.TestCase):
         code, root, _, error = self.check('--split-chain-breaks')
         self.assertEqual(code, 0, error)
         directory = root / '.charmm-gui'
-        with patch('charmm_gui_cli.pipeline.fragments.seal_local_inputs', side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt):
+        with patch('molsysforge.pipeline.fragments.seal_local_inputs', side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt):
             checked_inputs.choose_model(directory)
         request = (directory / checked_inputs.REQUEST).read_bytes()
         self.assertFalse((directory / 'local-input-seal.json').exists())
@@ -348,10 +348,10 @@ class NamedPrecheckTests(unittest.TestCase):
         web.request.return_value = Mock(text='<form name="pdb"></form>')
         cookie = self.root / 'synthetic.cookies.json'
         atomic_json(cookie, {'version': 1, 'cookies': []})
-        with patch('charmm_gui_cli.pipeline.background.load_token', return_value=('synthetic-token', str(self.root / 'session.token'))), \
-             patch('charmm_gui_cli.remote.api.Client', return_value=api), patch('charmm_gui_cli.remote.web.WebClient', return_value=web), \
-             patch('charmm_gui_cli.remote.sessions.bind'), \
-             patch('charmm_gui_cli.pipeline.background.subprocess.Popen', return_value=Mock(pid=999123456)):
+        with patch('molsysforge.pipeline.background.load_token', return_value=('synthetic-token', str(self.root / 'session.token'))), \
+             patch('molsysforge.remote.api.Client', return_value=api), patch('molsysforge.remote.web.WebClient', return_value=web), \
+             patch('molsysforge.remote.sessions.bind'), \
+             patch('molsysforge.pipeline.background.subprocess.Popen', return_value=Mock(pid=999123456)):
             code, output, error = self.call(['build', '--from-check', root.name, '--no-grompp', '--no-preview', '--cookies', str(cookie)])
         self.assertEqual(code, 0, error)
         self.assertTrue(json.loads(output)['background']['running'])
@@ -382,9 +382,9 @@ class NamedPrecheckTests(unittest.TestCase):
         api.submit.return_value = '1234567891'
         cookie = self.root / 'synthetic.cookies.json'
         atomic_json(cookie, {'version': 1, 'cookies': []})
-        with patch('charmm_gui_cli.pipeline.build_command.load_token', return_value=('synthetic-token', str(self.root / 'session.token'))), \
-             patch('charmm_gui_cli.pipeline.build_command.Client', return_value=api), \
-             patch('charmm_gui_cli.remote.web.WebClient', return_value=web), patch('charmm_gui_cli.remote.sessions.bind'):
+        with patch('molsysforge.pipeline.build_command.load_token', return_value=('synthetic-token', str(self.root / 'session.token'))), \
+             patch('molsysforge.pipeline.build_command.Client', return_value=api), \
+             patch('molsysforge.remote.web.WebClient', return_value=web), patch('molsysforge.remote.sessions.bind'):
             code, output, error = self.call(['build', '--from-check', root.name, '--foreground', '--no-wait', '--no-grompp',
                 '--no-preview', '--cookies', str(cookie)])
         self.assertEqual(code, 0, error)
@@ -446,7 +446,7 @@ class NamedPrecheckTests(unittest.TestCase):
         self.assertEqual(original, {p.name: digest(p) for p in (root / 'inputs').iterdir()})
 
     def test_held_worker_lease_refuses_model_selection_and_checked_inputs_remain_unchanged(self):
-        from charmm_gui_cli.store.workers import claim
+        from molsysforge.store.workers import claim
         code, root, _, error = self.check()
         self.assertEqual(code, 0, error)
         directory = root / '.charmm-gui'
@@ -523,7 +523,7 @@ class NamedPrecheckTests(unittest.TestCase):
     def test_authentication_failure_is_not_hidden_by_a_successful_local_check(self):
         code, root, _, error = self.check()
         self.assertEqual(code, 0, error)
-        with patch('charmm_gui_cli.pipeline.build_command.load_token', return_value=('synthetic-token', str(self.root / 'session.token'))):
+        with patch('molsysforge.pipeline.build_command.load_token', return_value=('synthetic-token', str(self.root / 'session.token'))):
             code, _, error = self.call(['build', '--from-check', root.name, '--foreground', '--no-grompp', '--no-preview'])
         self.assertEqual(code, 2, error)
         self.assertIn('saved website session is missing', error)
@@ -531,16 +531,16 @@ class NamedPrecheckTests(unittest.TestCase):
         self.assertEqual(code, 0, error)
         value = json.loads(output)
         self.assertEqual(value['execution_summary']['outcome'], 'paused')
-        self.assertIn('charmm-gui-cli login', value['next_step'])
+        self.assertIn('molsysforge login', value['next_step'])
         code, output, error = self.call(['jobs', 'status', root.name], tty=True)
         self.assertEqual(code, 0, error)
         self.assertIn('saved website session is missing', output)
-        self.assertIn('charmm-gui-cli login', output)
+        self.assertIn('molsysforge login', output)
         self.assertNotIn('Local precheck passed (ready to model)', output)
 
     def test_interrupted_check_retains_files_releases_lease_and_has_local_guidance(self):
-        from charmm_gui_cli.store.workers import metadata
-        with patch('charmm_gui_cli.chem.precheck.check_inputs', side_effect=KeyboardInterrupt):
+        from molsysforge.store.workers import metadata
+        with patch('molsysforge.chem.precheck.check_inputs', side_effect=KeyboardInterrupt):
             code, root, _, error = self.check()
         self.assertEqual(code, 130, error)
         self.assertIn('Local precheck was interrupted', error)
@@ -550,7 +550,7 @@ class NamedPrecheckTests(unittest.TestCase):
         self.assertFalse(metadata(root / '.charmm-gui')['running'])
 
     def test_input_check_receipt_binds_final_validation_cache_without_affecting_old_jobs(self):
-        from charmm_gui_cli.pipeline import managed
+        from molsysforge.pipeline import managed
         code, root, _, error = self.check()
         self.assertEqual(code, 0, error)
         code, _, error = self.build(root)

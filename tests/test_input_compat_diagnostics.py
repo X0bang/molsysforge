@@ -9,10 +9,10 @@ import shlex
 import unittest
 from unittest.mock import patch
 
-from charmm_gui_cli.chem.duplicate_ligand import coordinate_match, _minimum_assignment, _DiagnosticLimit
-from charmm_gui_cli.chem.inputs import Atom, _sdf
-from charmm_gui_cli.chem.pdb_normalization import normalize_lines
-from charmm_gui_cli.store.paths import read_value
+from molsysforge.chem.duplicate_ligand import coordinate_match, _minimum_assignment, _DiagnosticLimit
+from molsysforge.chem.inputs import Atom, _sdf
+from molsysforge.chem.pdb_normalization import normalize_lines
+from molsysforge.store.paths import read_value
 import test_input_policy as fixtures
 
 
@@ -114,7 +114,7 @@ class InputCompatibilityDiagnosticsTests(unittest.TestCase):
 
     def test_diagnostic_work_limit_keeps_the_original_blocking_error(self):
         self.embedded()
-        with patch("charmm_gui_cli.chem.duplicate_ligand.coordinate_match", side_effect=_DiagnosticLimit):
+        with patch("molsysforge.chem.duplicate_ligand.coordinate_match", side_effect=_DiagnosticLimit):
             code, report, output, _ = self.fixture.check(tty=True)
         self.assertEqual(code, 2)
         self.assertEqual(report["error"]["message_key"], "input.protein_hetero")

@@ -15,12 +15,12 @@ from unittest.mock import Mock, patch
 
 import yaml
 
-from charmm_gui_cli.cli import main, parser
-from charmm_gui_cli.locales.i18n import set_language
-from charmm_gui_cli.pipeline import workflow, managed, full_build
-from charmm_gui_cli.remote.api import SubmissionUnknown
-from charmm_gui_cli.store.auth import ToolError, atomic_json
-from charmm_gui_cli.store.paths import read_value
+from molsysforge.cli import main, parser
+from molsysforge.locales.i18n import set_language
+from molsysforge.pipeline import workflow, managed, full_build
+from molsysforge.remote.api import SubmissionUnknown
+from molsysforge.store.auth import ToolError, atomic_json
+from molsysforge.store.paths import read_value
 from tests import test_client as fixtures
 
 
@@ -59,7 +59,7 @@ class RecoveryLocalizationTests(unittest.TestCase):
         self.assertNotIn('RAW_SECRET', error.localized())
         self.assertTrue(error.next_step)
         self.assertNotIn(' NAME', error.next_step)
-        self.assertNotEqual(error.next_step, 'charmm-gui-cli -h')
+        self.assertNotEqual(error.next_step, 'molsysforge -h')
 
     def test_runtime_and_component_errors_use_real_public_cli_before_authentication(self):
         cases = [(['--interval', '1'], '至少为 10 秒', 'at least 10 seconds'),
@@ -67,11 +67,11 @@ class RecoveryLocalizationTests(unittest.TestCase):
                  (['--components', str(self.root / '组分 settings.yaml')], '--components 必须', '--components requires')]
         for flags, zh, en in cases:
             for language, text in (('zh', zh), ('en', en)):
-                with patch('charmm_gui_cli.pipeline.build_command.load_token') as auth:
+                with patch('molsysforge.pipeline.build_command.load_token') as auth:
                     code, _, error = self.call(['build', '--foreground', '--protein', 'protein.pdb', '--ligand', 'ligand.sdf', *flags], language)
                 self.assertEqual(code, 2, error)
                 self.assertIn(text, error)
-                self.assertNotIn('charmm-gui-cli -h', error)
+                self.assertNotIn('molsysforge -h', error)
                 auth.assert_not_called()
         self.network.assert_not_called()
 
@@ -84,13 +84,13 @@ class RecoveryLocalizationTests(unittest.TestCase):
         proposal = workflow.plan(raw)
         legacy = 'Preparation incomplete: ' + ' '.join(proposal['blockers'])
         for language, text in (('zh', '前处理尚未完成'), ('en', 'Preparation is incomplete')):
-            with patch('charmm_gui_cli.store.auth.load_token', return_value=(fixtures.token(), str(self.root / 'session.token'))):
+            with patch('molsysforge.store.auth.load_token', return_value=(fixtures.token(), str(self.root / 'session.token'))):
                 code, _, error = self.call(['run', str(path), '--out', str(self.root / 'not-created')], language)
             self.assertEqual(code, 2, error)
             self.assertIn(text, error)
             self.assertIn('source_job_id', error)
             self.assertIn('ligand_parameters_ready: true', error)
-            command = shlex.join(['charmm-gui-cli', 'plan', str(path)])
+            command = shlex.join(['molsysforge', 'plan', str(path)])
             self.assertIn(command, error)
             code, output, _ = self.call(shlex.split(command)[1:], language)
             self.assertEqual(code, 2)
@@ -131,12 +131,12 @@ class RecoveryLocalizationTests(unittest.TestCase):
         directory.mkdir()
         atomic_json(directory / 'full-run.json', {'schema_version': 2, 'state': 'inputs_ready', 'inputs': {'files': {}}})
         for language, text in (('zh', '缺少已保存的网页会话'), ('en', 'saved website session is missing')):
-            with patch('charmm_gui_cli.pipeline.build_command.load_token', return_value=('RAW_SECRET', str(self.root / 'session.token'))):
+            with patch('molsysforge.pipeline.build_command.load_token', return_value=('RAW_SECRET', str(self.root / 'session.token'))):
                 code, _, error = self.call(['build-resume', str(directory), '--foreground'], language)
             self.assertEqual(code, 2, error)
             self.assertIn(text, error)
-            self.assertIn('charmm-gui-cli login', error)
-            self.assertIn(shlex.join(['charmm-gui-cli', 'jobs', 'resume', str(directory)]), error)
+            self.assertIn('molsysforge login', error)
+            self.assertIn(shlex.join(['molsysforge', 'jobs', 'resume', str(directory)]), error)
             self.assertNotIn('RAW_SECRET', error)
         self.network.assert_not_called()
 
@@ -175,11 +175,11 @@ class RecoveryLocalizationTests(unittest.TestCase):
     def test_managed_child_recovery_points_to_its_full_task_without_api_root_leak(self):
         directory, _ = self.task(managed_root=True)
         command = shlex.split(workflow._local_action(directory))
-        self.assertEqual(command[:3], ['charmm-gui-cli', 'jobs', 'status'])
+        self.assertEqual(command[:3], ['molsysforge', 'jobs', 'status'])
         self.assertEqual(command[3], str(directory.parent.parent))
         parser().parse_args(command[1:])
         command = shlex.split(workflow._local_action(directory, resume=True))
-        self.assertEqual(command[:3], ['charmm-gui-cli', 'jobs', 'resume'])
+        self.assertEqual(command[:3], ['molsysforge', 'jobs', 'resume'])
         self.assertEqual(command[3], str(directory.parent.parent))
         parser().parse_args(command[1:])
 
@@ -196,7 +196,7 @@ class RecoveryLocalizationTests(unittest.TestCase):
             self.assertEqual(caught.exception.category, 'archive_preparing')
             self.assertTrue(caught.exception.retryable)
             self.assertGreater(caught.exception.retry_after_seconds, 500)
-            self.assertEqual(shlex.split(caught.exception.next_step), ['charmm-gui-cli', 'resume', str(directory), '--wait'])
+            self.assertEqual(shlex.split(caught.exception.next_step), ['molsysforge', 'resume', str(directory), '--wait'])
         client.download.assert_not_called()
         client.status.assert_not_called()
         client.submit.assert_not_called()
@@ -207,7 +207,7 @@ class RecoveryLocalizationTests(unittest.TestCase):
             directory, _ = self.task(name=remote)
             client = Mock()
             client.status.return_value = {'status': remote}
-            with patch('charmm_gui_cli.pipeline.workflow.time.monotonic', side_effect=[0, 2]), self.assertRaises(ToolError) as caught:
+            with patch('molsysforge.pipeline.workflow.time.monotonic', side_effect=[0, 2]), self.assertRaises(ToolError) as caught:
                 workflow.resume(client, directory, wait=True, max_wait=1)
             self.assertEqual(caught.exception.category, category)
             self.assertEqual(caught.exception.key, key)
@@ -272,7 +272,7 @@ class RecoveryLocalizationTests(unittest.TestCase):
     def test_recovery_orchestrators_require_message_keys_including_dynamic_wrappers(self):
         root = Path(__file__).resolve().parents[1]
         for name in ('pipeline/workflow.py', 'pipeline/managed.py', 'pipeline/full_build.py', 'pipeline/build_command.py'):
-            path = root / 'charmm_gui_cli' / name
+            path = root / 'molsysforge' / name
             for node in ast.walk(ast.parse(path.read_text())):
                 if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in ('ToolError', 'AuthError', 'SubmissionUnknown'):
                     self.assertIn('key', {keyword.arg for keyword in node.keywords}, f'{name}:{node.lineno}')

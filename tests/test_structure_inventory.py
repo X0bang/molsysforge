@@ -5,10 +5,10 @@ import unittest
 
 import yaml
 
-from charmm_gui_cli.chem.inputs import Atom, _pdb, _sdf
-from charmm_gui_cli.chem.precheck import inspect_protein
-from charmm_gui_cli.chem.structure_inventory import inspect_chains
-from charmm_gui_cli.store.paths import read_value
+from molsysforge.chem.inputs import Atom, _pdb, _sdf
+from molsysforge.chem.precheck import inspect_protein
+from molsysforge.chem.structure_inventory import inspect_chains
+from molsysforge.store.paths import read_value
 import test_input_policy as fixtures
 
 
@@ -200,8 +200,8 @@ class StructureInventoryTests(unittest.TestCase):
         self.assertEqual(self.protein.read_bytes(), original)
 
     def test_repeated_identity_across_ter_blocks_is_not_one_ligand_instance(self):
-        from charmm_gui_cli.chem.input_sources import _one_ligand
-        from charmm_gui_cli.store.auth import ToolError
+        from molsysforge.chem.input_sources import _one_ligand
+        from molsysforge.store.auth import ToolError
         self.protein.write_text("\n".join([fixtures.atom_line(900, "C1", "LIG", chain="L", record="HETATM"),
                                             "TER", fixtures.atom_line(901, "O1", "LIG", chain="L", record="HETATM")]) + "\n")
         atoms, _ = _pdb(self.protein)
@@ -290,7 +290,7 @@ class StructureInventoryTests(unittest.TestCase):
                 self.assertFalse((out / ".charmm-gui/full-run.json").exists())
 
     def test_summary_caps_many_chains_without_changing_full_json_inventory(self):
-        from charmm_gui_cli.presentation.terminal_output import _chain_lines
+        from molsysforge.presentation.terminal_output import _chain_lines
         lines = []
         for index, chain in enumerate("ABCDEFGHIJKLMNOPQRSTUVWXYZ"):
             lines.append(fixtures.atom_line(index + 1, "CA", chain=chain))
@@ -302,8 +302,8 @@ class StructureInventoryTests(unittest.TestCase):
         self.assertFalse(any("1 residues" in line for line in rendered))
 
     def test_component_selectors_cannot_fuse_same_identity_across_ter_blocks(self):
-        from charmm_gui_cli.chem.multicomponent import prepare_multicomponent
-        from charmm_gui_cli.store.auth import ToolError
+        from molsysforge.chem.multicomponent import prepare_multicomponent
+        from molsysforge.store.auth import ToolError
         self.fixture.lines.extend(["TER", fixtures.atom_line(900, "C1", "LIG", chain="L", resid=501,
             xyz=(0., 3.2, 0.), record="HETATM"), "TER", fixtures.atom_line(901, "O1", "LIG", chain="L", resid=501,
             xyz=(1.2, 3.2, 0.), record="HETATM", element="O")])

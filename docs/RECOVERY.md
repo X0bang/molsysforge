@@ -5,9 +5,9 @@
 ## Archiving local indexes you no longer need
 
 ```bash
-charmm-gui-cli jobs forget receptor-a             # show the plan only; write nothing
-charmm-gui-cli jobs forget receptor-a --yes       # archive the index after confirmation
-charmm-gui-cli jobs relink receptor-a /path/to/receptor-a  # restore registration
+molsysforge jobs forget receptor-a             # show the plan only; write nothing
+molsysforge jobs forget receptor-a --yes       # archive the index after confirmation
+molsysforge jobs relink receptor-a /path/to/receptor-a  # restore registration
 ```
 
 `forget` only moves the name, history and latest records of one task to `forgotten/<operation-id>/` in each index directory, keeping original bytes, checksums and an operation record. It does not delete task directories, models, inputs, logs, submission intents, sessions or website jobs, and does not free the disk space used by models. The default and `--dry-run` are both read-only; only `--yes` acts. A running process, an unfinished modeling task, or an unknown or unreadable submission intent blocks the operation.
@@ -21,11 +21,11 @@ When the original location no longer exists and the directory cannot be found by
 ## Reversible tidying of whole tasks
 
 ```bash
-charmm-gui-cli jobs clean receptor-a                 # preview only; write nothing
-charmm-gui-cli jobs clean receptor-a --yes           # move to a recoverable quarantine directory
-charmm-gui-cli jobs restore OPERATION_ID                  # preview the restore only
-charmm-gui-cli jobs restore OPERATION_ID --yes            # restore the original directory and re-register the index
-charmm-gui-cli jobs restore OPERATION_ID --to ./restored-a --no-register --yes
+molsysforge jobs clean receptor-a                 # preview only; write nothing
+molsysforge jobs clean receptor-a --yes           # move to a recoverable quarantine directory
+molsysforge jobs restore OPERATION_ID                  # preview the restore only
+molsysforge jobs restore OPERATION_ID --yes            # restore the original directory and re-register the index
+molsysforge jobs restore OPERATION_ID --to ./restored-a --no-register --yes
 ```
 
 By default `clean` uses `.charmm-gui-trash/<operation-id>/task/` next to the original task; `--trash-dir PARENT` selects a quarantine parent directory on the same file system. The archive, extracted model, inputs, reports, logs and internal evidence move as one directory; files are not copied and acceptance records are not rewritten. Task name/history indexes keep original-byte backups under the rules of `forget`. The global `index/clean-history/<operation-id>.json` and `restore.json` in the quarantine container keep location and identity records; the path of that `restore.json` can also be passed to `restore`.
@@ -43,13 +43,13 @@ An interruption can occur after the directory has moved but before the index is 
 ## Modeling and recovery commands
 
 ```bash
-charmm-gui-cli build --name receptor-a --protein protein.pdb --ligand bound.sdf
-charmm-gui-cli jobs
-charmm-gui-cli jobs watch receptor-a
-charmm-gui-cli jobs status receptor-a
-charmm-gui-cli jobs status receptor-a --remote-check
-charmm-gui-cli jobs resume receptor-a
-charmm-gui-cli jobs report receptor-a
+molsysforge build --name receptor-a --protein protein.pdb --ligand bound.sdf
+molsysforge jobs
+molsysforge jobs watch receptor-a
+molsysforge jobs status receptor-a
+molsysforge jobs status receptor-a --remote-check
+molsysforge jobs resume receptor-a
+molsysforge jobs report receptor-a
 ```
 
 Task names are 1–128 ASCII letters, digits, dots, underscores or hyphens, starting with a letter or digit. One name can only point to one task; creating a new task with an existing name is refused, with a hint to resume the original task. Directory paths and the old `build-resume` still work. The name index is stored in the XDG data directory, and login sessions are stored separately; you can resume directly after changing the working directory.
@@ -61,11 +61,11 @@ Keep the whole single-directory task, including the archive, `model/`, `inputs/`
 When the original directory cannot be found by name, the program searches the current directory and its subdirectories by `task_id`; an old name index without a UUID must match the original name, path and registration time, and nothing is guessed from names. The search does not enter models, inputs, virtual environments, hidden directories or symbolic links. If it reaches its limit or finds several copies, you must specify the directory explicitly. Read-only queries do not modify the index.
 
 ```bash
-charmm-gui-cli jobs status ./new-location/receptor-a
-charmm-gui-cli jobs relink receptor-a /new/location/receptor-a
-charmm-gui-cli jobs report receptor-a
-charmm-gui-cli jobs export receptor-a --to ./exported
-charmm-gui-cli --foreground jobs resume receptor-a
+molsysforge jobs status ./new-location/receptor-a
+molsysforge jobs relink receptor-a /new/location/receptor-a
+molsysforge jobs report receptor-a
+molsysforge jobs export receptor-a --to ./exported
+molsysforge --foreground jobs resume receptor-a
 ```
 
 `relink` only changes the task index; it does not move models or resend submissions. Mismatched identities, running tasks, and copies whose original directory still exists are refused. The source of reused preprocessing is also found again by UUID, and original snapshots, submission intents and input hashes continue to be verified; any change in evidence still blocks reuse. Local recovery of a completed task uses the existing archive and model and needs no rebuild.
@@ -86,7 +86,7 @@ Some early flat directories keep selection/parameterization intents as `submitti
 
 | Category | What to do |
 | --- | --- |
-| authentication | For an ordinary session, run `login`, then resume the original task; sessions explicitly configured with `login --remember` or `CHARMM_GUI_PASSWORD_COMMAND` can renew automatically as a pair, without resending modeling POSTs |
+| authentication | For an ordinary session, run `login`, then resume the original task; sessions explicitly configured with `login --remember` or `MOLSYSFORGE_PASSWORD_COMMAND` can renew automatically as a pair, without resending modeling POSTs |
 | access_denied | Confirm that the logged-in account owns the task, switch to the correct account and resume |
 | transient_network / transient_http | GETs during modeling wait with backoff for up to 20 minutes by default; standalone queries try at most three times and record a recoverable error when exhausted |
 | transport_error | Non-transient errors such as TLS/proxy problems enter `paused_network`; fix them and explicitly resume the same batch. Certificate verification is not disabled and there is no automatic retry loop |
@@ -101,7 +101,7 @@ Some early flat directories keep selection/parameterization intents as `submitti
 
 Automatic retries apply only to read-only GETs. Upload and modeling POSTs always keep submission intents; a network failure, authentication response or Ctrl-C cannot prove that the server created no task. An authentication problem may also come with `submission_unknown`, in which case the original task must still be reconciled after logging in.
 
-`CHARMM_GUI_GET_RETRY_SECONDS` sets the wait window of modeling GETs (0–1800 seconds, default 1200; 0 uses the original short retries). The single-read timeout is unchanged, and TLS certificate errors and 401/403 do not enter long retries. Each wait is at most 30 seconds, `run.log` records the waiting stage and heartbeats, and `jobs status` shows the waiting time; when the network recovers, the waiting marker is cleared and the original step continues.
+`MOLSYSFORGE_GET_RETRY_SECONDS` sets the wait window of modeling GETs (0–1800 seconds, default 1200; 0 uses the original short retries). The single-read timeout is unchanged, and TLS certificate errors and 401/403 do not enter long retries. Each wait is at most 30 seconds, `run.log` records the waiting stage and heartbeats, and `jobs status` shows the waiting time; when the network recovers, the waiting marker is cleared and the original step continues.
 
 Notes added to `report.txt` or `README.txt` are not acceptance evidence; on regeneration they are first saved as `.user-edited` (repeated notes use numbered backups). If the only `model/` is missing, recovery extracts the original archive again and validates it; modified models or input configurations are not overwritten.
 
@@ -110,15 +110,15 @@ The website may report `done` before the archive has been generated; the first d
 If an uncertain Quick Bilayer submission actually created a job, link its **new membrane** job ID:
 
 ```bash
-charmm-gui-cli jobs attach receptor-a --jobid YOUR_EXISTING_BUILD_ID
-charmm-gui-cli jobs resume receptor-a
+molsysforge jobs attach receptor-a --jobid YOUR_EXISTING_BUILD_ID
+molsysforge jobs resume receptor-a
 ```
 
 Before linking, the ID is verified read-only to be accessible, and using the preprocessing source ID as the membrane ID is refused. This recovers only a Quick Bilayer submission. Unknown results of the initial upload, selection or parameterization forms still require inspecting the retained response and intent, and this command cannot be used to skip preprocessing arbitrarily.
 
-Web preparation intents are reconciled with GET only by `charmm-gui-cli jobs reconcile receptor-a`. Once it confirms that a later step has been entered, it saves a snapshot; then run `jobs resume`. If the original step is still there, add `--confirm-not-submitted` only after manually confirming that it really was not submitted; the record is archived and kept, and no POST is sent automatically. If the upload response lost the ID, add `--source-jobid ID` to explicitly link a manually checked task; an ID that differs from one already recorded is refused. When the outcome cannot be determined, check through the displayed website link; the intent stays unchanged.
+Web preparation intents are reconciled with GET only by `molsysforge jobs reconcile receptor-a`. Once it confirms that a later step has been entered, it saves a snapshot; then run `jobs resume`. If the original step is still there, add `--confirm-not-submitted` only after manually confirming that it really was not submitted; the record is archived and kept, and no POST is sent automatically. If the upload response lost the ID, add `--source-jobid ID` to explicitly link a manually checked task; an ID that differs from one already recorded is refused. When the outcome cannot be determined, check through the displayed website link; the intent stays unchanged.
 
-Since 0.6.0, recovery runs in the background by default; for a synchronous exit code, run `charmm-gui-cli --foreground jobs resume receptor-a`. Stale locks are reused on restart, an active operating-system lock prevents duplicate launches, and lock files and logs are kept.
+Since 0.6.0, recovery runs in the background by default; for a synchronous exit code, run `molsysforge --foreground jobs resume receptor-a`. Stale locks are reused on restart, an active operating-system lock prevents duplicate launches, and lock files and logs are kept.
 
 ## Offline acceptance and evidence
 

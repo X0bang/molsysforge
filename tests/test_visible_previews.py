@@ -8,13 +8,13 @@ import shlex
 import unittest
 from unittest.mock import patch
 
-from charmm_gui_cli.cli import main
-from charmm_gui_cli.chem.preview import render_model
-from charmm_gui_cli.pipeline.preview import preview_run
-from charmm_gui_cli.pipeline.managed import _final_summary
-from charmm_gui_cli.presentation.reporting import verified_images
-from charmm_gui_cli.store.auth import ToolError
-from charmm_gui_cli.store.paths import read_value
+from molsysforge.cli import main
+from molsysforge.chem.preview import render_model
+from molsysforge.pipeline.preview import preview_run
+from molsysforge.pipeline.managed import _final_summary
+from molsysforge.presentation.reporting import verified_images
+from molsysforge.store.auth import ToolError
+from molsysforge.store.paths import read_value
 import test_single_directory as fixtures
 from test_preview import atom
 
@@ -81,7 +81,7 @@ class VisiblePreviewTests(unittest.TestCase):
         with self.assertRaises(ToolError) as error:
             preview_run(self.run, width=400)
         self.assertEqual(error.exception.key, 'preview.public_path_invalid')
-        self.assertEqual(shlex.split(error.exception.next_step), ['charmm-gui-cli','jobs','status',str(self.root)])
+        self.assertEqual(shlex.split(error.exception.next_step), ['molsysforge','jobs','status',str(self.root)])
         self.assertEqual(sorted(p.name for p in elsewhere.iterdir()), ['keep'])
 
     def test_visible_cache_survives_task_move_without_rewriting_scientific_evidence(self):
@@ -99,7 +99,7 @@ class VisiblePreviewTests(unittest.TestCase):
         self.assertTrue(verified_images(moved/'.charmm-gui', report)[0])
 
     def test_public_tty_and_html_report_find_visible_images(self):
-        from charmm_gui_cli.locales.i18n import set_language
+        from molsysforge.locales.i18n import set_language
         self.addCleanup(set_language)
         result = preview_run(self.run, width=400)
         for language in ('en','zh'):

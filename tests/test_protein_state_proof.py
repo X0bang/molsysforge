@@ -10,14 +10,14 @@ from unittest.mock import Mock, patch
 
 import requests
 
-from charmm_gui_cli.chem.protein_state_proof import verify_states, verify_archive_states
-from charmm_gui_cli.chem.protein_states import intent_for
-from charmm_gui_cli.pipeline import full_build, sweep, managed
-from charmm_gui_cli.pipeline.protein_states import check_prepared, ensure_prepared, RECEIPT
-from charmm_gui_cli.remote.web import WebClient
-from charmm_gui_cli.remote.protein_states import state_fields
-from charmm_gui_cli.store.auth import ToolError, atomic_json
-from charmm_gui_cli.store.paths import read_value
+from molsysforge.chem.protein_state_proof import verify_states, verify_archive_states
+from molsysforge.chem.protein_states import intent_for
+from molsysforge.pipeline import full_build, sweep, managed
+from molsysforge.pipeline.protein_states import check_prepared, ensure_prepared, RECEIPT
+from molsysforge.remote.web import WebClient
+from molsysforge.remote.protein_states import state_fields
+from molsysforge.store.auth import ToolError, atomic_json
+from molsysforge.store.paths import read_value
 import test_input_policy as fixtures
 from test_full_build import UPLOAD, SELECTION, rendered
 import test_protein_state_intent as state_fixtures
@@ -361,9 +361,9 @@ class ProteinStateProofTests(unittest.TestCase):
         self.assertTrue(managed._cache_reusable(report, evidence))
 
     def test_terminal_and_report_show_verified_states_only_after_actual_assembly_proof(self):
-        from charmm_gui_cli.locales.i18n import get_language, set_language
-        from charmm_gui_cli.presentation.terminal_output import format_build
-        from charmm_gui_cli.presentation.reporting import render_text
+        from molsysforge.locales.i18n import get_language, set_language
+        from molsysforge.presentation.terminal_output import format_build
+        from molsysforge.presentation.reporting import render_text
         self.run_advance(self.setup_web())
         self.downloaded()
         report = self.finalize(self.directory)

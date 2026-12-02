@@ -12,14 +12,14 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from charmm_gui_cli.chem.fragment_preparation import (
+from molsysforge.chem.fragment_preparation import (
     backbone_breaks, prepare_fragmented_lines, verify_fragment_preparation, remap_state_intent,
 )
-from charmm_gui_cli.chem.inputs import Atom, _pdb, _sdf
-from charmm_gui_cli.chem.input_safety import validate_protein
-from charmm_gui_cli.cli import main
-from charmm_gui_cli.locales.i18n import set_language
-from charmm_gui_cli.store.auth import ToolError
+from molsysforge.chem.inputs import Atom, _pdb, _sdf
+from molsysforge.chem.input_safety import validate_protein
+from molsysforge.cli import main
+from molsysforge.locales.i18n import set_language
+from molsysforge.store.auth import ToolError
 from tests.test_pdb_boundaries import atom
 
 
@@ -176,7 +176,7 @@ class FragmentPreparationTests(unittest.TestCase):
         self.assertTrue(verify_fragment_preparation(lines, prepared, plan)["passed"])
 
     def test_explicit_states_follow_prepared_identity_without_mutating_original_recipe(self):
-        from charmm_gui_cli.chem.protein_states import normalize_states
+        from molsysforge.chem.protein_states import normalize_states
         lines = residue(1, 1, 0) + residue(6, 2, 9, name="HIE")
         normalized, intent = normalize_states(lines, [])
         original_intent = copy.deepcopy(intent)
@@ -189,7 +189,7 @@ class FragmentPreparationTests(unittest.TestCase):
         self.assertFalse(entry["remote_verified"])
 
     def test_disulfide_recipe_endpoints_follow_two_different_fragments(self):
-        from charmm_gui_cli.chem.protein_states import normalize_states
+        from molsysforge.chem.protein_states import normalize_states
         lines = ([ssbond()] + residue(1, 1, 0, name="CYX") + residue(7, 2, 9, name="CYS")
                  + ["TER"] + residue(13, 3, 30, chain="C"))
         # Synthetic protocol fixture: only SG proximity is supplied here; this
@@ -210,8 +210,8 @@ class FragmentPreparationTests(unittest.TestCase):
             remap_state_intent(foreign, normalized, prepared, plan)
 
     def test_fingerprint_recomputation_and_unmapped_state_do_not_bypass_rederivation(self):
-        from charmm_gui_cli.chem.fragment_preparation import _fingerprint
-        from charmm_gui_cli.chem.protein_states import normalize_states
+        from molsysforge.chem.fragment_preparation import _fingerprint
+        from molsysforge.chem.protein_states import normalize_states
         normalized, intent = normalize_states(residue(1, 1, 0) + residue(6, 2, 9, name="HIE"), [])
         prepared, plan = prepare_fragmented_lines(normalized, accept_breaks=True)
         edited = copy.deepcopy(plan)
@@ -266,7 +266,7 @@ class FragmentPreparationTests(unittest.TestCase):
         self.assert_refused(lines, "fragment.unsupported_polymer", accept_breaks=True)
 
     def test_chain_exhaustion_preserves_original_and_does_not_use_reserved_ids(self):
-        from charmm_gui_cli.chem.fragment_preparation import _CHAINS
+        from molsysforge.chem.fragment_preparation import _CHAINS
         lines = self.lines[:-1] + [atom(100+i, "LIG", 1, (0, 5, 0), chain=c, record="HETATM") for i, c in enumerate(_CHAINS)]
         original = list(lines)
         self.assert_refused(lines, "fragment.chains_exhausted", accept_breaks=True)

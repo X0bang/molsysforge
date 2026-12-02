@@ -18,8 +18,8 @@ import zipfile
 
 
 ROOT_FILES = (".gitignore", "LICENSE", "pyproject.toml", "README.md", "README.zh-CN.md", "CHANGELOG.md", "RESEARCH.md", "install.sh")
-DOC_FILES = ("docs/INSTALL.md", "docs/ADVANCED.md", "docs/ARCHITECTURE.md", "docs/TESTING.md", "docs/USAGE.md", "docs/RECOVERY.md", "docs/BATCH.md", "docs/SWEEP.md", "docs/PREVIEW.md", "docs/COMPONENTS.md", "docs/I18N-TODO.md", "docs/CONVERSION.md", "docs/FEATURES.md",
-             "docs/INSTALL.zh-CN.md", "docs/ADVANCED.zh-CN.md", "docs/ARCHITECTURE.zh-CN.md", "docs/TESTING.zh-CN.md", "docs/USAGE.zh-CN.md", "docs/RECOVERY.zh-CN.md", "docs/BATCH.zh-CN.md", "docs/SWEEP.zh-CN.md", "docs/PREVIEW.zh-CN.md", "docs/COMPONENTS.zh-CN.md", "docs/I18N-TODO.zh-CN.md", "docs/CONVERSION.zh-CN.md", "docs/FEATURES.zh-CN.md")
+DOC_FILES = ("docs/INSTALL.md", "docs/ADVANCED.md", "docs/ARCHITECTURE.md", "docs/TESTING.md", "docs/RECOVERY.md", "docs/BATCH.md", "docs/SWEEP.md", "docs/PREVIEW.md", "docs/COMPONENTS.md", "docs/I18N-TODO.md", "docs/CONVERSION.md", "docs/FEATURES.md",
+             "docs/INSTALL.zh-CN.md", "docs/ADVANCED.zh-CN.md", "docs/ARCHITECTURE.zh-CN.md", "docs/TESTING.zh-CN.md", "docs/RECOVERY.zh-CN.md", "docs/BATCH.zh-CN.md", "docs/SWEEP.zh-CN.md", "docs/PREVIEW.zh-CN.md", "docs/COMPONENTS.zh-CN.md", "docs/I18N-TODO.zh-CN.md", "docs/CONVERSION.zh-CN.md", "docs/FEATURES.zh-CN.md")
 SCRIPT_FILES = ("scripts/build_release.py", "scripts/install_user.py")
 EXAMPLE_FILES = ("examples/batch.yaml", "examples/crtw-build.yaml", "examples/membrane-ligand.yaml",
                  "examples/crtw-beta-carotene.yaml", "examples/sweep.yaml", "examples/components.yaml",
@@ -84,7 +84,7 @@ def metadata(root):
 def selected_files(root):
     """Allowlist only; never recursively include user/session/runtime data."""
     names = list(ROOT_FILES + DOC_FILES + SCRIPT_FILES + EXAMPLE_FILES)
-    names += [str(path.relative_to(root)) for path in sorted((root / "charmm_gui_cli").rglob("*.py"))
+    names += [str(path.relative_to(root)) for path in sorted((root / "molsysforge").rglob("*.py"))
               if "__pycache__" not in path.parts]
     names += [str(path.relative_to(root)) for path in sorted((root / "tests").glob("test_*.py"))]
     result = []
@@ -93,7 +93,7 @@ def selected_files(root):
         if not path.is_file() or path.is_symlink() or not path.resolve().is_relative_to(root.resolve()):
             raise ValueError(f"Missing or unsafe release input: {name}")
         result.append(name)
-    if "charmm_gui_cli/__init__.py" not in result:
+    if "molsysforge/__init__.py" not in result:
         raise ValueError("Python package is missing.")
     return result
 
@@ -128,14 +128,14 @@ def write_wheel(root, output, project, names):
             digest = base64.urlsafe_b64encode(hashlib.sha256(data).digest()).rstrip(b"=").decode()
             records.append((name, "sha256=" + digest, str(len(data))))
         for name in names:
-            if name.startswith("charmm_gui_cli/"):
+            if name.startswith("molsysforge/"):
                 add(name, (root / name).read_bytes())
         for name in project["license-files"]:
             if name not in names:
                 raise ValueError("License file must be included in the source allowlist.")
             add(info + "/licenses/" + name, (root / name).read_bytes())
         add(info + "/METADATA", wheel_metadata(project))
-        add(info + "/WHEEL", "Wheel-Version: 1.0\nGenerator: charmm-gui-cli-allowlist\nRoot-Is-Purelib: true\nTag: py3-none-any\n")
+        add(info + "/WHEEL", "Wheel-Version: 1.0\nGenerator: molsysforge-allowlist\nRoot-Is-Purelib: true\nTag: py3-none-any\n")
         add(info + "/entry_points.txt", "[console_scripts]\n" + "".join(f"{name} = {target}\n" for name, target in project["scripts"].items()))
         record = io.StringIO(newline="")
         writer = csv.writer(record, lineterminator="\n")

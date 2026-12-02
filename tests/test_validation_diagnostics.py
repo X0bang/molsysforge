@@ -1,6 +1,6 @@
 """Specific stale reasons and safe recovery from missing, not edited, models."""
 
-import charmm_gui_cli.store.tasks as _task_store
+import molsysforge.store.tasks as _task_store
 
 from contextlib import redirect_stdout, redirect_stderr
 import io
@@ -8,11 +8,11 @@ import json
 import unittest
 from unittest.mock import patch
 
-from charmm_gui_cli.pipeline import managed, delivery
-from charmm_gui_cli.store.auth import atomic_json
-from charmm_gui_cli.cli import main
-from charmm_gui_cli.presentation.terminal_output import format_job_status
-from charmm_gui_cli.locales.i18n import set_language
+from molsysforge.pipeline import managed, delivery
+from molsysforge.store.auth import atomic_json
+from molsysforge.cli import main
+from molsysforge.presentation.terminal_output import format_job_status
+from molsysforge.locales.i18n import set_language
 from tests import test_single_directory as fixtures
 
 

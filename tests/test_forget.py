@@ -12,14 +12,14 @@ import time
 import unittest
 from unittest.mock import patch
 
-from charmm_gui_cli.cli import main
-from charmm_gui_cli.locales.i18n import set_language
-from charmm_gui_cli.store import tasks
-from charmm_gui_cli.store.auth import ToolError, atomic_json
-from charmm_gui_cli.store.discovery import relink
-from charmm_gui_cli.store.lifecycle import forget
-from charmm_gui_cli.store.paths import read_value
-from charmm_gui_cli.store.workers import claim
+from molsysforge.cli import main
+from molsysforge.locales.i18n import set_language
+from molsysforge.store import tasks
+from molsysforge.store.auth import ToolError, atomic_json
+from molsysforge.store.discovery import relink
+from molsysforge.store.lifecycle import forget
+from molsysforge.store.paths import read_value
+from molsysforge.store.workers import claim
 import test_single_directory as fixtures
 
 
@@ -33,7 +33,7 @@ class ForgetTests(unittest.TestCase):
         self.stack = contextlib.ExitStack()
         self.addCleanup(self.stack.close)
         self.addCleanup(set_language)
-        self.stack.enter_context(patch('charmm_gui_cli.store.tasks._registries', return_value=(self.primary,self.legacy)))
+        self.stack.enter_context(patch('molsysforge.store.tasks._registries', return_value=(self.primary,self.legacy)))
         self.stack.enter_context(patch('pathlib.Path.cwd', return_value=self.base))
         self.stack.enter_context(patch('requests.Session.request', side_effect=AssertionError('No cleanup network')))
         self.legacy.mkdir()
@@ -184,7 +184,7 @@ class ForgetTests(unittest.TestCase):
         code = '''
 import sys,time
 from pathlib import Path
-from charmm_gui_cli.store import tasks
+from molsysforge.store import tasks
 directory,index,ready,release=map(Path,sys.argv[1:])
 tasks._registry=lambda:index
 tasks._registries=lambda:(index,)
@@ -210,7 +210,7 @@ tasks.assign_name(directory,'receptor-a')
             self.assertTrue(ready.exists())
             # The index lock now queues briefly; keep the wait short so this
             # still proves that the two writers never overlap.
-            from charmm_gui_cli.store import locking
+            from molsysforge.store import locking
             with patch.object(locking,'INDEX_LOCK_WAIT',0.2), self.assertRaises(ToolError) as error:
                 forget('receptor-a',yes=True)
             self.assertEqual(error.exception.category,'lock_busy')
@@ -234,7 +234,7 @@ tasks.assign_name(directory,'receptor-a')
             atomic_json(self.run/'full-run.json',{**original,'state':'pending'})
             atomic_json(self.run/'bilayer/run.json',{**remote,'state':'pending'})
             return fd
-        with patch('charmm_gui_cli.store.lifecycle.claim',side_effect=changed), self.assertRaises(ToolError) as error:
+        with patch('molsysforge.store.lifecycle.claim',side_effect=changed), self.assertRaises(ToolError) as error:
             forget('receptor-a',yes=True)
         self.assertEqual(error.exception.key,'cleanup.remote_active')
         for path,data in before.items(): self.assertEqual(Path(path).read_bytes(),data)
@@ -268,8 +268,8 @@ tasks.assign_name(directory,'receptor-a')
         script='''
 import sys,time
 from pathlib import Path
-from charmm_gui_cli.store import tasks
-from charmm_gui_cli.store.lifecycle import forget
+from molsysforge.store import tasks
+from molsysforge.store.lifecycle import forget
 directory,index,ready=map(Path,sys.argv[1:])
 tasks._registry=lambda:index
 tasks._registries=lambda:(index,)
@@ -332,7 +332,7 @@ forget(str(directory),yes=True)
         result=forget(str(legacy),yes=True)
         self.assertIn('jobs remember',result['next_step'])
         self.assertNotIn(str(legacy),[r['directory'] for r in tasks.list_records()])
-        with patch('charmm_gui_cli.pipeline.build_command.execute',side_effect=AssertionError('No modeling')):
+        with patch('molsysforge.pipeline.build_command.execute',side_effect=AssertionError('No modeling')):
             code,output,error=self.call(['jobs','remember',str(legacy),'--json'])
         self.assertEqual(code,0,error)
         self.assertEqual(json.loads(output)['state'],'remembered')

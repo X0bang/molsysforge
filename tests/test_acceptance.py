@@ -3,9 +3,9 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from charmm_gui_cli.pipeline.acceptance import (assess_acceptance, check_leaflets,
+from molsysforge.pipeline.acceptance import (assess_acceptance, check_leaflets,
                                        extract_cgenff_penalties, summarize_charmm_minimization)
-from charmm_gui_cli.store.auth import ToolError
+from molsysforge.store.auth import ToolError
 
 
 WORKSPACE = Path(__file__).resolve().parents[1]

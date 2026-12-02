@@ -12,15 +12,15 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from charmm_gui_cli.chem.fragment_preparation import prepare_fragmented_lines, remap_state_intent
-from charmm_gui_cli.chem.fragment_terminals import resolve_fragment_terminals
-from charmm_gui_cli.chem.pdb_normalization import N_TERMINALS, C_TERMINALS
-from charmm_gui_cli.chem.protein_states import normalize_states
-from charmm_gui_cli.locales.i18n import set_language
-from charmm_gui_cli.pipeline.build_config import validate_preparation
-from charmm_gui_cli.pipeline.full_build import _preparation_fields
-from charmm_gui_cli.remote.fragment_terminals import bind_fragment_terminals
-from charmm_gui_cli.store.auth import ToolError
+from molsysforge.chem.fragment_preparation import prepare_fragmented_lines, remap_state_intent
+from molsysforge.chem.fragment_terminals import resolve_fragment_terminals
+from molsysforge.chem.pdb_normalization import N_TERMINALS, C_TERMINALS
+from molsysforge.chem.protein_states import normalize_states
+from molsysforge.locales.i18n import set_language
+from molsysforge.pipeline.build_config import validate_preparation
+from molsysforge.pipeline.full_build import _preparation_fields
+from molsysforge.remote.fragment_terminals import bind_fragment_terminals
+from molsysforge.store.auth import ToolError
 from tests.test_fragment_preparation import residue
 
 

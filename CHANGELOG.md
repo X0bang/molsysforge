@@ -2,9 +2,18 @@
 
 ## Unreleased
 
+### Renamed
+
+- The project is now **molsysforge** (formerly charmm-gui-cli): the package, the command, the repository (`X0bang/molsysforge`) and the release assets use the new name. `charmm-gui-cli` remains installed as an alias of the command.
+- Environment variables are renamed to `MOLSYSFORGE_*` (`MOLSYSFORGE_TOKEN`, `MOLSYSFORGE_COOKIE_FILE`, `MOLSYSFORGE_PASSWORD_COMMAND`, `MOLSYSFORGE_ACCOUNT`, `MOLSYSFORGE_GET_RETRY_SECONDS`, `MOLSYSFORGE_LANG`, `MOLSYSFORGE_PYTHON`, `MOLSYSFORGE_INSTALL_ROOT`, `MOLSYSFORGE_BIN_DIR`). The former names are still read when the new one is unset.
+- The installer and the first run move `~/.config/charmm-gui-cli` and the data directory to `molsysforge`, leaving a symbolic link at the old path; remembered passwords are read from their former credential-store entry and copied to the new one. Releases and entry links made by the former installer are recognised.
+- charmm-gui-cli 0.8.x cannot `update` across the rename: run `bash install.sh` once from the new source (see [INSTALL](docs/INSTALL.md#upgrading-from-charmm-gui-cli)).
+
 ### Added
 
-- Manage several CHARMM-GUI accounts: `account add NAME`, `account list` (masked email, login state and remaining validity), `account use NAME` and `account remove NAME`; `--account NAME` (before or after the command) or `CHARMM_GUI_ACCOUNT` selects one for a single command. Each account has its own token, cookie and remembered password; `default` is the existing session location, so single-account use is unchanged. Tasks record a hash of the account that first used them and refuse to resume with another account before sending any request; background tasks keep the account they started with. Ambiguous selections (`--account` with `--token-file`, or both environment variables) are refused.
+- Manage several CHARMM-GUI accounts: `account add NAME`, `account list` (masked email, login state and remaining validity), `account use NAME` and `account remove NAME`; `--account NAME` (before or after the command) or `MOLSYSFORGE_ACCOUNT` selects one for a single command. Each account has its own token, cookie and remembered password; `default` is the existing session location, so single-account use is unchanged. Tasks record a hash of the account that first used them and refuse to resume with another account before sending any request; background tasks keep the account they started with. Ambiguous selections (`--account` with `--token-file`, or both environment variables) are refused.
+
+- Limit each CHARMM-GUI account to four tasks working with the server at once, across every command on the machine. A `build` or resume waits for a free slot; a batch or sweep member that finds the account full goes back to the queue (`waiting_account_slot`) before sending any request. Slots are file locks released automatically when a process exits.
 
 ### Fixes
 
@@ -26,7 +35,7 @@
 
 - Make `README.md` English and add a linked Chinese version at `README.zh-CN.md`; regroup both under the same headings, and state the API basis, academic-use terms and CHARMM-GUI citation.
 - Make the guides under `docs/` English, with linked Chinese versions as `docs/*.zh-CN.md`; include the new files in the repository and release allowlists.
-- Rewrite the README as a short overview of features and accuracy, and move the detailed usage into `docs/FEATURES.md` (Chinese: `docs/FEATURES.zh-CN.md`).
+- Rewrite the README as a short overview of features and accuracy, and merge the detailed usage and the former `docs/USAGE.md` into `docs/FEATURES.md` (Chinese: `docs/FEATURES.zh-CN.md`).
 - Add `benchmark/`: an equivalence benchmark of CLI-built systems against systems assembled manually through the CHARMM-GUI web interface, with English and Chinese reports, figures and a de-identified `summary.json`.
 
 ## 0.8.11

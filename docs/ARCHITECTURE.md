@@ -12,7 +12,7 @@ Python implementation imports use canonical subpackages, not historical top-leve
 - `presentation/`: progress labels, terminal summaries, stable JSON summaries and escaped reports. Views do not import the pipeline, remote requests or command handlers.
 - `locales/`: bilingual message catalog, language selection and help text.
 
-`_compat.MODULE_ALIASES` is the single registry for historical Python imports such as `charmm_gui_cli.auth`. Small legacy shims consult it only when explicitly imported. They return the same module objects as canonical paths; there is no global import hook. Internal implementation and regression mocks use canonical paths. Existing top-level imports and the historical background-worker module entry point remain available.
+`_compat.MODULE_ALIASES` is the single registry for historical Python imports such as `molsysforge.auth`. Small legacy shims consult it only when explicitly imported. They return the same module objects as canonical paths; there is no global import hook. Internal implementation and regression mocks use canonical paths. Existing top-level imports and the historical background-worker module entry point remain available.
 
 Implementation libraries previously located under `commands/` now live in `pipeline.build_command`, `pipeline.updater`, `presentation.reporting` and `presentation.terminal_output`. Task-management, background execution and delivery orchestration use `pipeline.managed`, `pipeline.background` and `pipeline.delivery`; the former `store.managed/background/delivery` modules are explicit compatibility shims, not internal dependencies. Integrations should use canonical paths or the retained top-level compatibility imports.
 

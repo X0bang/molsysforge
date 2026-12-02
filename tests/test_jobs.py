@@ -1,6 +1,6 @@
 """Named task lookup, recovery evidence, and read-only status regression tests."""
 
-import charmm_gui_cli.store.tasks as _task_store
+import molsysforge.store.tasks as _task_store
 
 import contextlib
 import io
@@ -11,9 +11,9 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from charmm_gui_cli.pipeline import managed
-from charmm_gui_cli.store.auth import ToolError, atomic_json, atomic_write
-from charmm_gui_cli.cli import main
+from molsysforge.pipeline import managed
+from molsysforge.store.auth import ToolError, atomic_json, atomic_write
+from molsysforge.cli import main
 
 
 class JobsTests(unittest.TestCase):
@@ -59,7 +59,7 @@ class JobsTests(unittest.TestCase):
         for value in ("../escape", "/absolute", ".hidden", "", "a b", "a/b", "x" * 129):
             with self.subTest(value=value), self.assertRaises(ToolError):
                 _task_store.assign_name(self.directory, value)
-        self.assertFalse((self.home / ".config/charmm-gui-cli/names").exists())
+        self.assertFalse((self.home / ".config/molsysforge/names").exists())
 
     def test_unknown_or_moved_named_run_is_actionable_error(self):
         with self.assertRaisesRegex(ToolError, "Unknown job"):
@@ -90,8 +90,8 @@ class JobsTests(unittest.TestCase):
         (self.directory / "bilayer").mkdir()
         atomic_json(self.directory / "bilayer/run.json", {"job_id": "123", "state": "running"})
         before = (self.directory / "bilayer/run.json").read_bytes()
-        with patch("charmm_gui_cli.store.auth.load_token", return_value=("test-token", "mock")), \
-                patch("charmm_gui_cli.remote.api.Client.status", return_value={"status": "done", "hasTarFile": True}) as status:
+        with patch("molsysforge.store.auth.load_token", return_value=("test-token", "mock")), \
+                patch("molsysforge.remote.api.Client.status", return_value={"status": "done", "hasTarFile": True}) as status:
             result = managed.inspect_run("example", remote_check=True)
         status.assert_called_once_with("123")
         self.assertTrue(result["server_checked"])
@@ -102,7 +102,7 @@ class JobsTests(unittest.TestCase):
 
     def test_named_resume_routes_to_existing_directory(self):
         _task_store.assign_name(self.directory, "example")
-        with patch("charmm_gui_cli.pipeline.build_command.execute", return_value=({"state": "running"}, 0)) as execute:
+        with patch("molsysforge.pipeline.build_command.execute", return_value=({"state": "running"}, 0)) as execute:
             self.assertEqual(self.call(["jobs", "resume", "example", "--no-wait"])[0], 0)
         self.assertEqual(execute.call_args.args[0].directory, self.directory)
         self.assertFalse(execute.call_args.args[0].wait)
@@ -112,8 +112,8 @@ class JobsTests(unittest.TestCase):
         (self.directory / "bilayer").mkdir()
         atomic_json(self.directory / "bilayer/run.json", {"job_id": "123", "state": "done"})
         before = (self.directory / "bilayer/run.json").read_bytes()
-        with patch("charmm_gui_cli.store.auth.load_token", return_value=("test-token", "mock")), \
-                patch("charmm_gui_cli.remote.api.Client.status", return_value={"status": "compressing", "hasTarFile": False}):
+        with patch("molsysforge.store.auth.load_token", return_value=("test-token", "mock")), \
+                patch("molsysforge.remote.api.Client.status", return_value={"status": "compressing", "hasTarFile": False}):
             result = managed.inspect_run("example", remote_check=True)
         self.assertEqual(result["remote_status"], "archive_preparing")
         self.assertFalse(result["archive_available"])
@@ -137,8 +137,8 @@ class JobsTests(unittest.TestCase):
         (self.directory / "bilayer").mkdir()
         atomic_write(self.directory / "bilayer/charmm-gui.tgz", "mock archive")
         _task_store.assign_name(self.directory, "example")
-        with patch("charmm_gui_cli.pipeline.build_command.load_token") as auth, \
-                patch("charmm_gui_cli.pipeline.full_build.advance") as advance, \
+        with patch("molsysforge.pipeline.build_command.load_token") as auth, \
+                patch("molsysforge.pipeline.full_build.advance") as advance, \
                 patch.object(managed, "finalize_managed_build", return_value={"passed": True, "checks": {}}):
             code, result, _ = self.call(["jobs", "resume", "example", "--no-grompp"])
         self.assertEqual(code, 0)
@@ -151,8 +151,8 @@ class JobsTests(unittest.TestCase):
         (self.directory / "bilayer").mkdir()
         atomic_json(self.directory / "bilayer/run.json", {"schema_version": 1, "job_id": "123", "state": "ligands_present"})
         atomic_write(self.directory / "bilayer/charmm-gui.tgz", "mock archive")
-        with patch("charmm_gui_cli.pipeline.build_command.load_token") as auth, \
-                patch("charmm_gui_cli.pipeline.full_build.advance", return_value={"state": "ligands_present"}) as advance, \
+        with patch("molsysforge.pipeline.build_command.load_token") as auth, \
+                patch("molsysforge.pipeline.full_build.advance", return_value={"state": "ligands_present"}) as advance, \
                 patch.object(managed, "finalize_managed_build", return_value={"passed": True, "checks": {}}):
             code, result, _ = self.call(["build-resume", str(self.directory), "--no-grompp"])
         self.assertEqual(code, 0)
@@ -161,7 +161,7 @@ class JobsTests(unittest.TestCase):
         self.assertIsNone(advance.call_args.args[1])
 
     def test_corrupt_name_record_is_controlled_error(self):
-        path = self.home / ".config/charmm-gui-cli/names/broken.json"
+        path = self.home / ".config/molsysforge/names/broken.json"
         atomic_json(path, {"directory": None})
         with self.assertRaisesRegex(ToolError, "unreadable directory"):
             _task_store.resolve_run("broken")
@@ -172,7 +172,7 @@ class JobsTests(unittest.TestCase):
         code, result, error = self.call(["jobs", "report", "example"])
         self.assertEqual(code, 2)
         self.assertIsNone(result)
-        from charmm_gui_cli.locales.i18n import t
+        from molsysforge.locales.i18n import t
         self.assertIn(t("cli.stale_report"), error)
 
     def test_report_exposes_warnings_and_full_report_without_network(self):

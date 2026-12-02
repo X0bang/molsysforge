@@ -5,10 +5,10 @@ from unittest.mock import Mock, patch
 
 import requests
 
-from charmm_gui_cli import cli
-from charmm_gui_cli.locales import i18n
-from charmm_gui_cli.remote.api import AuthError, Client, SubmissionUnknown
-from charmm_gui_cli.store.auth import ToolError, recovery_guidance
+from molsysforge import cli
+from molsysforge.locales import i18n
+from molsysforge.remote.api import AuthError, Client, SubmissionUnknown
+from molsysforge.store.auth import ToolError, recovery_guidance
 
 
 class LocalizedErrorTests(unittest.TestCase):
@@ -18,7 +18,7 @@ class LocalizedErrorTests(unittest.TestCase):
     def test_legacy_message_and_dictionary_remain_compatible(self):
         error = ToolError("Legacy message", category="example")
         self.assertEqual(error.localized(), "Legacy message")
-        self.assertEqual(error.as_dict(), {"message": "Legacy message", "category": "example", "next_step": "charmm-gui-cli -h", "retryable": False})
+        self.assertEqual(error.as_dict(), {"message": "Legacy message", "category": "example", "next_step": "molsysforge -h", "retryable": False})
 
     def test_key_error_localizes_without_changing_machine_category(self):
         error = AuthError(key="api.auth_http", params={"code": 401})
@@ -39,7 +39,7 @@ class LocalizedErrorTests(unittest.TestCase):
                 Client(session=session).login("user@example.invalid", "PASSWORD_SECRET")
             error = caught.exception
             self.assertEqual(error.key, "login.bad_creds")
-            self.assertEqual(error.next_step, "charmm-gui-cli login")
+            self.assertEqual(error.next_step, "molsysforge login")
             self.assertEqual(session.request.call_count, 1)
             for language in ("zh", "en"):
                 i18n.set_language(language)
@@ -66,7 +66,7 @@ class LocalizedErrorTests(unittest.TestCase):
                 self.assertEqual(cli.main(["--lang", language, "login"]), 2)
             self.assertIn(expected, output.getvalue())
             self.assertNotIn("No user or", output.getvalue())
-            self.assertIn("charmm-gui-cli login", output.getvalue())
+            self.assertIn("molsysforge login", output.getvalue())
             self.assertNotIn("resume", output.getvalue())
 
     def test_recovery_semantics_in_both_languages(self):

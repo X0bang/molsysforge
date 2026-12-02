@@ -4,9 +4,9 @@ import json
 import unittest
 from unittest.mock import patch
 
-from charmm_gui_cli.pipeline import batch, build_command
-from charmm_gui_cli.store.auth import atomic_json
-from charmm_gui_cli.store.paths import read_value
+from molsysforge.pipeline import batch, build_command
+from molsysforge.store.auth import atomic_json
+from molsysforge.store.paths import read_value
 import test_batch_workflow as fixtures
 
 

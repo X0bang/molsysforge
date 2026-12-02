@@ -4,7 +4,7 @@ import json
 import unittest
 from unittest.mock import patch
 
-from charmm_gui_cli.chem.conversion_checks import compare_cmap_parameters
+from molsysforge.chem.conversion_checks import compare_cmap_parameters
 
 
 def topology(values=(1., 2., 3., 4.), *, types="C NH1 CT1 C NH1", dimensions="2 2"):
@@ -91,7 +91,7 @@ class ConversionChecksTests(unittest.TestCase):
         result = compare_cmap_parameters(many, other)
         self.assertEqual(result["mismatches"], 48)
         self.assertEqual(len(result["examples"]), 8)
-        with patch("charmm_gui_cli.chem.conversion_checks._MAX_MAPS", 1):
+        with patch("molsysforge.chem.conversion_checks._MAX_MAPS", 1):
             self.assertEqual(compare_cmap_parameters(many, other)["error"]["code"], "too_many_maps")
 
     def test_invalid_tolerances_and_text(self):
@@ -99,7 +99,7 @@ class ConversionChecksTests(unittest.TestCase):
             with self.subTest(value=value):
                 self.assertFalse(compare_cmap_parameters(topology(), topology(), relative_tolerance=value)["passed"])
         self.assertEqual(compare_cmap_parameters(None, topology())["error"]["code"], "invalid_text")
-        with patch("charmm_gui_cli.chem.conversion_checks._MAX_TEXT", 4):
+        with patch("molsysforge.chem.conversion_checks._MAX_TEXT", 4):
             self.assertFalse(compare_cmap_parameters(topology(), topology())["passed"])
 
 

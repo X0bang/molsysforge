@@ -13,10 +13,10 @@ from unittest.mock import patch
 
 import yaml
 
-from charmm_gui_cli.cli import parser
-from charmm_gui_cli.store.auth import ToolError, atomic_json
-from charmm_gui_cli.store import configuration, provenance, run_manifest, tasks, workers
-from charmm_gui_cli.pipeline import workflow
+from molsysforge.cli import parser
+from molsysforge.store.auth import ToolError, atomic_json
+from molsysforge.store import configuration, provenance, run_manifest, tasks, workers
+from molsysforge.pipeline import workflow
 from test_client import archive_bytes, config
 import test_single_directory as single_directory
 
@@ -45,7 +45,7 @@ class LayerBoundaryTests(unittest.TestCase):
         self.assertFalse((self.root / "download-receipt.json").exists())
 
     def test_leaf_config_normalization_matches_historical_api_and_rejects_duplicate_yaml(self):
-        from charmm_gui_cli.pipeline import config as old_config
+        from molsysforge.pipeline import config as old_config
         for name in ("mapping", "number", "composition", "validate_config", "UniqueLoader"):
             self.assertIs(getattr(old_config, name), getattr(configuration, name))
         value = config()
@@ -54,7 +54,7 @@ class LayerBoundaryTests(unittest.TestCase):
             yaml.load("version: 1\nversion: 2\n", Loader=configuration.UniqueLoader)
 
     def test_record_listing_preserves_newest_readable_order_and_readonly_enrichment(self):
-        from charmm_gui_cli.pipeline import managed
+        from molsysforge.pipeline import managed
         registry = self.root / "index"
         directories = {}
         for name in ("a", "b"):
@@ -82,7 +82,7 @@ class LayerBoundaryTests(unittest.TestCase):
     def test_all_worker_module_entry_points_resume_offline_with_the_inherited_lock(self):
         # These records deliberately use tiny synthetic archive/cached evidence;
         # success here proves process/layout compatibility, not new chemistry.
-        for module in ("charmm_gui_cli.pipeline.background", "charmm_gui_cli.background", "charmm_gui_cli.store.background"):
+        for module in ("molsysforge.pipeline.background", "molsysforge.background", "molsysforge.store.background"):
             with self.subTest(module=module):
                 fixture = single_directory.SingleDirectoryTests()
                 fixture.setUp()
@@ -103,7 +103,7 @@ class LayerBoundaryTests(unittest.TestCase):
                 fd = workers.claim(directory)
                 workers.write_lock(fd, {"pid": os.getpid(), "started_at": "2026-01-01T00:00:00+00:00"})
                 environment = dict(os.environ)
-                for key in ("CHARMMGUI_TOKEN", "CHARMM_GUI_PASSWORD_COMMAND"):
+                for key in ("MOLSYSFORGE_TOKEN", "MOLSYSFORGE_PASSWORD_COMMAND"):
                     environment.pop(key, None)
                 package_parent = str(Path(tasks.__file__).resolve().parents[2])
                 environment.update(PYTHONPATH=str(startup) + os.pathsep + package_parent + os.pathsep + environment.get("PYTHONPATH", ""),

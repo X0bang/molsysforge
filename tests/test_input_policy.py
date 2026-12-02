@@ -12,13 +12,13 @@ from unittest.mock import Mock, patch
 
 import yaml
 
-from charmm_gui_cli.cli import main
-from charmm_gui_cli.chem.inputs import Atom, _pdb, _sdf
-from charmm_gui_cli.chem.pdb_normalization import normalize_lines
-from charmm_gui_cli.chem.residues import WATERS
-from charmm_gui_cli.pipeline import full_build, sweep
-from charmm_gui_cli.store.auth import ToolError, atomic_write
-from charmm_gui_cli.store.paths import read_value
+from molsysforge.cli import main
+from molsysforge.chem.inputs import Atom, _pdb, _sdf
+from molsysforge.chem.pdb_normalization import normalize_lines
+from molsysforge.chem.residues import WATERS
+from molsysforge.pipeline import full_build, sweep
+from molsysforge.store.auth import ToolError, atomic_write
+from molsysforge.store.paths import read_value
 import test_sweep as web_fixtures
 from test_precheck import atom_line as base_atom_line
 
@@ -45,14 +45,14 @@ class InputPolicyTests(unittest.TestCase):
         self.stack = ExitStack()
         self.addCleanup(self.stack.close)
         self.stack.enter_context(patch("requests.Session.request", side_effect=AssertionError("No live network")))
-        self.stack.enter_context(patch("charmm_gui_cli.store.tasks._registry", return_value=self.root / "index.json"))
-        self.stack.enter_context(patch("charmm_gui_cli.store.tasks._registries", return_value=(self.root / "index.json",)))
+        self.stack.enter_context(patch("molsysforge.store.tasks._registry", return_value=self.root / "index.json"))
+        self.stack.enter_context(patch("molsysforge.store.tasks._registries", return_value=(self.root / "index.json",)))
         self.stack.enter_context(patch("pathlib.Path.cwd", return_value=self.root))
         # Never read the developer's real login: a valid saved session would
         # otherwise let "not logged in" tests reach the (mocked) network.
         self.stack.enter_context(patch("pathlib.Path.home", return_value=self.root / "home"))
         environment = {key: value for key, value in os.environ.items()
-                       if key not in ("CHARMMGUI_TOKEN", "CHARMM_GUI_ACCOUNT", "CHARMM_GUI_PASSWORD_COMMAND")}
+                       if key not in ("MOLSYSFORGE_TOKEN", "MOLSYSFORGE_ACCOUNT", "MOLSYSFORGE_PASSWORD_COMMAND")}
         environment["XDG_DATA_HOME"] = str(self.root / "xdg")
         self.stack.enter_context(patch.dict("os.environ", environment, clear=True))
         self.counter = 0
@@ -299,7 +299,7 @@ class InputPolicyTests(unittest.TestCase):
             self.assertIn(text, output)
 
     def test_invalid_option_mapping_does_not_mask_localized_error_or_echo_unknown_fields(self):
-        from charmm_gui_cli.chem.input_sources import prepare_sources
+        from molsysforge.chem.input_sources import prepare_sources
         for value in ([], {"not_an_option": "not-for-output"}):
             with self.assertRaises(ToolError) as error:
                 prepare_sources(out=self.root / "unused", protein=self.protein, ligand=self.ligand, input_options=value)

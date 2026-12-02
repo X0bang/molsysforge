@@ -15,8 +15,8 @@ The machine interface keeps the original requested/applied and raw form fields u
 You can directly use ligand PDBQT files in which [Meeko](https://meeko.readthedocs.io/en/develop/export_usage.html) kept `REMARK SMILES`, `REMARK SMILES IDX` and `REMARK H PARENT` for existing hydrogens:
 
 ```bash
-charmm-gui-cli check --protein protein.pdb --ligand docked.pdbqt --ligand-pose 2
-charmm-gui-cli build --protein protein.pdb --ligand docked.pdbqt --ligand-pose 2 --name receptor-a
+molsysforge check --protein protein.pdb --ligand docked.pdbqt --ligand-pose 2
+molsysforge build --protein protein.pdb --ligand docked.pdbqt --ligand-pose 2 --name receptor-a
 ```
 
 With only one pose, `--ligand-pose` is unnecessary; with several MODELs you must choose explicitly, and scores are only displayed. Coordinates of the original file, existing hydrogens and heavy atoms are not changed. Missing hydrogens temporarily recovered during conversion are not written directly to the result; `--hydrogens preserve/add_missing` finally decides whether hydrogens are added according to the defined valence. Charges and chirality/E/Z come from the SMILES and are not inferred from partial charges, distances or docking scores. Explicit declarations are stored in intermediate files through an SDF chemical definition with atom indices, and are verified when reread and when hydrogens are added.
@@ -42,7 +42,7 @@ Put the protein PDB and the bound-pose ligand SDF in your own new project direct
 The original 0.5.2 release source package does not contain this later template; users who only installed the program or use that source package can download it separately. Run the following command in your own project directory, and first make sure there is no configuration with the same name, to avoid overwriting it:
 
 ```bash
-curl -fL https://raw.githubusercontent.com/X0bang/charmm-gui-cli/main/examples/default-build.yaml \
+curl -fL https://raw.githubusercontent.com/X0bang/molsysforge/main/examples/default-build.yaml \
   -o system.yaml
 ```
 
@@ -99,8 +99,8 @@ In batch v2, put these options in `defaults.input_options` or in a member's `inp
 Backbone breaks with a C–N distance above 2.0 Å between adjacent residues are rejected by default, even when residue numbers are consecutive. If you really want to treat these positions as separate fragments, select the experimental entry point explicitly:
 
 ```bash
-charmm-gui-cli check --protein protein.pdb --ligand bound-ligand.sdf --split-chain-breaks
-charmm-gui-cli build --protein protein.pdb --ligand bound-ligand.sdf --split-chain-breaks --name fragments-a
+molsysforge check --protein protein.pdb --ligand bound-ligand.sdf --split-chain-breaks
+molsysforge build --protein protein.pdb --ligand bound-ligand.sdf --split-chain-breaks --name fragments-a
 ```
 
 In YAML it is written as follows; do not pass both a direct input switch and a build configuration file:
@@ -161,11 +161,11 @@ Indent with spaces, not tabs. Lipid ratios are relative molecule ratios, not tot
 
 ```bash
 # Local preparation and checks only; no login or upload
-charmm-gui-cli --lang en build system.yaml --name receptor-a --dry-run
+molsysforge --lang en build system.yaml --name receptor-a --dry-run
 
 # After the previous step succeeds, log in and continue the same task
-charmm-gui-cli login
-charmm-gui-cli --lang en jobs resume receptor-a
+molsysforge login
+molsysforge --lang en jobs resume receptor-a
 ```
 
 `--dry-run` creates and saves a task; it does not merely show the parameters. Resuming uses the task's saved configuration and does not reread an original YAML that was changed later. To test another set of parameters, edit the configuration first, then create a task with a new name (for example `receptor-b`); do not delete or hand-edit intermediate files, and do not force new parameters onto a submitted task.
@@ -173,20 +173,20 @@ charmm-gui-cli --lang en jobs resume receptor-a
 If you do not need a separate check, log in and run directly:
 
 ```bash
-charmm-gui-cli login
-charmm-gui-cli --lang en build system.yaml --name receptor-a
+molsysforge login
+molsysforge --lang en build system.yaml --name receptor-a
 ```
 
-Choose one of these two ways to start. Once `receptor-a` has been created, use resume. By default a background process waits, downloads and validates, and the terminal returns launch information immediately; `jobs watch receptor-a` follows the log. Scripts or Slurm use `charmm-gui-cli --foreground build ...` to wait for the final exit code. The retained compatibility options `--wait/--no-wait` no longer appear in the common help: `--no-wait` advances only one round, must be resumed afterwards and cannot replace background running. Queue scheduling for `batch/sweep` still runs in the foreground; after Ctrl-C, continue with the corresponding `batch-resume/sweep-resume`.
+Choose one of these two ways to start. Once `receptor-a` has been created, use resume. By default a background process waits, downloads and validates, and the terminal returns launch information immediately; `jobs watch receptor-a` follows the log. Scripts or Slurm use `molsysforge --foreground build ...` to wait for the final exit code. The retained compatibility options `--wait/--no-wait` no longer appear in the common help: `--no-wait` advances only one round, must be resumed afterwards and cannot replace background running. Queue scheduling for `batch/sweep` still runs in the foreground; after Ctrl-C, continue with the corresponding `batch-resume/sweep-resume`.
 
 ### 4. View progress and results, and recover from interruptions
 
 ```bash
-charmm-gui-cli jobs status receptor-a
-charmm-gui-cli jobs watch receptor-a
-charmm-gui-cli jobs resume receptor-a
-charmm-gui-cli jobs report receptor-a --format text
-charmm-gui-cli jobs report receptor-a --format html --out receptor-a.html
+molsysforge jobs status receptor-a
+molsysforge jobs watch receptor-a
+molsysforge jobs resume receptor-a
+molsysforge jobs report receptor-a --format text
+molsysforge jobs report receptor-a --format html --out receptor-a.html
 ```
 
 The HTML output file must not exist yet. After a network interruption or Ctrl-C, resume the original task rather than building again. If the submission outcome is reported as unknown, check the remote task first instead of blindly resending. Only `validated` means automatic acceptance is complete; "Done" on the website does not mean downloaded, validated, equilibrated or suitable for production simulation.
@@ -208,7 +208,7 @@ Version 1 `plan/run/resume` is only for source tasks that have completed PDB Rea
 By default `login` saves only the token and cookie, not the password. If background tasks, batches or sweeps should continue automatically after expiry, first explicitly enable one of these methods:
 
 ```bash
-charmm-gui-cli login --remember
+molsysforge login --remember
 ```
 
 The password is stored in the system credential store. Built-in system backends such as the macOS Keychain and Linux Secret Service/KWallet are accepted, with no fallback to plaintext or self-encrypted files. The credential store must be available and unlocked. The full installer includes the `auth` dependency; when installing from source with pip only, run `python -m pip install '.[auth]'`. For backends and interfaces, see the [official keyring documentation](https://keyring.readthedocs.io/en/latest/).
@@ -216,40 +216,40 @@ The password is stored in the system credential store. Built-in system backends 
 When there is no graphical interface or the system credential store is unavailable, you can use a command from your own trusted secret manager:
 
 ```bash
-export CHARMM_GUI_PASSWORD_COMMAND='/absolute/path/to/password-helper'
-charmm-gui-cli login --email your-email@example.org
+export MOLSYSFORGE_PASSWORD_COMMAND='/absolute/path/to/password-helper'
+molsysforge login --email your-email@example.org
 ```
 
 The command should print only a single-line UTF-8 password to stdout and exit with code 0; at most 4096 bytes, with a 30-second timeout. It does not go through an implicit shell, gets no interactive stdin, and the command, stdout and stderr are not recorded; do not hard-code the password in the command arguments. If you need a pipeline, implement it in a helper script you control. The environment variable must be kept in the actual environment of the worker/Slurm job; the helper command itself is trusted and maintained by the user.
 
-You must complete one `login` first to establish the account record; setting only the password command does not guess the account from an old token. The environment variable `CHARMMGUI_TOKEN` still takes precedence over the default file and is not renewed automatically; a custom token file uses only the cookie and credential store bound to its account record. Paired files are saved only after both the API and website confirm the login. The original session format and 0600 mode are unchanged, and the added account record contains no password or command. If the cookie, account or files are changed externally, automatic use stops and a new login is required.
+You must complete one `login` first to establish the account record; setting only the password command does not guess the account from an old token. The environment variable `MOLSYSFORGE_TOKEN` still takes precedence over the default file and is not renewed automatically; a custom token file uses only the cookie and credential store bound to its account record. Paired files are saved only after both the API and website confirm the login. The original session format and 0600 mode are unchanged, and the added account record contains no password or command. If the cookie, account or files are changed externally, automatic use stops and a new login is required.
 
 Renewal happens during prechecks known not to have been submitted, or during read-only requests. A modeling POST that has been sent and fails still keeps an uncertain submission record and is not resent automatically. Several processes share one renewal through a session lock; failures have a short cooldown. `jobs reconcile` does not log in automatically and still only performs remote GETs; if expired, run `login` separately first. The old `web-login` cannot overwrite a paired session; use the full `login`, or specify a separate cookie file explicitly.
 
 ```bash
-charmm-gui-cli doctor
-charmm-gui-cli logout
-charmm-gui-cli --token-file /path/to/account.token logout
+molsysforge doctor
+molsysforge logout
+molsysforge --token-file /path/to/account.token logout
 ```
 
-`doctor` only reads the local JWT lifetime and does not access the credential store or the server; with less than two hours left, a reminder is shown when modeling starts. `logout` clears only the selected token, cookie, account record and the corresponding remembered password. Lock files and non-secret failure-cooldown records may remain; models/logs/task indexes are untouched, and server-side tokens are not revoked. If deletion from the system credential store fails, an error is reported explicitly instead of falsely claiming a successful logout; unlock it and retry. If `CHARMMGUI_TOKEN` is set, you must also run `unset CHARMMGUI_TOKEN` yourself.
+`doctor` only reads the local JWT lifetime and does not access the credential store or the server; with less than two hours left, a reminder is shown when modeling starts. `logout` clears only the selected token, cookie, account record and the corresponding remembered password. Lock files and non-secret failure-cooldown records may remain; models/logs/task indexes are untouched, and server-side tokens are not revoked. If deletion from the system credential store fails, an error is reported explicitly instead of falsely claiming a successful logout; unlock it and retry. If `MOLSYSFORGE_TOKEN` is set, you must also run `unset MOLSYSFORGE_TOKEN` yourself.
 
 ### Multiple accounts and HPC deployment
 
 Several CHARMM-GUI accounts can be kept on one machine, for example a personal and a group account, each with its own login. If you only have one account, nothing changes: `login` and `logout` work as before, on the account named `default`.
 
 ```bash
-charmm-gui-cli account add lab          # add an account named "lab" (asks for email and password)
-charmm-gui-cli account list             # all accounts, login state and how long each login stays valid
-charmm-gui-cli account use lab          # switch: later commands use "lab"
-charmm-gui-cli account use default      # switch back to your own account
-charmm-gui-cli --account lab build ...  # use "lab" for this one command, without switching
-charmm-gui-cli account remove lab       # log out "lab" and remove its login files
+molsysforge account add lab          # add an account named "lab" (asks for email and password)
+molsysforge account list             # all accounts, login state and how long each login stays valid
+molsysforge account use lab          # switch: later commands use "lab"
+molsysforge account use default      # switch back to your own account
+molsysforge --account lab build ...  # use "lab" for this one command, without switching
+molsysforge account remove lab       # log out "lab" and remove its login files
 ```
 
 `account list` shows a shortened email, whether the login is still valid, and how long it remains valid (about 12 hours after `login`; with `--remember` it is renewed automatically). `login` and `logout` act on the current account. `account add NAME --remember` keeps that account's password in the system credential store, separately for each account.
 
-`--account` can go before or after the subcommand. In job scripts, set `CHARMM_GUI_ACCOUNT=lab`. The order is: `--account` or `--token-file` on the command line, then `CHARMM_GUI_ACCOUNT`, then `CHARMMGUI_TOKEN`, then the account chosen with `account use`. `--account` cannot be combined with `--token-file` or `login --save-to`, and if both `CHARMM_GUI_ACCOUNT` and `CHARMMGUI_TOKEN` are set the command stops instead of guessing the account. Account names use 1–64 ASCII letters, digits, dots, underscores or hyphens. Logins are kept under `~/.config/charmm-gui-cli/accounts/NAME/`, created with mode 0700.
+`--account` can go before or after the subcommand. In job scripts, set `MOLSYSFORGE_ACCOUNT=lab`. The order is: `--account` or `--token-file` on the command line, then `MOLSYSFORGE_ACCOUNT`, then `MOLSYSFORGE_TOKEN`, then the account chosen with `account use`. `--account` cannot be combined with `--token-file` or `login --save-to`, and if both `MOLSYSFORGE_ACCOUNT` and `MOLSYSFORGE_TOKEN` are set the command stops instead of guessing the account. Account names use 1–64 ASCII letters, digits, dots, underscores or hyphens. Logins are kept under `~/.config/molsysforge/accounts/NAME/`, created with mode 0700.
 
 A task records which account first used it, as a hash of the account identifier in `account.json` in the task directory, with no email, token or cookie. CHARMM-GUI jobs are visible only to the account that created them, so resuming a task with another account stops locally before any request and names the original account. A background task keeps the account it was started with, even if you switch with `account use` afterwards. Each account follows `--max-active` and `--submit-interval` on its own; the program does not spread one queue across accounts. Use another person's account only with their permission: let them run `account add` and type their own password, and run `account remove` when you no longer need it.
 
@@ -260,23 +260,23 @@ On a shared HPC installation, each user keeps accounts under their own home dire
 An official JWT can be used with the same Bearer protocol but is not equivalent to a website cookie. Building from raw structures needs both sessions for the same account, which the default `login` handles automatically.
 
 ```bash
-charmm-gui-cli login --save-to /path/to/account.token
-charmm-gui-cli --token-file /path/to/account.token build system.yaml
+molsysforge login --save-to /path/to/account.token
+molsysforge --token-file /path/to/account.token build system.yaml
 ```
 
 By default the cookie is written to `session.cookies.json` in the token's directory; `--cookies` overrides this. If you already have an official token:
 
 ```bash
-charmm-gui-cli web-login --cookies /path/to/account.cookies.json
-charmm-gui-cli --token-file ~/.charmmgui_token build system.yaml \
+molsysforge web-login --cookies /path/to/account.cookies.json
+molsysforge --token-file ~/.charmmgui_token build system.yaml \
   --cookies /path/to/account.cookies.json
 ```
 
-`--token-file` can go before or after the subcommand. Credential precedence is: explicit file or `--account` → `CHARMM_GUI_ACCOUNT` → `CHARMMGUI_TOKEN` environment variable → account chosen with `account use` (otherwise the global session) → legacy `session.token` in the current directory → `~/.charmmgui_token`. If the selected credential is invalid, the account is not switched silently. An environment-variable token is paired with the global cookie by default, and the user must ensure they belong to the same account; if you cannot confirm this, use explicit paths or the default `login`.
+`--token-file` can go before or after the subcommand. Credential precedence is: explicit file or `--account` → `MOLSYSFORGE_ACCOUNT` → `MOLSYSFORGE_TOKEN` environment variable → account chosen with `account use` (otherwise the global session) → legacy `session.token` in the current directory → `~/.charmmgui_token`. If the selected credential is invalid, the account is not switched silently. An environment-variable token is paired with the global cookie by default, and the user must ensure they belong to the same account; if you cannot confirm this, use explicit paths or the default `login`.
 
 ```bash
-charmm-gui-cli auth --check --jobid 1234567890
-charmm-gui-cli status 1234567890 --diagnostic
+molsysforge auth --check --jobid 1234567890
+molsysforge status 1234567890 --diagnostic
 ```
 
 By default `auth` only parses the local JWT format/lifetime and does not verify the signature; `--check` needs a real job ID and verifies availability with read-only remote access. A newly uploaded task with `status=null` does not mean preparation is complete.
@@ -286,13 +286,13 @@ By default `auth` only parses the local JWT format/lifetime and does not verify 
 Ordinary `build/build-resume` already validates automatically, so there is no need to find intermediate paths. If you install GROMACS later, add a compilation check to the task:
 
 ```bash
-charmm-gui-cli build-resume /path/to/run --grompp --gmx /path/to/gmx
+molsysforge build-resume /path/to/run --grompp --gmx /path/to/gmx
 ```
 
 When importing an archive independently, use the low-level command:
 
 ```bash
-charmm-gui-cli validate /path/to/charmm-gui.tgz \
+molsysforge validate /path/to/charmm-gui.tgz \
   --input-manifest /path/to/run/inputs/input-manifest.json \
   --build-config system.yaml \
   --reference-pdb /path/to/run/inputs/complex.pdb \
@@ -306,8 +306,8 @@ The `--build-config` of this standalone command still requires the original prot
 A network interruption after a write request has been sent does not necessarily mean that the server did not create a task. The program keeps the intent, does not resend automatically, and does not allow the intent to be deleted to force a retry. If, after checking the website's job records, you have determined the API membrane job ID:
 
 ```bash
-charmm-gui-cli attach /path/to/run/bilayer --jobid 2345678901
-charmm-gui-cli build-resume /path/to/run
+molsysforge attach /path/to/run/bilayer --jobid 2345678901
+molsysforge build-resume /path/to/run
 ```
 
 `attach` can only bind an API membrane submission whose ID has not been recorded; it cannot recover an original upload with an unknown ID. Successful access also does not prove that the ID belongs to the original request, so it must be checked manually. The normal workflow needs no browser; abnormal identities/page changes may need manual handling.

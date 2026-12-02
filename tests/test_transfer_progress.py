@@ -9,13 +9,13 @@ from unittest.mock import Mock, patch
 
 import requests
 
-from charmm_gui_cli.remote.transfers import ByteProgress, archive_delay, observe
-from charmm_gui_cli.store.transfer_state import saved_transfer
-from charmm_gui_cli.locales.transfers import transfer_text
-from charmm_gui_cli.pipeline import workflow
-from charmm_gui_cli.remote.api import Client, ARCHIVE_PREPARING_MESSAGE
-from charmm_gui_cli.store.auth import ToolError, atomic_json
-from charmm_gui_cli.presentation.progress import ProgressReporter
+from molsysforge.remote.transfers import ByteProgress, archive_delay, observe
+from molsysforge.store.transfer_state import saved_transfer
+from molsysforge.locales.transfers import transfer_text
+from molsysforge.pipeline import workflow
+from molsysforge.remote.api import Client, ARCHIVE_PREPARING_MESSAGE
+from molsysforge.store.auth import ToolError, atomic_json
+from molsysforge.presentation.progress import ProgressReporter
 from test_client import archive_bytes, config, pdb, token
 
 
@@ -163,7 +163,7 @@ class TransferTests(unittest.TestCase):
         self.assertEqual(list(elsewhere.iterdir()), [])
 
     def test_interrupted_stream_marks_viewer_metadata_inactive_without_publishing_archive(self):
-        from charmm_gui_cli.remote.transfers import _OBSERVER
+        from molsysforge.remote.transfers import _OBSERVER
         client = Mock()
         client.submit.return_value, client.status.return_value = "234", {"status": "done"}
         run = self.root / "run"
@@ -178,14 +178,14 @@ class TransferTests(unittest.TestCase):
         self.assertFalse((run / "charmm-gui.tgz").exists())
 
     def test_watch_renders_live_bytes_without_signaling_or_changing_the_task(self):
-        from charmm_gui_cli.pipeline.background import watch
+        from molsysforge.pipeline.background import watch
         from test_input_policy import Terminal
         from contextlib import redirect_stdout
         atomic_json(self.root / "download-progress.json", {"active": True, "downloaded_bytes": 1048576, "total_bytes": 2097152, "job_id": "234"})
         before = (self.root / "download-progress.json").read_bytes()
         stream = Terminal()
-        with redirect_stdout(stream), patch("charmm_gui_cli.store.workers.metadata", side_effect=[{"running": True, "elapsed_seconds": 4}, {"running": False, "exit_code": 0}]), \
-                patch("charmm_gui_cli.pipeline.background.time.sleep"), patch("os.kill") as kill:
+        with redirect_stdout(stream), patch("molsysforge.store.workers.metadata", side_effect=[{"running": True, "elapsed_seconds": 4}, {"running": False, "exit_code": 0}]), \
+                patch("molsysforge.pipeline.background.time.sleep"), patch("os.kill") as kill:
             self.assertEqual(watch(self.root), 0)
         self.assertIn("1.0 MiB / 2.0 MiB", stream.getvalue())
         self.assertEqual((self.root / "download-progress.json").read_bytes(), before)

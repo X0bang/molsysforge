@@ -8,11 +8,11 @@ from pathlib import Path
 import unittest
 from unittest.mock import Mock, patch
 
-from charmm_gui_cli.locales.i18n import set_language
-from charmm_gui_cli.pipeline.background import worker
-from charmm_gui_cli.presentation.notifications import notify_completion
-from charmm_gui_cli.store.auth import atomic_json
-from charmm_gui_cli.store.workers import claim, metadata
+from molsysforge.locales.i18n import set_language
+from molsysforge.pipeline.background import worker
+from molsysforge.presentation.notifications import notify_completion
+from molsysforge.store.auth import atomic_json
+from molsysforge.store.workers import claim, metadata
 
 
 class NotificationTests(unittest.TestCase):
@@ -27,7 +27,7 @@ class NotificationTests(unittest.TestCase):
                         patch('subprocess.run', return_value=Mock(returncode=0)) as run:
                     self.assertTrue(notify_completion(code))
                 command = run.call_args.args[0]
-                self.assertEqual(command[:2], ['/usr/bin/notify-send','--app-name=charmm-gui-cli'])
+                self.assertEqual(command[:2], ['/usr/bin/notify-send','--app-name=molsysforge'])
                 self.assertIn('--', command)
                 self.assertIn(text, command[-1])
                 self.assertEqual(run.call_args.kwargs['timeout'], 5)
@@ -43,7 +43,7 @@ class NotificationTests(unittest.TestCase):
             with patch('sys.platform','linux'), patch('shutil.which', return_value='/usr/bin/notify-send'), \
                     patch('subprocess.run', side_effect=failure if isinstance(failure,Exception) else None,
                           return_value=failure), \
-                    patch('charmm_gui_cli.pipeline.build_command.execute', return_value=({'state':'validation_failed'},2)), \
+                    patch('molsysforge.pipeline.build_command.execute', return_value=({'state':'validation_failed'},2)), \
                     contextlib.redirect_stdout(output), contextlib.redirect_stderr(errors):
                 self.assertEqual(worker(directory,fd),2)
             self.assertEqual(metadata(directory)['exit_code'],2)

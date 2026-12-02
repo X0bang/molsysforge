@@ -10,10 +10,10 @@ import subprocess
 import sys
 import contextlib
 
-from charmm_gui_cli.store.auth import ToolError
-from charmm_gui_cli.store.workers import claim, metadata, write_lock
-from charmm_gui_cli.pipeline.background import watch
-from charmm_gui_cli.store.auth import atomic_json
+from molsysforge.store.auth import ToolError
+from molsysforge.store.workers import claim, metadata, write_lock
+from molsysforge.pipeline.background import watch
+from molsysforge.store.auth import atomic_json
 
 
 class BackgroundTests(unittest.TestCase):
@@ -27,38 +27,38 @@ class BackgroundTests(unittest.TestCase):
         self.assertFalse(metadata(directory)["running"])
 
     def test_foreground_returns_final_exit_code(self):
-        from charmm_gui_cli.cli import main
-        with patch("charmm_gui_cli.pipeline.build_command.execute", return_value=({"state": "validation_failed"}, 2)), \
-                patch("charmm_gui_cli.pipeline.background.launch") as launch, contextlib.redirect_stdout(io.StringIO()):
+        from molsysforge.cli import main
+        with patch("molsysforge.pipeline.build_command.execute", return_value=({"state": "validation_failed"}, 2)), \
+                patch("molsysforge.pipeline.background.launch") as launch, contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(main(["--foreground", "build", "--protein", "p.pdb", "--ligand", "l.sdf"]), 2)
         launch.assert_not_called()
 
     def test_macos_notification_is_best_effort_and_reports_failure(self):
-        from charmm_gui_cli.pipeline.background import worker
+        from molsysforge.pipeline.background import worker
         directory = Path(tempfile.mkdtemp()).resolve()
         atomic_json(directory / "worker-options.json", {"lang": "en"})
         fd = claim(directory)
-        with patch("charmm_gui_cli.pipeline.build_command.execute", return_value=({"state": "validation_failed"}, 2)), \
-                patch("charmm_gui_cli.pipeline.background.sys.platform", "darwin"), \
-                patch("charmm_gui_cli.pipeline.background.subprocess.run") as run, contextlib.redirect_stdout(io.StringIO()):
+        with patch("molsysforge.pipeline.build_command.execute", return_value=({"state": "validation_failed"}, 2)), \
+                patch("molsysforge.pipeline.background.sys.platform", "darwin"), \
+                patch("molsysforge.pipeline.background.subprocess.run") as run, contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(worker(directory, fd), 2)
         self.assertEqual(run.call_args.args[0][0], "osascript")
         self.assertIn("failed", run.call_args.args[0][-1])
         self.assertEqual(metadata(directory)["exit_code"], 2)
 
     def test_launch_detaches_after_local_checks_and_authentication(self):
-        from charmm_gui_cli.pipeline.background import launch
+        from molsysforge.pipeline.background import launch
         directory = Path(tempfile.mkdtemp()).resolve()
         atomic_json(directory / "full-run.json", {"schema_version": 2, "state": "inputs_ready"})
         args = Namespace(command="build", token_file=None, cookies=None, post_timeout=900, lang="en")
         web = Mock()
         web.request.return_value.text = '<form name="pdb"></form>'
-        with patch("charmm_gui_cli.pipeline.build_command.execute", return_value=({"directory": str(directory), "state": "inputs_ready"}, 0)) as execute, \
-                patch("charmm_gui_cli.pipeline.background.load_token", return_value=("TOKEN_SECRET", "mock")), \
-                patch("charmm_gui_cli.remote.api.Client") as api, \
-                patch("charmm_gui_cli.remote.web.WebClient", return_value=web), \
-                patch("charmm_gui_cli.pipeline.background.subprocess.Popen", return_value=Mock(pid=12345)) as popen, \
-                patch("charmm_gui_cli.pipeline.background.sys.platform", "darwin"):
+        with patch("molsysforge.pipeline.build_command.execute", return_value=({"directory": str(directory), "state": "inputs_ready"}, 0)) as execute, \
+                patch("molsysforge.pipeline.background.load_token", return_value=("TOKEN_SECRET", "mock")), \
+                patch("molsysforge.remote.api.Client") as api, \
+                patch("molsysforge.remote.web.WebClient", return_value=web), \
+                patch("molsysforge.pipeline.background.subprocess.Popen", return_value=Mock(pid=12345)) as popen, \
+                patch("molsysforge.pipeline.background.sys.platform", "darwin"):
             result, code = launch(args)
         self.assertEqual(code, 0)
         self.assertTrue(execute.call_args.args[0].dry_run)
@@ -72,7 +72,7 @@ class BackgroundTests(unittest.TestCase):
         self.assertEqual((directory / "worker-options.json").stat().st_mode & 0o777, 0o600)
 
     def test_real_fast_worker_sees_published_pid_and_keeps_its_final_record(self):
-        from charmm_gui_cli.pipeline.background import launch
+        from molsysforge.pipeline.background import launch
         directory = Path(tempfile.mkdtemp(prefix='cgui-worker-handoff-')).resolve()
         atomic_json(directory / 'full-run.json', {'schema_version': 2, 'state': 'inputs_ready'})
         args = Namespace(command='build', token_file=None, cookies=None, post_timeout=900, lang='en')
@@ -84,29 +84,29 @@ class BackgroundTests(unittest.TestCase):
 import os,sys
 from pathlib import Path
 from unittest.mock import patch
-from charmm_gui_cli.pipeline.background import worker
-from charmm_gui_cli.store.workers import metadata
-from charmm_gui_cli.store.auth import atomic_json
+from molsysforge.pipeline.background import worker
+from molsysforge.store.workers import metadata
+from molsysforge.store.auth import atomic_json
 root=Path(sys.argv[1]); fd=int(sys.argv[2]); gate=int(sys.argv[3])
 os.read(gate,1); os.close(gate)
 assert metadata(root)['pid']==os.getpid(), 'launcher PID was not handed off'
 atomic_json(root/'observed-pid.json', {'pid':os.getpid()})
-with patch('charmm_gui_cli.pipeline.build_command.execute', return_value=({'state':'inputs_ready'},2)), \
-     patch('charmm_gui_cli.presentation.notifications.notify_completion'), \
+with patch('molsysforge.pipeline.build_command.execute', return_value=({'state':'inputs_ready'},2)), \
+     patch('molsysforge.presentation.notifications.notify_completion'), \
      patch('requests.Session.request', side_effect=AssertionError('Offline worker')):
     sys.exit(worker(root,fd))
 '''
         def child(command, **kwargs):
-            self.assertEqual(command[1:3], ['-m', 'charmm_gui_cli.pipeline.background'])
+            self.assertEqual(command[1:3], ['-m', 'molsysforge.pipeline.background'])
             self.assertEqual(tuple(map(int, command[-2:])), kwargs['pass_fds'])
             process = spawn([sys.executable, '-c', script, *command[-3:]], **kwargs)
             processes.append(process)
             return process
-        with patch('charmm_gui_cli.pipeline.build_command.execute', return_value=({'directory':str(directory)},0)), \
-                patch('charmm_gui_cli.pipeline.background.load_token', return_value=('TOKEN_SECRET','mock')), \
-                patch('charmm_gui_cli.remote.api.Client'), patch('charmm_gui_cli.remote.web.WebClient', return_value=web), \
-                patch('charmm_gui_cli.pipeline.background.subprocess.Popen', side_effect=child), \
-                patch('charmm_gui_cli.pipeline.background.sys.platform', 'linux'):
+        with patch('molsysforge.pipeline.build_command.execute', return_value=({'directory':str(directory)},0)), \
+                patch('molsysforge.pipeline.background.load_token', return_value=('TOKEN_SECRET','mock')), \
+                patch('molsysforge.remote.api.Client'), patch('molsysforge.remote.web.WebClient', return_value=web), \
+                patch('molsysforge.pipeline.background.subprocess.Popen', side_effect=child), \
+                patch('molsysforge.pipeline.background.sys.platform', 'linux'):
             result, code = launch(args)
         self.assertEqual(code, 0)
         process = processes[0]
@@ -125,7 +125,7 @@ with patch('charmm_gui_cli.pipeline.build_command.execute', return_value=({'stat
         self.assertEqual(__import__('json').loads((directory/'observed-pid.json').read_text())['pid'], process.pid)
 
     def test_spawn_failure_closes_startup_pipe_and_releases_lock(self):
-        from charmm_gui_cli.pipeline.background import launch
+        from molsysforge.pipeline.background import launch
         directory = Path(tempfile.mkdtemp(prefix='cgui-worker-spawn-failure-')).resolve()
         atomic_json(directory/'full-run.json', {'schema_version':2,'state':'validated'})
         (directory/'bilayer').mkdir()
@@ -135,8 +135,8 @@ with patch('charmm_gui_cli.pipeline.build_command.execute', return_value=({'stat
         def fail(command, **kwargs):
             descriptors.extend(kwargs['pass_fds'])
             raise OSError('not displayed')
-        with patch('charmm_gui_cli.pipeline.build_command.execute', return_value=({'directory':str(directory)},0)), \
-                patch('charmm_gui_cli.pipeline.background.subprocess.Popen', side_effect=fail), self.assertRaises(OSError):
+        with patch('molsysforge.pipeline.build_command.execute', return_value=({'directory':str(directory)},0)), \
+                patch('molsysforge.pipeline.background.subprocess.Popen', side_effect=fail), self.assertRaises(OSError):
             launch(args)
         self.assertEqual(len(descriptors), 2)
         for fd in descriptors:
@@ -144,20 +144,20 @@ with patch('charmm_gui_cli.pipeline.build_command.execute', return_value=({'stat
         self.assertFalse(metadata(directory)['running'])
 
     def test_expired_login_fails_before_worker_spawn(self):
-        from charmm_gui_cli.pipeline.background import launch
+        from molsysforge.pipeline.background import launch
         directory = Path(tempfile.mkdtemp()).resolve()
         atomic_json(directory / "full-run.json", {"schema_version": 2, "state": "inputs_ready", "inputs": {"files": {}}})
         args = Namespace(command="build-resume", directory=directory, token_file=None, cookies=None, post_timeout=900)
-        with patch("charmm_gui_cli.pipeline.background.load_token", side_effect=ToolError("expired", category="authentication")), \
-                patch("charmm_gui_cli.pipeline.background.subprocess.Popen") as popen, self.assertRaises(ToolError):
+        with patch("molsysforge.pipeline.background.load_token", side_effect=ToolError("expired", category="authentication")), \
+                patch("molsysforge.pipeline.background.subprocess.Popen") as popen, self.assertRaises(ToolError):
             launch(args)
         popen.assert_not_called()
 
     def test_invalid_resume_runtime_fails_before_auth_or_spawn(self):
-        from charmm_gui_cli.pipeline.background import launch
+        from molsysforge.pipeline.background import launch
         args = Namespace(command="build-resume", directory="unused", interval=1, max_wait=60, post_timeout=900)
-        with patch("charmm_gui_cli.pipeline.background.load_token") as token, \
-                patch("charmm_gui_cli.pipeline.background.subprocess.Popen") as popen, self.assertRaises(ToolError) as error:
+        with patch("molsysforge.pipeline.background.load_token") as token, \
+                patch("molsysforge.pipeline.background.subprocess.Popen") as popen, self.assertRaises(ToolError) as error:
             launch(args)
         self.assertEqual(error.exception.key, "background.runtime_invalid")
         token.assert_not_called()
@@ -187,8 +187,8 @@ with patch('charmm_gui_cli.pipeline.build_command.execute', return_value=({'stat
 
     def test_watch_interrupt_never_signals_worker(self):
         directory = Path(tempfile.mkdtemp()).resolve()
-        with patch("charmm_gui_cli.store.workers.metadata", return_value={"running": True}), \
-                patch("charmm_gui_cli.pipeline.background.time.sleep", side_effect=KeyboardInterrupt), \
+        with patch("molsysforge.store.workers.metadata", return_value={"running": True}), \
+                patch("molsysforge.pipeline.background.time.sleep", side_effect=KeyboardInterrupt), \
                 patch("os.kill") as kill, patch("sys.stderr", io.StringIO()):
             self.assertEqual(watch(directory), 130)
             kill.assert_not_called()

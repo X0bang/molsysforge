@@ -11,13 +11,13 @@ from unittest.mock import Mock, patch
 
 import requests
 
-from charmm_gui_cli.cli import main
-from charmm_gui_cli.remote import sessions
-from charmm_gui_cli.remote.api import Client, SubmissionUnknown
-from charmm_gui_cli.remote.http_retry import new_session
-from charmm_gui_cli.remote.web import WebClient
-from charmm_gui_cli.store.auth import ToolError
-from charmm_gui_cli.store.configuration import composition
+from molsysforge.cli import main
+from molsysforge.remote import sessions
+from molsysforge.remote.api import Client, SubmissionUnknown
+from molsysforge.remote.http_retry import new_session
+from molsysforge.remote.web import WebClient
+from molsysforge.store.auth import ToolError
+from molsysforge.store.configuration import composition
 from tests import test_session_renewal as renewal
 
 
@@ -142,7 +142,7 @@ class CommandLineTests(unittest.TestCase):
         return code, output.getvalue(), error.getvalue()
 
     def parse(self, *args):
-        from charmm_gui_cli.cli import parser
+        from molsysforge.cli import parser
         return parser().parse_args(["build", "--protein", "p.pdb", "--ligand", "l.sdf", *args])
 
     def test_repeated_terminal_and_drop_options_are_joined(self):
@@ -164,25 +164,25 @@ class CommandLineTests(unittest.TestCase):
         self.assertEqual(self.call("web-step", "s.html", "--out", "o.html", "--file", "a=1", "--file", "a=2")[0], 2)
 
     def test_email_prompt_does_not_enter_stdout(self):
-        from charmm_gui_cli.presentation.prompts import ask
+        from molsysforge.presentation.prompts import ask
         with contextlib.redirect_stdout(io.StringIO()) as output, contextlib.redirect_stderr(io.StringIO()) as error, \
                 patch.object(sys, "stdin", io.StringIO("me@x.invalid\n")):
             self.assertEqual(ask("email: "), "me@x.invalid")
         self.assertEqual((output.getvalue(), error.getvalue()), ("", "email: "))
 
     def test_watch_log_lines_leave_piped_stdout_to_json(self):
-        from charmm_gui_cli.pipeline import background
+        from molsysforge.pipeline import background
         import tempfile
         directory = Path(tempfile.mkdtemp()).resolve() / ".charmm-gui"
         directory.mkdir()
-        background.log_path(directory).write_text("[12:00:00] [charmm-gui-cli] working\n")
+        background.log_path(directory).write_text("[12:00:00] [molsysforge] working\n")
         with contextlib.redirect_stdout(io.StringIO()) as output, contextlib.redirect_stderr(io.StringIO()) as error:
             background.watch(directory, json_output=True)
         self.assertEqual(output.getvalue(), "")
         self.assertIn("working", error.getvalue())
 
     def run_encoded(self, encoding, value):
-        from charmm_gui_cli import cli
+        from molsysforge import cli
         stream = io.TextIOWrapper(io.BytesIO(), encoding=encoding)
         with patch.object(sys, "stdout", stream):
             cli.emit(value)
@@ -195,7 +195,7 @@ class CommandLineTests(unittest.TestCase):
             self.assertEqual(self.run_encoded(encoding, value), value)
 
     def test_closed_pipe_is_not_a_filesystem_failure(self):
-        with patch("charmm_gui_cli.cli.dispatch", side_effect=BrokenPipeError):
+        with patch("molsysforge.cli.dispatch", side_effect=BrokenPipeError):
             code, _, error = self.call("doctor")
         self.assertEqual((code, error), (141, ""))
 

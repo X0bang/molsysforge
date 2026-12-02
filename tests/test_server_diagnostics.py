@@ -1,6 +1,6 @@
 """Sanitized remote failures are useful, durable and never trigger a replay."""
 
-import charmm_gui_cli.store.tasks as _task_store
+import molsysforge.store.tasks as _task_store
 
 from contextlib import redirect_stderr
 import io
@@ -12,13 +12,13 @@ from unittest.mock import Mock, patch
 
 import requests
 
-from charmm_gui_cli.remote.diagnostics import diagnostic
-from charmm_gui_cli.remote.api import Client, SubmissionUnknown
-from charmm_gui_cli.pipeline import managed
-from charmm_gui_cli.store.auth import ToolError, atomic_json
-from charmm_gui_cli.presentation.terminal_output import format_job_status
-from charmm_gui_cli.cli import main
-from charmm_gui_cli.locales.i18n import set_language
+from molsysforge.remote.diagnostics import diagnostic
+from molsysforge.remote.api import Client, SubmissionUnknown
+from molsysforge.pipeline import managed
+from molsysforge.store.auth import ToolError, atomic_json
+from molsysforge.presentation.terminal_output import format_job_status
+from molsysforge.cli import main
+from molsysforge.locales.i18n import set_language
 from tests.test_recovery import token, response
 
 
@@ -125,7 +125,7 @@ class DiagnosticTests(unittest.TestCase):
         session = Mock(spec=requests.Session)
         session.request.return_value = response(value={"error": "Unknown lipid POPX"})
         output = io.StringIO()
-        with patch("charmm_gui_cli.store.auth.load_token", return_value=(token(), "fixture")), \
+        with patch("molsysforge.store.auth.load_token", return_value=(token(), "fixture")), \
                 patch("requests.Session", return_value=session), redirect_stderr(output):
             self.assertEqual(main(["jobs", "status", str(run), "--remote-check", "--lang", "en"]), 2)
         self.assertIn("Unknown lipid POPX", output.getvalue())
@@ -152,8 +152,8 @@ class DiagnosticTests(unittest.TestCase):
     def test_build_error_log_contains_safe_remote_reason_and_stage_ids(self):
         from argparse import Namespace
         import sys
-        from charmm_gui_cli.pipeline import build_command
-        from charmm_gui_cli.store.run_logging import LogStream
+        from molsysforge.pipeline import build_command
+        from molsysforge.store.run_logging import LogStream
         root = Path(tempfile.mkdtemp(prefix="cgui-error-log-"))
         run = root / "sample/.charmm-gui"
         run.mkdir(parents=True)

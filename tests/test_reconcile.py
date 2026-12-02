@@ -4,9 +4,9 @@ from pathlib import Path
 import shlex
 from unittest.mock import Mock
 
-from charmm_gui_cli.store.auth import atomic_json, atomic_write
-from charmm_gui_cli.remote.reconcile import reconcile
-from charmm_gui_cli.locales.i18n import set_language
+from molsysforge.store.auth import atomic_json, atomic_write
+from molsysforge.remote.reconcile import reconcile
+from molsysforge.locales.i18n import set_language
 
 
 OLD = '''<script>var nstep=1; var formstop=0;</script><form action="?doc=input/pdbreader&amp;step=2">
@@ -31,7 +31,7 @@ class ReconcileTests(unittest.TestCase):
         self.assertTrue((self.preparation / "selection.html").is_file())
         self.assertEqual(self.web.request.call_args.args[0], "GET")
         self.assertEqual(self.web.request.call_count, 1)
-        self.assertEqual(shlex.split(result['next_step']), ['charmm-gui-cli', 'jobs', 'resume', str(self.directory)])
+        self.assertEqual(shlex.split(result['next_step']), ['molsysforge', 'jobs', 'resume', str(self.directory)])
 
     def test_same_step_requires_explicit_confirmation(self):
         self.web.request.return_value.text = OLD
@@ -43,7 +43,7 @@ class ReconcileTests(unittest.TestCase):
         self.assertFalse((self.preparation / "selection.intent.json").exists())
         self.assertTrue(Path(result["retired_intent"]).exists())
         self.assertTrue(all(call.args[0] == "GET" for call in self.web.request.call_args_list))
-        self.assertEqual(shlex.split(result['next_step']), ['charmm-gui-cli', 'jobs', 'resume', str(self.directory)])
+        self.assertEqual(shlex.split(result['next_step']), ['molsysforge', 'jobs', 'resume', str(self.directory)])
 
     def test_unknown_page_keeps_intent_even_with_confirmation(self):
         self.web.request.return_value.text = "<p>Unrecognized page</p>"
@@ -58,12 +58,12 @@ class ReconcileTests(unittest.TestCase):
             set_language(language)
             self.web.request.return_value.text = OLD
             result = reconcile(self.directory, self.web)
-            self.assertIn('charmm-gui-cli jobs reconcile named-task --confirm-not-submitted', result['next_step'])
+            self.assertIn('molsysforge jobs reconcile named-task --confirm-not-submitted', result['next_step'])
             self.assertNotIn('NAME', result['next_step'])
             self.assertTrue((self.preparation / 'selection.intent.json').exists())
             self.web.request.return_value.text = '<p>Unrecognized page</p>'
             result = reconcile(self.directory, self.web, confirm_not_submitted=True)
-            self.assertIn('charmm-gui-cli jobs status named-task', result['next_step'])
+            self.assertIn('molsysforge jobs status named-task', result['next_step'])
             self.assertNotIn('NAME', result['next_step'])
             self.assertTrue((self.preparation / 'selection.intent.json').exists())
         self.assertTrue(all(call.args[0] == 'GET' for call in self.web.request.call_args_list))
@@ -72,5 +72,5 @@ class ReconcileTests(unittest.TestCase):
         atomic_write(self.preparation / 'selection.html', OLD)
         result = reconcile(self.directory, self.web)
         self.assertEqual(result['state'], 'no_unresolved_intent')
-        self.assertEqual(shlex.split(result['next_step']), ['charmm-gui-cli', 'jobs', 'status', str(self.directory)])
+        self.assertEqual(shlex.split(result['next_step']), ['molsysforge', 'jobs', 'status', str(self.directory)])
         self.web.request.assert_not_called()

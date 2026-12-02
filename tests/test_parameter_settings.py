@@ -11,14 +11,14 @@ import unittest
 from unittest.mock import patch
 from contextlib import redirect_stdout, redirect_stderr
 
-from charmm_gui_cli.cli import main
-from charmm_gui_cli.locales.i18n import set_language
-from charmm_gui_cli.store.auth import atomic_json
-from charmm_gui_cli.store.settings import parameter_summary
-from charmm_gui_cli.store.result_files import _system_configuration
-from charmm_gui_cli.presentation.parameters import parameter_lines
-from charmm_gui_cli.presentation.reporting import display_result, render_text, render_html
-from charmm_gui_cli.presentation.terminal_output import format_build
+from molsysforge.cli import main
+from molsysforge.locales.i18n import set_language
+from molsysforge.store.auth import atomic_json
+from molsysforge.store.settings import parameter_summary
+from molsysforge.store.result_files import _system_configuration
+from molsysforge.presentation.parameters import parameter_lines
+from molsysforge.presentation.reporting import display_result, render_text, render_html
+from molsysforge.presentation.terminal_output import format_build
 import test_single_directory as single_directory
 import test_input_policy as input_policy
 
@@ -182,8 +182,8 @@ class ParameterSettingsTests(unittest.TestCase):
         base.save()
         base.publish_report()
         self.intent(directory=fixture.run, identifier='100')
-        from charmm_gui_cli.pipeline import delivery
-        from charmm_gui_cli.store.paths import read_value
+        from molsysforge.pipeline import delivery
+        from molsysforge.store.paths import read_value
         for lang in ('zh', 'en'):
             set_language(lang)
             with patch('requests.Session.request', side_effect=AssertionError('No network')):
@@ -193,7 +193,7 @@ class ParameterSettingsTests(unittest.TestCase):
             settings = json.loads((fixture.root / 'inputs/system-config.json').read_text())
             self.assertEqual(settings['parameter_summary'], parameter_summary(base.manifest, fixture.run))
             saved = read_value(fixture.run / 'full-run.json')
-            with patch('charmm_gui_cli.store.tasks.resolve_run', return_value=fixture.run), redirect_stdout(io.StringIO()) as output, redirect_stderr(io.StringIO()):
+            with patch('molsysforge.store.tasks.resolve_run', return_value=fixture.run), redirect_stdout(io.StringIO()) as output, redirect_stderr(io.StringIO()):
                 code = main(['--lang', lang, 'jobs', 'report', 'receptor-a', '--format', 'text'])
             self.assertEqual(code, 0)
             self.assertIn('NTER → GLYP', output.getvalue())

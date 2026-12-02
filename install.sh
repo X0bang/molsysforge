@@ -2,7 +2,7 @@
 set -euo pipefail
 
 CGUI_SOURCE_DIR="$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-CGUI_PYTHON="${CHARMM_GUI_PYTHON:-python3}"
+CGUI_PYTHON="${MOLSYSFORGE_PYTHON:-${CHARMM_GUI_PYTHON:-python3}}"
 if [[ "${1:-}" == "--python" ]]; then
   if [[ $# -lt 2 ]]; then
     printf '%s\n' 'Error: --python requires a Python executable.' >&2
@@ -16,7 +16,7 @@ if ! command -v "$CGUI_PYTHON" >/dev/null 2>&1; then
   exit 2
 fi
 if ! "$CGUI_PYTHON" -c 'import sys; sys.exit(0 if sys.version_info >= (3,10) else 1)'; then
-  printf '%s\n' 'Python 3.10+ is required. Select it with CHARMM_GUI_PYTHON or a leading --python PATH.' >&2
+  printf '%s\n' 'Python 3.10+ is required. Select it with MOLSYSFORGE_PYTHON or a leading --python PATH.' >&2
   exit 2
 fi
 exec "$CGUI_PYTHON" "$CGUI_SOURCE_DIR/scripts/install_user.py" --source "$CGUI_SOURCE_DIR" "$@"

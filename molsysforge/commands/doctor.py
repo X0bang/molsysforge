@@ -1,0 +1,10 @@
+"""doctor command handler."""
+
+
+def execute(args):
+    from molsysforge.cli import emit
+    from ..store.doctor import inspect_installation
+
+    report = inspect_installation(gmx=args.gmx, token_file=args.token_file, account=getattr(args, "account", None))
+    emit(report, command="doctor")
+    return 0 if report["passed"] else 2

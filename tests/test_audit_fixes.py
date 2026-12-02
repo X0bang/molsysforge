@@ -1,6 +1,6 @@
 """Read-only remote mocks and synthetic inputs for audit regression coverage."""
 
-import charmm_gui_cli.store.tasks as _task_store
+import molsysforge.store.tasks as _task_store
 
 import contextlib
 import io
@@ -10,16 +10,16 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-from charmm_gui_cli import cli
-from charmm_gui_cli.pipeline import managed
-from charmm_gui_cli.pipeline import full_build, updater, workflow
-from charmm_gui_cli.locales import i18n
-from charmm_gui_cli.remote.api import Client, SubmissionUnknown
-from charmm_gui_cli.store.auth import ToolError, atomic_json
-from charmm_gui_cli.pipeline.build_config import validate_preparation, validate_terminal_residues, load_build_config
-from charmm_gui_cli.store.configuration import composition
-from charmm_gui_cli.chem.inputs import _pdb, read_ligand, inspect_ligand, _sdf, Atom
-from charmm_gui_cli.presentation.terminal_output import format_check, format_job_status
+from molsysforge import cli
+from molsysforge.pipeline import managed
+from molsysforge.pipeline import full_build, updater, workflow
+from molsysforge.locales import i18n
+from molsysforge.remote.api import Client, SubmissionUnknown
+from molsysforge.store.auth import ToolError, atomic_json
+from molsysforge.pipeline.build_config import validate_preparation, validate_terminal_residues, load_build_config
+from molsysforge.store.configuration import composition
+from molsysforge.chem.inputs import _pdb, read_ligand, inspect_ligand, _sdf, Atom
+from molsysforge.presentation.terminal_output import format_check, format_job_status
 from tests.test_pdb_boundaries import atom
 
 
@@ -60,7 +60,7 @@ class AuditFixTests(unittest.TestCase):
 
     def test_invalid_model_options_leave_no_named_directory(self):
         run = self.root / "same-name/.charmm-gui"
-        with patch("charmm_gui_cli.chem.input_sources.prepare_sources") as prepare:
+        with patch("molsysforge.chem.input_sources.prepare_sources") as prepare:
             with self.assertRaises(ToolError):
                 managed.create_managed_build(protein="unused", ligand="unused", output=run,
                     membrane={"upper": "POPC:CHL1=3", "lower": "POPC=1", "margin_A": 20})
@@ -73,7 +73,7 @@ class AuditFixTests(unittest.TestCase):
             kwargs["out"].mkdir()
             (kwargs["out"] / "partial.pdb").write_text("partial")
             raise ToolError("Bad local input")
-        with patch("charmm_gui_cli.chem.input_sources.prepare_sources", side_effect=fail):
+        with patch("molsysforge.chem.input_sources.prepare_sources", side_effect=fail):
             for _ in range(2):
                 with self.assertRaisesRegex(ToolError, "Bad local input"):
                     managed.create_managed_build(protein="unused", ligand="unused", output=run)
@@ -92,7 +92,7 @@ class AuditFixTests(unittest.TestCase):
         self.assertFalse(run.parent.exists())
 
     def test_local_rollback_preserves_any_submission_evidence(self):
-        from charmm_gui_cli.store.local_build import local_initialization
+        from molsysforge.store.local_build import local_initialization
         for name, record in (("source", {"source_job_id": "123"}),
                              ("unknown", {"state": "submission_unknown"}),
                              ("intent", None)):
@@ -133,7 +133,7 @@ class AuditFixTests(unittest.TestCase):
         run.mkdir(parents=True)
         atomic_json(run / "full-run.json", {"schema_version": 2, "state": "parameterizing"})
         atomic_json(run / "job.json", {"name": "task"})
-        error = ToolError(key="api.invalid_lipid", params={"lipid": "POPX"}, category="api_error", next_step="charmm-gui-cli build -h")
+        error = ToolError(key="api.invalid_lipid", params={"lipid": "POPX"}, category="api_error", next_step="molsysforge build -h")
         _task_store.record_recovery(run, error)
         manifest = _task_store._read_json(run / "full-run.json")
         self.assertEqual(manifest["state"], "parameterizing")
@@ -157,7 +157,7 @@ class AuditFixTests(unittest.TestCase):
         self.assertIn("jobs reconcile " + str(run.parent), format_job_status(value))
 
     def test_check_failure_and_review_items_are_visible(self):
-        value = {"passed": False, "error": {"message": "Incorrect bound pose", "next_step": "charmm-gui-cli check -h"},
+        value = {"passed": False, "error": {"message": "Incorrect bound pose", "next_step": "molsysforge check -h"},
                  "protein": {"residues": None, "residues_missing_heavy_atoms": 2, "numbering_gaps": 1}, "review_required": True}
         text = format_check(value)
         self.assertIn("Incorrect bound pose", text)
@@ -279,7 +279,7 @@ class AuditFixTests(unittest.TestCase):
                 self.assertEqual(caught.exception.key, "update.metadata")
 
     def test_keyed_errors_relocalize_in_status(self):
-        error = ToolError(key="api.invalid_lipid", params={"lipid": "POPX"}, next_step="charmm-gui-cli build -h")
+        error = ToolError(key="api.invalid_lipid", params={"lipid": "POPX"}, next_step="molsysforge build -h")
         value = {"state": "parameterizing", "name": "task", "recovery": {"error": error.as_dict()}}
         i18n.set_language("zh")
         self.assertIn("服务器拒绝脂质", format_job_status(value))
