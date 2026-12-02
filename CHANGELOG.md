@@ -13,7 +13,7 @@
 
 - Manage several CHARMM-GUI accounts: `account add NAME`, `account list` (masked email, login state and remaining validity), `account use NAME` and `account remove NAME`; `--account NAME` (before or after the command) or `MOLSYSFORGE_ACCOUNT` selects one for a single command. Each account has its own token, cookie and remembered password; `default` is the existing session location, so single-account use is unchanged. Tasks record a hash of the account that first used them and refuse to resume with another account before sending any request; background tasks keep the account they started with. Ambiguous selections (`--account` with `--token-file`, or both environment variables) are refused.
 
-- Limit each CHARMM-GUI account to four tasks working with the server at once, across every command on the machine. A `build` or resume waits for a free slot; a batch or sweep member that finds the account full goes back to the queue (`waiting_account_slot`) before sending any request. Slots are file locks released automatically when a process exits.
+- Limit each CHARMM-GUI account to three tasks working with the server at once (the website refuses a fourth simultaneous project), across every command on the machine. A `build` or resume waits for a free slot; a batch or sweep member that finds the account full goes back to the queue (`waiting_account_slot`) before sending any request. Slots are file locks released automatically when a process exits.
 
 ### Fixes
 

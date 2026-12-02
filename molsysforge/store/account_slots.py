@@ -14,7 +14,7 @@ import time
 
 from .auth import ToolError
 
-MAX_ACTIVE = 4
+MAX_ACTIVE = 3  # The website refuses a fourth simultaneous project per account.
 POLL_SECONDS = 15.0
 
 

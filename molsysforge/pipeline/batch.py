@@ -686,8 +686,8 @@ def advance(directory, *, max_active=1, submit_interval=30, wait=True, interval=
     from molsysforge.pipeline import build_command
     if grompp and not shutil.which(gmx):
         raise ToolError("Batch --grompp requires a GROMACS executable; no remote tasks were advanced.", category="local_dependency")
-    if type(max_active) is not int or not 1 <= max_active <= 4:
-        raise ToolError("max-active must be an integer from 1 to 4.")
+    if type(max_active) is not int or not 1 <= max_active <= 3:
+        raise ToolError("max-active must be an integer from 1 to 3.")
     for value, minimum, label in ((submit_interval, 0, "submit-interval"), (interval, 10, "interval"), (max_wait, 0, "max-wait")):
         if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value < minimum or (label == "max-wait" and value == 0):
             raise ToolError(f"Invalid batch {label}.")

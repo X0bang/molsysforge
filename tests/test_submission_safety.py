@@ -219,7 +219,7 @@ class UnprovenLeaderTests(ExplicitSourceTests):
             called.append(args.directory)
             return {"state": "running"}, 0
         with patch.object(build_command, "execute", side_effect=execute):
-            batch.advance(directory, wait=False, submit_interval=0, max_active=4)
+            batch.advance(directory, wait=False, submit_interval=0, max_active=3)
         self.assertEqual(called, [second])
 
 

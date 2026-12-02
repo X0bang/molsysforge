@@ -467,7 +467,7 @@ molsysforge build --complex bound.pdb --components components.yaml
 
 批次和扫描是多任务容器，默认放在当前目录的 `./<名称>/`（未命名时为 `./batch-…/` 或 `./sweep-…/`），每个子任务内使用同样的单目录布局；独立 `preview` 输出在 `charmm-gui-previews/`。批次调度保持前台运行方式。
 
-每个 CHARMM-GUI 账号在本机所有命令中同时最多运行 4 个任务。其余 `build` 或续跑命令会等待空闲名额；批量和扫描中的成员以 `waiting_account_slot`（等待账号并发名额）状态排队。
+每个 CHARMM-GUI 账号在本机所有命令中同时最多运行 3 个任务。官网本身会以“You cannot submit more than 3 CHARMM-GUI projects simultaneously”拒绝同一账号的第 4 个并行项目。其余 `build` 或续跑命令会等待空闲名额；批量和扫描中的成员以 `waiting_account_slot`（等待账号并发名额）状态排队。
 
 ## 语言与输出
 

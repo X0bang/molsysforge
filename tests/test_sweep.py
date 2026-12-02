@@ -243,7 +243,7 @@ class SweepTests(unittest.TestCase):
             result = sweep.prepare(self.path, self.root / "scan")
             batch_dir = Path(result["batch_directory"])
             with patch("molsysforge.pipeline.build_command.execute", return_value=({"state": "preparation_running"}, 0)) as execute:
-                summary, code = batch.advance(batch_dir, wait=False, max_active=4, submit_interval=0)
+                summary, code = batch.advance(batch_dir, wait=False, max_active=3, submit_interval=0)
             self.assertEqual(execute.call_count, 1)
             self.assertEqual(summary["counts"]["waiting_preparation"], 2)
             source = Path(result["leader"])

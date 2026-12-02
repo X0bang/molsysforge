@@ -60,7 +60,7 @@ All documents are also available in Chinese. Version history: [CHANGELOG](CHANGE
 
 - **Fixed simulation settings.** The CHARMM-GUI Quick Bilayer API, which molsysforge uses for membrane assembly, always enables hydrogen mass repartitioning (HMR) and writes production inputs with a 4 fs time step at 303.15 K. These settings cannot be changed through the API.
 - **Membrane size.** The API sizes the membrane by a lateral margin, not by lipid counts.
-- **Concurrency.** Each CHARMM-GUI account runs at most four tasks at a time; further tasks wait for a free slot.
+- **Concurrency.** Each CHARMM-GUI account runs at most three tasks at a time, the website's own limit; further tasks wait for a free slot.
 
 ## Academic use and citation
 

@@ -108,7 +108,7 @@ class BatchTests(unittest.TestCase):
     def test_auth_failure_pauses_whole_batch(self):
         self.prepare()
         with patch("molsysforge.pipeline.build_command.execute", side_effect=AuthError("Login expired")) as execute:
-            result, code = batch.advance(self.directory, wait=False, max_active=4, submit_interval=0)
+            result, code = batch.advance(self.directory, wait=False, max_active=3, submit_interval=0)
             self.assertEqual(execute.call_count, 1)
             self.assertEqual(result["state"], "paused_auth")
             self.assertEqual(code, 2)
@@ -116,7 +116,7 @@ class BatchTests(unittest.TestCase):
     def test_auth_required_category_has_login_guidance(self):
         self.prepare()
         with patch("molsysforge.pipeline.build_command.execute", side_effect=ToolError("Expired", category="auth_required")) as execute:
-            result, code = batch.advance(self.directory, wait=False, max_active=4, submit_interval=0)
+            result, code = batch.advance(self.directory, wait=False, max_active=3, submit_interval=0)
         self.assertEqual(execute.call_count, 1)
         self.assertEqual(result["state"], "paused_auth")
         self.assertIn("login", result["next_step"])
@@ -127,7 +127,7 @@ class BatchTests(unittest.TestCase):
         first = self.directory / "jobs" / "first" / ".charmm-gui"
         atomic_json(first / "full-run.json", {"state": "bilayer_submitted", "build_job_id": "234"})
         with patch("molsysforge.pipeline.build_command.execute", side_effect=ToolError("GET TLS failure", category="transport_error")) as execute:
-            result, code = batch.advance(self.directory, wait=True, max_active=4, submit_interval=0)
+            result, code = batch.advance(self.directory, wait=True, max_active=3, submit_interval=0)
         self.assertEqual(execute.call_count, 1)
         self.assertEqual(code, 2)
         self.assertEqual(result["state"], "paused_network")
@@ -160,7 +160,7 @@ class BatchTests(unittest.TestCase):
             atomic_json(bilayer / "run.json", {"state": "submission_unknown", "job_id": None})
             raise KeyboardInterrupt
         with patch("molsysforge.pipeline.build_command.execute", side_effect=interrupted), self.assertRaises(KeyboardInterrupt):
-            batch.advance(self.directory, wait=False, max_active=4, submit_interval=0)
+            batch.advance(self.directory, wait=False, max_active=3, submit_interval=0)
         saved = json.loads((self.directory / "batch.json").read_text())
         self.assertEqual(saved["state"], "interrupted")
         self.assertEqual(saved["jobs"][0]["error_category"], "submission_unknown")
@@ -206,7 +206,7 @@ class BatchTests(unittest.TestCase):
     def test_uncertain_submission_preserves_active_slot(self):
         self.prepare()
         with patch("molsysforge.pipeline.build_command.execute", side_effect=SubmissionUnknown("Submission uncertain")) as execute:
-            result, code = batch.advance(self.directory, wait=False, max_active=4, submit_interval=0)
+            result, code = batch.advance(self.directory, wait=False, max_active=3, submit_interval=0)
             self.assertEqual(execute.call_count, 1)
             self.assertEqual(result["state"], "paused_inspection")
             self.assertTrue(json.loads((self.directory / "batch.json").read_text())["jobs"][0]["started"])
@@ -222,9 +222,9 @@ class BatchTests(unittest.TestCase):
     def test_submission_interval_survives_resume(self):
         self.prepare()
         with patch("molsysforge.pipeline.build_command.execute", return_value=({"state": "preparation_running"}, 0)) as execute:
-            batch.advance(self.directory, wait=False, max_active=4, submit_interval=30)
+            batch.advance(self.directory, wait=False, max_active=3, submit_interval=30)
             self.assertEqual(execute.call_count, 1)
-            batch.advance(self.directory, wait=False, max_active=4, submit_interval=30)
+            batch.advance(self.directory, wait=False, max_active=3, submit_interval=30)
             self.assertEqual(execute.call_count, 2)
 
     def test_source_fingerprint_detects_even_comment_changes(self):
@@ -274,7 +274,7 @@ class BatchTests(unittest.TestCase):
 
     def test_limits_checked_before_auth(self):
         self.prepare()
-        for options in ({"max_active": 5}, {"max_active": True}, {"submit_interval": -1}, {"interval": 1}):
+        for options in ({"max_active": 4}, {"max_active": True}, {"submit_interval": -1}, {"interval": 1}):
             with self.subTest(options=options), self.assertRaises(ToolError):
                 batch.advance(self.directory, **options)
 
@@ -484,7 +484,7 @@ class BatchTests(unittest.TestCase):
         error = SubmissionUnknown("POST outcome unknown")
         error.cause_category = "authentication"
         with patch("molsysforge.pipeline.build_command.execute", side_effect=error) as execute:
-            result, code = batch.advance(self.directory, wait=False, max_active=4, submit_interval=0)
+            result, code = batch.advance(self.directory, wait=False, max_active=3, submit_interval=0)
         self.assertEqual(execute.call_count, 1)
         self.assertEqual(result["state"], "paused_auth")
         self.assertEqual(result["jobs"][0]["error_category"], "submission_unknown")

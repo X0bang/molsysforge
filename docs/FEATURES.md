@@ -467,7 +467,7 @@ Sweeps use the [manifest example](../examples/sweep.yaml) and reuse verified pre
 
 Batches and sweeps are multi-task containers, placed by default in the current directory as `./<name>/` (or `./batch-…/` / `./sweep-…/` when unnamed), with the same single-directory layout inside each child task. Standalone `preview` output goes to `charmm-gui-previews/`. Batch scheduling runs in the foreground.
 
-Each CHARMM-GUI account runs at most four tasks at once across all commands on this machine. Further `build` or resume commands wait for a free slot; batch and sweep members wait in the queue as `waiting_account_slot`.
+Each CHARMM-GUI account runs at most three tasks at once across all commands on this machine. The website itself refuses a fourth simultaneous project with "You cannot submit more than 3 CHARMM-GUI projects simultaneously". Further `build` or resume commands wait for a free slot; batch and sweep members wait in the queue as `waiting_account_slot`.
 
 ## Language and output
 
