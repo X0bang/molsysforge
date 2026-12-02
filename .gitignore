@@ -64,6 +64,10 @@
 !/docs/images/
 /docs/images/*
 !/docs/images/assembly.webp
+!/docs/images/workflow.png
+!/docs/images/workflow.zh-CN.png
+!/docs/images/accuracy.png
+!/docs/images/accuracy.zh-CN.png
 !/examples/
 /examples/*
 !/examples/crtw-build.yaml
