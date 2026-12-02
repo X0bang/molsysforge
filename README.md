@@ -40,7 +40,7 @@ The full guide is in [Features and usage](docs/FEATURES.md).
 
 Systems built by charmm-gui-cli are consistent with those assembled manually through the CHARMM-GUI web interface. See the [benchmark](benchmark/README.md) for details.
 
-<p align="center"><img src="docs/images/accuracy.png" width="880" alt="Left: CLI and website protein models superposed with their lipid phosphate planes. Right: placement and membrane-environment metrics for seven comparisons, all within tolerance"></p>
+<p align="center"><img src="benchmark/figures/figure1.png" width="880" alt="Benchmark figure: CLI and manual CHARMM-GUI builds of identical input"></p>
 
 ## Documentation
 

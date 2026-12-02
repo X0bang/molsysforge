@@ -40,7 +40,7 @@ charmm-gui-cli build --protein protein.pdb --ligand ligand.sdf
 
 charmm-gui-cli 构建的体系与 CHARMM-GUI 网页端手动构建的体系一致，详见 [benchmark](benchmark/README.zh-CN.md)。
 
-<p align="center"><img src="docs/images/accuracy.zh-CN.png" width="880" alt="左：CLI 与网页端构建的蛋白模型叠合，并标出两者的脂质磷酸平面；右：7 组比对的定位与膜环境指标，均在容差以内"></p>
+<p align="center"><img src="benchmark/figures/figure1.png" width="880" alt="Benchmark 主图：相同输入下 CLI 与 CHARMM-GUI 网页端手动构建的对比"></p>
 
 ## 文档
 
