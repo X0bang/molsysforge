@@ -35,6 +35,18 @@ The same settings are available through `MOLSYSFORGE_PYTHON`, `MOLSYSFORGE_INSTA
 
 For logging in to start modeling, configuring a separate protein PDB/ligand SDF, running and validation, see the [features and usage guide](FEATURES.md). For batch manifests see [batch modeling](BATCH.md), and for named tasks and recovery see [recovery](RECOVERY.md). The installer includes the chemistry dependencies but not GROMACS; `--grompp` needs GROMACS configured separately. It does not install a browser either.
 
+## Installing from PyPI
+
+molsysforge is also published on [PyPI](https://pypi.org/project/molsysforge/). In a virtual environment you manage yourself:
+
+```bash
+python3 -m venv ~/molsysforge-venv && source ~/molsysforge-venv/bin/activate
+pip install "molsysforge[chem]"        # add ,auth for keyring: "molsysforge[chem,auth]"
+molsysforge --version
+```
+
+Without `[chem]` only the remote commands work; local structure preparation needs RDKit and the other chemistry packages. `molsysforge update` manages only installations made by `install.sh`; upgrade a pip installation with `pip install --upgrade "molsysforge[chem]"`.
+
 ## Offline installation
 
 On a networked machine with the same OS, CPU architecture and Python version, prepare a directory of dependency wheels (including RDKit's dependencies) and copy it to the target machine. Then use:

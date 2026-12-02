@@ -20,6 +20,7 @@
 ```bash
 git clone https://github.com/X0bang/molsysforge.git && cd molsysforge
 bash install.sh                     # Ubuntu 或 macOS，Python 3.10+
+# 或在自己的 venv 中：pip install "molsysforge[chem]"
 
 molsysforge login
 molsysforge build --protein protein.pdb --ligand ligand.sdf

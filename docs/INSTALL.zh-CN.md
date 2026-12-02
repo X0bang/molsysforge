@@ -35,6 +35,18 @@ bash install.sh --help
 
 开始建模的登录、独立蛋白 PDB/配体 SDF 配置、运行与验证见 [功能与使用](FEATURES.zh-CN.md)。批量清单见 [批量建模](BATCH.zh-CN.md)，命名任务与恢复见 [恢复说明](RECOVERY.zh-CN.md)。安装器包含化学依赖，但不安装 GROMACS；`--grompp` 需另外配置 GROMACS。它也不安装浏览器。
 
+## 从 PyPI 安装
+
+molsysforge 也发布在 [PyPI](https://pypi.org/project/molsysforge/)。在自己管理的虚拟环境中：
+
+```bash
+python3 -m venv ~/molsysforge-venv && source ~/molsysforge-venv/bin/activate
+pip install "molsysforge[chem]"        # 需要 keyring 时用 "molsysforge[chem,auth]"
+molsysforge --version
+```
+
+不加 `[chem]` 只能使用远端命令；本地结构准备需要 RDKit 等化学依赖。`molsysforge update` 只管理 `install.sh` 创建的安装；pip 安装请用 `pip install --upgrade "molsysforge[chem]"` 升级。
+
 ## 离线安装
 
 在同 OS、CPU 架构和 Python 版本的联网环境准备依赖 wheel 目录（包括 RDKit 依赖），再复制到目标机器。使用：

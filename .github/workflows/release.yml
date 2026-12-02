@@ -66,3 +66,35 @@ jobs:
           # A retry can repair an incomplete private draft without creating it again.
           gh release upload "$GITHUB_REF_NAME" "$source" "$wheel" SHA256SUMS --clobber
           gh release edit "$GITHUB_REF_NAME" --draft=false --latest
+
+  pypi:
+    # Uploads the exact files of the GitHub release through PyPI Trusted
+    # Publishing (no stored token). Re-running skips files already on PyPI.
+    needs: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: pypi
+      url: https://pypi.org/project/molsysforge/
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Download the published release files
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          mkdir dist
+          gh release download "$GITHUB_REF_NAME" --dir dist \
+            --pattern "molsysforge-${version}.tar.gz" --pattern "molsysforge-${version}-py3-none-any.whl" --pattern SHA256SUMS
+          (cd dist && sha256sum --ignore-missing --check SHA256SUMS)
+          rm dist/SHA256SUMS
+          test -s "dist/molsysforge-${version}.tar.gz"
+          test -s "dist/molsysforge-${version}-py3-none-any.whl"
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          skip-existing: true

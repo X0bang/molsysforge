@@ -64,11 +64,20 @@ class PackagingTests(unittest.TestCase):
             self.assertIn("Metadata-Version: 2.4", metadata)
             self.assertIn("License-Expression: GPL-3.0-only", metadata)
             self.assertIn("License-File: LICENSE", metadata)
+            self.assertIn("Description-Content-Type: text/markdown", metadata)
+            self.assertIn("Project-URL: Homepage, https://github.com/X0bang/molsysforge", metadata)
+            self.assertIn("Keywords: charmm-gui,", metadata)
+            description = metadata.split("\n\n", 1)[1]
+            self.assertIn("# molsysforge", description)
+            self.assertNotIn('src="docs/', description)
+            self.assertNotIn("](docs/", description)
             license_name = next(name for name in names if name.endswith(".dist-info/licenses/LICENSE"))
             self.assertEqual(wheel.read(license_name), (ROOT / "LICENSE").read_bytes())
         with tarfile.open(result["source"]) as archive:
             names = [member.name.split("/", 1)[1] for member in archive.getmembers()]
-            self.assertEqual(names, result["source_files"])
+            self.assertEqual(names, ["PKG-INFO"] + result["source_files"])
+            info = archive.extractfile(archive.getmembers()[0]).read().decode()
+            self.assertEqual(info, metadata)
             self.assertTrue(all(member.isfile() for member in archive.getmembers()))
         for line in Path(result["checksums"]).read_text().splitlines():
             digest, name = line.split("  ", 1)

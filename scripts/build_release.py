@@ -37,7 +37,7 @@ def metadata(root):
         # remain in pyproject.toml; unsupported relevant syntax fails clearly.
         sections, section = {}, ""
         pending, key = "", None
-        relevant = {"project", "project.scripts", "project.optional-dependencies"}
+        relevant = {"project", "project.scripts", "project.optional-dependencies", "project.urls"}
         for line in text.splitlines():
             stripped = line.strip()
             if not stripped or stripped.startswith("#"):
@@ -67,6 +67,7 @@ def metadata(root):
         project = sections.get("project", {})
         project["scripts"] = sections.get("project.scripts", {})
         project["optional-dependencies"] = sections.get("project.optional-dependencies", {})
+        project["urls"] = sections.get("project.urls", {})
     else:
         project = tomllib.loads(text)["project"]
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", project["name"]):
@@ -98,9 +99,38 @@ def selected_files(root):
     return result
 
 
-def wheel_metadata(project):
+REPOSITORY = "https://github.com/X0bang/molsysforge"
+
+
+def long_description(root, project):
+    """The README for PyPI, with repository-relative links made absolute.
+
+    Links point at the release tag, so the PyPI page shows the documents and
+    images of the version it describes.
+    """
+    readme = project.get("readme")
+    if not readme:
+        return None
+    text = (root / readme).read_text(encoding="utf-8")
+    tag = "v" + project["version"]
+    def absolute(target, raw):
+        if re.match(r"[a-z][a-z0-9+.-]*:|#|/", target):
+            return target
+        return (f"https://raw.githubusercontent.com/X0bang/molsysforge/{tag}/{target}" if raw
+                else f"{REPOSITORY}/blob/{tag}/{target}")
+    text = re.sub(r'(<img\b[^>]*\bsrc=")([^"]+)(")', lambda m: m.group(1) + absolute(m.group(2), True) + m.group(3), text)
+    image = re.compile(r"\.(?:png|webp|svg|jpe?g|gif)$", re.I)
+    text = re.sub(r"\]\(([^)\s]+)\)", lambda m: "](" + absolute(m.group(1), bool(image.search(m.group(1)))) + ")", text)
+    return text
+
+
+def wheel_metadata(project, description=None):
     lines = ["Metadata-Version: 2.4", f"Name: {project['name']}", f"Version: {project['version']}",
              f"Summary: {project.get('description', '')}", f"Requires-Python: {project.get('requires-python', '>=3.10')}"]
+    if project.get("keywords"):
+        lines.append("Keywords: " + ",".join(project["keywords"]))
+    lines += ["Classifier: " + value for value in project.get("classifiers", [])]
+    lines += [f"Project-URL: {label}, {url}" for label, url in project.get("urls", {}).items()]
     lines.append("License-Expression: " + project["license"])
     lines += ["License-File: " + name for name in project["license-files"]]
     lines += ["Requires-Dist: " + value for value in project.get("dependencies", [])]
@@ -110,7 +140,10 @@ def wheel_metadata(project):
             base, separator, marker = requirement.partition(";")
             condition = f'({marker.strip()}) and extra == "{extra}"' if separator else f'extra == "{extra}"'
             lines.append(f"Requires-Dist: {base.strip()}; {condition}")
-    return "\n".join(lines) + "\n\n"
+    if description is None:
+        return "\n".join(lines) + "\n\n"
+    lines.append("Description-Content-Type: text/markdown; charset=UTF-8")
+    return "\n".join(lines) + "\n\n" + description
 
 
 def write_wheel(root, output, project, names):
@@ -134,7 +167,7 @@ def write_wheel(root, output, project, names):
             if name not in names:
                 raise ValueError("License file must be included in the source allowlist.")
             add(info + "/licenses/" + name, (root / name).read_bytes())
-        add(info + "/METADATA", wheel_metadata(project))
+        add(info + "/METADATA", wheel_metadata(project, long_description(root, project)))
         add(info + "/WHEEL", "Wheel-Version: 1.0\nGenerator: molsysforge-allowlist\nRoot-Is-Purelib: true\nTag: py3-none-any\n")
         add(info + "/entry_points.txt", "[console_scripts]\n" + "".join(f"{name} = {target}\n" for name, target in project["scripts"].items()))
         record = io.StringIO(newline="")
@@ -157,6 +190,12 @@ def build(root, output, *, wheel_only=False):
         source = output / (prefix + ".tar.gz")
         with source.open("xb") as handle:
             with tarfile.open(fileobj=handle, mode="w:gz") as archive:
+                # PyPI and twine read the sdist's metadata from PKG-INFO.
+                info = wheel_metadata(project, long_description(root, project)).encode("utf-8")
+                member = tarfile.TarInfo(prefix + "/PKG-INFO")
+                member.size, member.mode = len(info), 0o644
+                member.mtime = (root / "pyproject.toml").stat().st_mtime
+                archive.addfile(member, io.BytesIO(info))
                 for name in names:
                     archive.add(root / name, arcname=prefix + "/" + name, recursive=False)
         products.append(source)
