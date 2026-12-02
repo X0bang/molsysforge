@@ -38,7 +38,6 @@ charmm-gui-cli builds the same systems as manual CHARMM-GUI assembly. In a regis
 | Membrane environment | Area per lipid, hydration, ion concentration and lipid ratio within tolerance |
 | Ligand | Bond graph and all double-bond configurations reproduced; pose RMSD 0.12–0.43 Å (8 systems) |
 | Reproducibility | Identical lipid counts and box dimensions across 5 builds from 2 accounts |
-| Recovery | 8 tasks through network failures, an operator stop and refused resumes: 16 remote jobs, none submitted twice |
 
 System size follows the membrane input: the CLI specifies a lateral margin, while the manual builds specified lipid counts. Full protocol, figures and data: [benchmark](benchmark/README.md).
 
