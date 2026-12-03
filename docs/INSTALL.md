@@ -109,6 +109,10 @@ This outputs a standard `py3-none-any.whl`, a source `.tar.gz` and `SHA256SUMS`.
 
 Tokens, cookies, runs, .venv, build, upstream clones, user test-dataset structures and arbitrary recursive directory contents are not included. The CrtW example needs test structures that the user keeps; users with a separate protein/SDF simply fill in their own paths. When adding a new deliverable document/example, update the allowlist in `scripts/build_release.py`. Before releasing, verify `SHA256SUMS` and check the file list.
 
+The wheel's METADATA and the sdist's PKG-INFO carry the README as the long description, with repository-relative links rewritten to point at the release tag, plus keywords, classifiers and project URLs from `pyproject.toml`.
+
+Pushing a tag `vX.Y.Z` runs `.github/workflows/release.yml`: it builds the packages, publishes the GitHub Release, then uploads the same verified files to PyPI through Trusted Publishing (the `pypi` environment; no token is stored). A published GitHub Release is never overwritten, and a re-run skips files already on PyPI.
+
 ## Platform validation scope
 
 GitHub CI runs English and Chinese regression tests on the four combinations of Ubuntu 22.04 and macOS with Python 3.10 and 3.13, and verifies release packaging. Through 0.8.11 the test steps piped into `tee` without `pipefail`, so a passing CI run for those releases does not prove that the tests passed. For specific history, see the [CHANGELOG](../CHANGELOG.md). Python 3.14, every CPU architecture and every system Python installation method have not been accepted individually.

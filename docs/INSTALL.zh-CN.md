@@ -109,6 +109,10 @@ python3 scripts/build_release.py --out /path/to/new-release-directory
 
 不包含 token、Cookie、runs、.venv、build、上游克隆、用户 test-dataset 结构或任意递归目录内容。CrtW 示例需用户自行保留的测试结构；独立蛋白/SDF 使用者直接填写自己的路径。加入新的交付文档/示例时，需更新 `scripts/build_release.py` 的白名单。发布前应核对 `SHA256SUMS` 并检查文件清单。
 
+wheel 的 METADATA 和 sdist 的 PKG-INFO 带有 README 作为长描述（仓库内相对链接改写为指向发布标签），以及 `pyproject.toml` 中的关键词、分类和项目链接。
+
+推送 `vX.Y.Z` 标签会运行 `.github/workflows/release.yml`：先构建发布包并发布 GitHub Release，再通过 Trusted Publishing（`pypi` 环境，不保存任何令牌）把同一组经过校验的文件上传到 PyPI。已发布的 GitHub Release 不会被覆盖；重跑时会跳过 PyPI 上已有的文件。
+
 ## 平台验证范围
 
 GitHub CI 在 Ubuntu 22.04 和 macOS、Python 3.10 和 3.13 的四种组合上运行中英文回归，并验证发布打包。0.8.11 及之前的测试步骤接 `tee` 而未启用 `pipefail`，因此这些版本 CI 显示通过并不证明测试通过。具体历史记录见 [CHANGELOG](../CHANGELOG.md)。Python 3.14、所有 CPU 架构及每种系统 Python 安装方式并未逐一验收。
