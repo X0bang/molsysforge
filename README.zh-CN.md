@@ -53,14 +53,16 @@ molsysforge 构建的体系与 CHARMM-GUI 网页端手动构建的体系一致�
 | [INSTALL](docs/INSTALL.zh-CN.md) | 安装与升级 |
 | [ADVANCED](docs/ADVANCED.zh-CN.md) | 配置文件、多账号、长时间任务 |
 | [BATCH](docs/BATCH.zh-CN.md) / [SWEEP](docs/SWEEP.zh-CN.md) | 批量建模与参数扫描 |
+| [网页 Membrane Builder](docs/WEB-BUILDER.zh-CN.md) | Quick Bilayer API 之外的设置（实验性） |
+| [Python API](docs/PYTHON-API.zh-CN.md) | 供脚本和 notebook 使用的 `molsysforge.client`（实验性） |
 | [Benchmark](benchmark/README.zh-CN.md) | 与 CHARMM-GUI 网页端手动构建的对比 |
 
 所有文档均提供英文版。版本历史见 [CHANGELOG](CHANGELOG.md)。
 
 ## 限制
 
-- **固定的模拟设置。** molsysforge 通过 CHARMM-GUI Quick Bilayer API 组装膜体系。该 API 固定启用氢质量重分配（HMR），生成的生产阶段输入采用 4 fs 步长和 303.15 K，且无法通过 API 修改。
-- **膜尺寸。** API 按横向 margin 确定膜的大小，不支持指定脂质个数。
+- **Quick Bilayer API 的设置。** molsysforge 默认通过 CHARMM-GUI Quick Bilayer API 组装膜体系。该 API 固定启用氢质量重分配（HMR），生成的生产阶段输入采用 4 fs 步长和 303.15 K，并按横向 margin 确定膜的大小，这些都无法通过 API 修改。
+- **网页 Membrane Builder（实验性）。** 设置 `builder: web`（或 `--builder web`）后，molsysforge 改为填写官网 Membrane Builder 的表单，可以按脂质个数或盒子边长定尺寸，选择离子放置方式、CaCl2/MgCl2、力场、HMR、WYF、温度、系综和模拟引擎；最终校验会从归档中核对每一项设置是否生效。批量、参数扫描和多组分建模暂不支持这种方式。它依赖官网的表单，官网改版时建模会停下，直到 molsysforge 更新。见[网页 Membrane Builder](docs/WEB-BUILDER.zh-CN.md)。
 - **并发。** 每个 CHARMM-GUI 账号同时最多运行 3 个任务（官网自身的限制），其余任务等待空闲名额。
 
 ## 学术使用与引用

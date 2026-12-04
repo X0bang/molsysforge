@@ -197,7 +197,7 @@ HTML 输出文件需尚未存在。网络中断或 Ctrl-C 后恢复原任务，�
 
 不要把 YAML 与 `--protein`、`--ligand`、`--upper`、`--lower`、`--salt` 等直接结构/建模参数混用，否则报错。要调整参数，请改 YAML；未支持的字段、重复字段、缺失文件或不合法数值也会报错。
 
-当前 `version: 2` YAML 支持独立蛋白 PDB 加配体入口，不支持把所有 CLI 选项任意搬进配置；复合物选择、`.pdbqt` 配体以外的 SMILES（`.pdbqt` 用 `ligand_smiles`）、`--components` 多组分等需使用对应直接入口/组分清单。批量或参数扫描分别使用 [批量清单](BATCH.zh-CN.md) 和 [扫描清单](SWEEP.zh-CN.md)。
+当前 `version: 2` YAML 支持独立蛋白 PDB 加配体入口，不支持把所有 CLI 选项任意搬进配置；复合物选择、`.pdbqt` 配体以外的 SMILES（`.pdbqt` 用 `ligand_smiles`）、`--components` 多组分等需使用对应直接入口/组分清单。批量或参数扫描分别使用 [批量清单](BATCH.zh-CN.md) 和 [扫描清单](SWEEP.zh-CN.md)。要改用官网 Membrane Builder 而不是 Quick Bilayer API 建膜（按脂质个数定尺寸、选择离子放置方式、力场、HMR 等第 6 步选项），设置 `builder: web`，见[网页 Membrane Builder](WEB-BUILDER.zh-CN.md)（实验性）。
 
 版本 1 的 `plan/run/resume` 只用于已完成 PDB Reader/CGenFF 的源任务，不能上传本地结构，不要与版本 2 的 `build/build-resume` 混淆。版本 1 的 `ligand_parameters_ready` 是用户声明，不是远端准备成功的证据。
 

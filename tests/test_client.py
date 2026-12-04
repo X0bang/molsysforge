@@ -441,6 +441,27 @@ class WorkflowTests(TemporaryTest):
         self.assertEqual(self.client.download.call_count, 1)
         self.assertEqual(self.client.status.call_count, 1)
 
+    def test_web_builder_record_downloads_without_api_status_and_is_strictly_read(self):
+        # builder: web: the website job is source and build job; the API reports
+        # status=null for it, so completion comes from the recorded website steps.
+        from molsysforge.store.auth import atomic_json
+        self.directory.mkdir()
+        record = {"schema_version": 1, "builder": "web", "state": "done", "remote_status": "done", "job_id": "123",
+                  "config": {"version": 1, "builder": "web", "source_job_id": "123", "expected_ligands": ["LIG"]}}
+        atomic_json(self.directory / "run.json", record)
+        self.client.download.side_effect = lambda _, path: path.write_bytes(
+            archive_bytes({"charmm-gui-123/step5_assembly.pdb": pdb("LIG")}))
+        for _ in range(2):
+            self.assertEqual(workflow.resume(self.client, self.directory)["state"], "ligands_present")
+        self.client.status.assert_not_called()
+        self.assertEqual(self.client.download.call_count, 1)
+        self.assertEqual(self.client.download.call_args[0][0], "123")
+        for change in ({"job_id": "999"}, {"remote_status": None},
+                       {"config": {**record["config"], "margin_A": 20}}, {"config": {**record["config"], "builder": "api"}}):
+            atomic_json(self.directory / "run.json", {**record, **change})
+            with self.subTest(change=change), self.assertRaises(ToolError):
+                workflow.read(self.directory)
+
     def test_remote_failure_is_recorded(self):
         workflow.start(self.client, config(), self.directory)
         self.client.status.return_value = {"status": "error"}

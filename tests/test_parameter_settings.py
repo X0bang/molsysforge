@@ -69,6 +69,28 @@ class ParameterSettingsTests(unittest.TestCase):
         self.assertEqual(self.manifest, before)
         self.assertNotIn('terminal[', json.dumps(summary))
 
+    def test_web_builder_shows_its_own_settings_and_api_summaries_are_unchanged(self):
+        api = parameter_summary(self.manifest)
+        self.assertNotIn('builder', api['requested'])
+        self.assertNotIn('simulation', api['requested'])
+        web = copy.deepcopy(self.manifest)
+        web['config'].update(builder='web', simulation={'force_field': 'c36m', 'engines': ['gromacs', 'openmm'], 'hmr': True,
+                                                       'wyf': False, 'temperature_K': 303.15, 'ensemble': 'npt'})
+        web['config']['membrane'] = {'size': 'counts', 'upper': 'POPE:POPG=177:76', 'lower': 'POPE:POPG=168:72', 'water_padding_A': 22.5}
+        web['config']['ions'] = {'type': 'CaCl2', 'concentration_M': .15, 'placement': 'monte_carlo'}
+        requested = parameter_summary(web)['requested']
+        self.assertEqual(requested['builder'], 'web')
+        self.assertEqual(requested['ions'], {'type': 'CaCl2', 'concentration_M': .15, 'placement': 'monte_carlo'})
+        self.assertEqual(requested['simulation']['engines'], ['gromacs', 'openmm'])
+        for language, expected in (('zh', ('按每叶脂质个数', 'Monte-Carlo', '303.15 K', 'HMR 开', 'WYF 关')),
+                                   ('en', ('lipid counts per leaflet', 'Monte-Carlo', '303.15 K', 'HMR on', 'WYF off'))):
+            set_language(language)
+            text = '\n'.join(parameter_lines(parameter_summary(web)))
+            for part in expected:
+                self.assertIn(part, text)
+            self.assertNotIn('margin', text.lower())
+            self.assertNotIn('膜边界', text)
+
     def test_zh_en_text_html_and_terminal_show_explicit_changes_without_raw_form_fields(self):
         self.intent()
         self.api()

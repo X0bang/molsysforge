@@ -87,6 +87,88 @@ class BuildConfigTests(unittest.TestCase):
             with self.subTest(value=value), self.assertRaises(ToolError):
                 self.load({**self.raw, "membrane": {**self.raw["membrane"], "margin_A": value}})
 
+    def web(self, **sections):
+        raw = {**self.raw, "builder": "web",
+               "membrane": {"size": "counts", "upper": "POPE:POPG=177:76", "lower": "POPE:POPG=168:72"}}
+        for name, value in sections.items():
+            raw[name] = value
+        return raw
+
+    def test_web_builder_defaults_follow_the_website_but_always_request_gromacs(self):
+        config = self.load(self.web(ions={"type": "KCl", "placement": "monte_carlo"},
+                                    simulation={"hmr": True, "wyf": True}))
+        self.assertEqual(config["builder"], "web")
+        self.assertEqual(config["membrane"], {"size": "counts", "upper": "POPE:POPG=177:76",
+                                              "lower": "POPE:POPG=168:72", "water_padding_A": 22.5})
+        self.assertEqual(config["ions"], {"type": "KCl", "concentration_M": 0.15, "placement": "monte_carlo"})
+        self.assertEqual(config["simulation"], {"force_field": "c36m", "engines": ["gromacs"], "hmr": True, "wyf": True,
+                                                "temperature_K": 303.15, "ensemble": "npt",
+                                                "charmm_minimization": True})
+        self.assertNotIn("builder", self.load())  # the API path is unchanged
+
+    def test_model_options_apply_the_yaml_web_rules_for_flags(self):
+        from molsysforge.pipeline.build_config import validate_model_options
+        model = validate_model_options({"size": "counts", "upper": "POPE:POPG=177:76", "lower": "POPE:POPG=168:72"},
+                                       {"type": "CaCl2"}, {}, builder="web", simulation={"hmr": True})
+        self.assertEqual(model["builder"], "web")
+        self.assertEqual(model["ions"]["placement"], "distance")
+        self.assertEqual(model["simulation"]["engines"], ["gromacs"])
+        self.assertTrue(model["simulation"]["hmr"])
+        for membrane, simulation in (({"upper": "POPC=1", "lower": "POPC=1"}, {}),           # size missing
+                                     ({"size": "counts", "upper": "POPC=1.5", "lower": "POPC=1"}, {}),
+                                     ({"size": "counts", "upper": "POPC=1", "lower": "POPC=1"}, {"engines": ["namd"]})):
+            with self.subTest(membrane=membrane, simulation=simulation), self.assertRaises(ToolError):
+                validate_model_options(membrane, {}, {}, builder="web", simulation=simulation)
+        with self.assertRaises(ToolError):
+            validate_model_options({"upper": "POPC=1", "lower": "POPC=1", "margin_A": 20}, {}, {}, simulation={})
+
+    def test_web_template_loads_with_the_documented_defaults(self):
+        template = Path(__file__).resolve().parents[1] / "examples/web-build.yaml"
+        raw = yaml.safe_load(template.read_text(encoding="utf-8"))
+        raw["protein"], raw["ligand"] = "protein.pdb", "ligand.sdf"
+        config = self.load(raw)
+        self.assertEqual(config["builder"], "web")
+        self.assertEqual(config["ions"], {"type": "KCl", "concentration_M": 0.15, "placement": "distance"})
+        # The template lists the defaults: leaving simulation out must give the same values.
+        self.assertEqual(config["simulation"], self.load({**raw, "simulation": {}})["simulation"])
+
+    def test_web_box_length_mode_needs_length(self):
+        membrane = {"size": "length", "upper": "POPC=1", "lower": "POPC=1"}
+        with self.assertRaises(ToolError) as caught:
+            self.load(self.web(membrane=membrane))
+        self.assertEqual(caught.exception.key, "config.length_required")
+        self.assertEqual(self.load(self.web(membrane={**membrane, "length_A": 90}))["membrane"]["length_A"], 90)
+
+    def test_web_options_are_strict(self):
+        counts = {"size": "counts", "upper": "POPC=100", "lower": "POPC=100"}
+        cases = {
+            "config.membrane_size": self.web(membrane={"upper": "POPC=100", "lower": "POPC=100"}),
+            "config.api_only": self.web(membrane={**counts, "margin_A": 20}),
+            "config.lipid_count_integer": self.web(membrane={**counts, "upper": "POPC=100.5"}),
+            "config.length_required": self.web(membrane={**counts, "length_A": 90}),
+            "config.web_salt": self.web(ions={"type": "LiCl"}),
+            "config.ion_placement": self.web(ions={"placement": "grid"}),
+            "config.engines_gromacs": self.web(simulation={"engines": ["namd"]}),
+            "config.builder": {**self.raw, "builder": "browser"},
+        }
+        for key, raw in cases.items():
+            with self.subTest(key=key), self.assertRaises(ToolError) as caught:
+                self.load(raw)
+            self.assertEqual(caught.exception.key, key)
+        for simulation in ({"force_field": "amber"}, {"engines": ["gromacs", "gromacs"]}, {"engines": "gromacs"},
+                           {"hmr": "yes"}, {"ensemble": "nph"}, {"surface_tension": 10}, {"temperature_K": 0}):
+            with self.subTest(simulation=simulation), self.assertRaises(ToolError):
+                self.load(self.web(simulation=simulation))
+        self.assertEqual(self.load(self.web(simulation={"ensemble": "npgt", "surface_tension": 10}))
+                         ["simulation"]["surface_tension"], 10)
+
+    def test_web_only_options_are_refused_for_the_api_builder(self):
+        for raw in ({**self.raw, "membrane": {**self.raw["membrane"], "size": "counts"}},
+                    {**self.raw, "ions": {"placement": "distance"}}, {**self.raw, "simulation": {}}):
+            with self.subTest(raw=raw), self.assertRaises(ToolError) as caught:
+                self.load(raw)
+            self.assertEqual(caught.exception.key, "config.web_only")
+
     def test_duplicate_yaml_keys_fail(self):
         atomic_write(self.path, "version: 2\nversion: 2\n")
         with self.assertRaisesRegex(ToolError, "unique"):

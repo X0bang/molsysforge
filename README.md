@@ -53,14 +53,16 @@ Systems built by molsysforge are consistent with those assembled manually throug
 | [INSTALL](docs/INSTALL.md) | Installation and upgrades |
 | [ADVANCED](docs/ADVANCED.md) | Configuration files, multiple accounts, long jobs |
 | [BATCH](docs/BATCH.md) / [SWEEP](docs/SWEEP.md) | Batch modeling and parameter sweeps |
+| [Website Membrane Builder](docs/WEB-BUILDER.md) | Settings beyond the Quick Bilayer API (experimental) |
+| [Python API](docs/PYTHON-API.md) | `molsysforge.client` for scripts and notebooks (experimental) |
 | [Benchmark](benchmark/README.md) | Comparison with manual CHARMM-GUI builds |
 
 All documents are also available in Chinese. Version history: [CHANGELOG](CHANGELOG.md).
 
 ## Limitations
 
-- **Fixed simulation settings.** The CHARMM-GUI Quick Bilayer API, which molsysforge uses for membrane assembly, always enables hydrogen mass repartitioning (HMR) and writes production inputs with a 4 fs time step at 303.15 K. These settings cannot be changed through the API.
-- **Membrane size.** The API sizes the membrane by a lateral margin, not by lipid counts.
+- **Quick Bilayer API settings.** By default molsysforge assembles the membrane with the CHARMM-GUI Quick Bilayer API, which always enables hydrogen mass repartitioning (HMR), writes production inputs with a 4 fs time step at 303.15 K, and sizes the membrane by a lateral margin. These settings cannot be changed through the API.
+- **Website Membrane Builder (experimental).** With `builder: web` (or `--builder web`), molsysforge fills in the website's Membrane Builder forms instead, which adds lipid counts or box length, ion placement, CaCl2/MgCl2, force field, HMR, WYF, temperature, ensemble and engines; final validation checks from the archive that each requested option was applied. It is not yet available for batch, sweep or multi-component builds, and it depends on the website's forms, so a change on the website stops a build until molsysforge is updated. See [Website Membrane Builder](docs/WEB-BUILDER.md).
 - **Concurrency.** Each CHARMM-GUI account runs at most three tasks at a time, the website's own limit; further tasks wait for a free slot.
 
 ## Academic use and citation

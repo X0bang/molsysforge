@@ -19,6 +19,39 @@ from molsysforge.locales.i18n import t
 from molsysforge.presentation.progress import emit_progress, ProgressReporter, result_presentation
 
 
+# Website Membrane Builder flags: only with --builder web.
+WEB_FLAGS = ("size", "length", "ion_placement", "force_field", "engines", "hmr", "wyf", "temperature", "ensemble", "surface_tension")
+
+
+def web_options(args):
+    """Model options of --builder web, as the same v2 config keys as YAML; None for the API builder.
+
+    Validation is left to the YAML rules (build_config.validate_web_model), so
+    flags and files accept and refuse exactly the same settings.
+    """
+    if getattr(args, "builder", None) != "web":
+        given = [name for name in WEB_FLAGS if getattr(args, name, None) is not None]
+        if args.salt in ("CaCl2", "MgCl2"):
+            given.append("salt")
+        if given:
+            raise ToolError(key="config.web_only", params={"name": "--" + given[0].replace("_", "-") + ("=" + args.salt if given[0] == "salt" else "")},
+                            next_step="molsysforge build -h")
+        return None
+    if args.margin is not None:
+        raise ToolError(key="config.api_only", params={"name": "--margin"}, next_step="molsysforge build -h")
+    membrane = {key: value for key, value in (("size", args.size), ("upper", args.upper), ("lower", args.lower),
+                                              ("length_A", args.length), ("water_padding_A", args.water_padding)) if value is not None}
+    if getattr(args, "allow_unknown_lipids", None):
+        membrane["allow_unknown_lipids"] = True
+    ions = {key: value for key, value in (("type", args.salt), ("concentration_M", args.salt_concentration),
+                                          ("placement", args.ion_placement)) if value is not None}
+    engines = None if args.engines is None else [item.strip() for item in args.engines.split(",") if item.strip()]
+    simulation = {key: value for key, value in (("force_field", args.force_field), ("engines", engines), ("hmr", args.hmr),
+                                                ("wyf", args.wyf), ("temperature_K", args.temperature), ("ensemble", args.ensemble),
+                                                ("surface_tension", args.surface_tension)) if value is not None}
+    return {"builder": "web", "membrane": membrane, "ions": ions, "simulation": simulation}
+
+
 def progress(event):
     """Keep machine-readable JSON on stdout; send safe progress to stderr."""
     emit_progress(event)
@@ -167,7 +200,7 @@ def _execute(args, holder):
         from ..chem.residues import INPUT_FIELDS
         source_fields = ("protein", "ligand", "complex_pdb", "ligand_resname", "ligand_smiles", "hydrogens") + INPUT_FIELDS
         model_fields = ("upper", "lower", "salt", "salt_concentration", "margin", "water_padding",
-                        "orientation", "n_terminal", "c_terminal", "allow_unknown_lipids")
+                        "orientation", "n_terminal", "c_terminal", "allow_unknown_lipids") + WEB_FLAGS + ("builder",)
         if args.config and (components or any(getattr(args, key, None) is not None for key in source_fields + model_fields)
                             or args.accept_conect_bond_orders):
             raise ToolError(key="config.mixed_sources", next_step=t("config.choose_yaml", command=shlex.join(["molsysforge", "build", str(args.config), "--dry-run"])))
@@ -177,6 +210,8 @@ def _execute(args, holder):
             raise ToolError("--components requires --complex and cannot be mixed with --protein, --ligand, --ligand-resname, --ligand-smiles or --accept-conect-bond-orders.",
                             key="build.components_mixed", next_step=check_command(
                                 complex_pdb=args.complex_pdb or 'bound-complex.pdb', components=components))
+        if not args.config:
+            web_options(args)  # wrong-builder options fail before login, like other option errors
         if not args.config and not (args.complex_pdb or (args.protein and args.ligand)):
             from molsysforge.chem.input_diagnostics import check_command
             raise ToolError(key="input.build_sources", next_step=t("input.supply_sources", command=check_command(
@@ -245,7 +280,12 @@ def _execute(args, holder):
                 hydrogens=default(args.hydrogens, "add_missing"))
             if getattr(args, "terminals", None) is not None:
                 common["preparation"]["terminals"] = args.terminals
+            web = web_options(args)
+            if web is not None:
+                common.update(web)
             if components:
+                if "builder" in common:
+                    raise ToolError(key="config.web_components", next_step="molsysforge build -h")
                 directory = managed.create_component_build(components_config=components, complex_pdb=args.complex_pdb, **common)
             else:
                 directory = managed.create_managed_build(protein=args.protein, ligand=args.ligand, complex_pdb=args.complex_pdb,

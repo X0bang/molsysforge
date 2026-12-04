@@ -70,7 +70,7 @@ def describe_execution(value, *, target=None, legacy_error=None):
         next_step = shlex.join([*base, 'report', str(target)]) if target is not None else local_status
     elif value.get('validation_status') == 'stale_or_unreadable':
         outcome, reason = 'failed_local', 'stale_validation'
-    elif state in ('remote_error', 'preparation_failed') or category in ('remote_failure', 'remote_error', 'preparation_failed', 'api_error') or value.get('server_checked') is True and value.get('remote_status') == 'error':
+    elif state in ('remote_error', 'preparation_failed', 'membrane_failed') or category in ('remote_failure', 'remote_error', 'preparation_failed', 'api_error') or value.get('server_checked') is True and value.get('remote_status') == 'error':
         outcome, reason = 'failed_remote', 'recorded_remote_failure'
         next_step = local_status
     elif current_error and category in ('authentication', 'auth_required', 'access_denied'):
@@ -94,7 +94,7 @@ def describe_execution(value, *, target=None, legacy_error=None):
         outcome, reason = 'interrupted', 'worker_missing'
     elif type(background.get('exit_code')) is int and background['exit_code'] != 0:
         outcome, reason = ('interrupted', 'recorded_interruption') if background['exit_code'] < 0 or background['exit_code'] in (130, 137, 143) else ('failed_local', 'worker_exit')
-    elif state == 'validated' or state in ('done', 'downloaded_unverified', 'ligands_present') or value.get('server_checked') is True and value.get('remote_status') == 'done':
+    elif state == 'validated' or state in ('done', 'downloaded_unverified', 'ligands_present', 'membrane_built') or value.get('server_checked') is True and value.get('remote_status') == 'done':
         outcome, reason = 'needs_validation', 'validation_needed'
     elif state in ('inputs_ready', 'prepared_reused', 'pending') and not value.get('build_job_id'):
         outcome, reason = 'ready', 'local_inputs'

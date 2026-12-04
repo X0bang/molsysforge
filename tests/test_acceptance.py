@@ -3,7 +3,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from molsysforge.pipeline.acceptance import (assess_acceptance, check_leaflets,
+from molsysforge.pipeline.acceptance import (assess_acceptance, check_leaflets, check_web_settings,
                                        extract_cgenff_penalties, summarize_charmm_minimization)
 from molsysforge.store.auth import ToolError
 
@@ -55,6 +55,50 @@ class AcceptanceTests(unittest.TestCase):
             packing_lines.append(pdb_atom(i, i, packing[i - 1], "POLO", "HEAD", 12 if i <= len(upper) else -12, "P"))
         (self.root / "step5_assembly.pdb").write_text("\n".join(final_lines) + "\nEND\n")
         (self.root / "step3_packing_head.pdb").write_text("\n".join(packing_lines) + "\nEND\n")
+
+    def web_archive(self, *, forcefield="c36m", wyf=True, hmr=1, dt="0.004", ref_t="303.15 303.15 303.15",
+                    pcoupl="C-rescale", monte_carlo=False, engines=("gromacs",)):
+        # Shapes copied from the first CLI web build's archive (2026-12-04).
+        files = ["default"] + (["stream/lipid/toppar_all36_lipid_cationpi_wyf.str"] if wyf else [])
+        (self.root / "input.config.dat").write_text(json.dumps({"systype": "bilayer", "input": list(engines),
+            "forcefield": {"type": forcefield, "files": files, "custom": ["lig/lig.rtf", "lig/lig.prm"]}, "hmr": hmr}))
+        (self.root / "gromacs").mkdir(exist_ok=True)
+        (self.root / "gromacs/step7_production.mdp").write_text(
+            f"dt                      = {dt}\ntcoupl                  = v-rescale\nref_t                   = {ref_t}\n"
+            f"pcoupl                  = {pcoupl}\npcoupltype              = semiisotropic\ncompressibility         = 4.5e-5  4.5e-5\n")
+        (self.root / "step4.3_ion.inp").write_text("* GENERATES ION CONFORMATION USING MONTE-CARLO SIMULATION\n*\n"
+                                                   + ("calc i = 1\nlabel domc\n" if monte_carlo else "label continue\n"))
+        return {"builder": "web", "membrane": {"size": "counts", "upper": "POPC:CHL1=3:1", "lower": "POPC:CHL1=3:1"},
+                "ions": {"type": "KCl", "concentration_M": 0.15, "placement": "distance"},
+                "simulation": {"force_field": "c36m", "engines": ["gromacs"], "hmr": True, "wyf": True,
+                               "temperature_K": 303.15, "ensemble": "npt", "charmm_minimization": True}}
+
+    def test_web_settings_are_confirmed_from_the_archive_not_from_finished_steps(self):
+        config = self.web_archive()
+        leaflets = check_leaflets(self.root, config["membrane"])["leaflets"]
+        result = check_web_settings(self.root, config, leaflets)
+        self.assertTrue(result["passed"], result)
+        self.assertEqual(result["checks"]["ion_placement"]["archive"], "distance")
+        for change, failed in ((dict(forcefield="c36"), "force_field"), (dict(wyf=False), "wyf"), (dict(dt="0.002"), "hmr"),
+                               (dict(hmr=0), "hmr"), (dict(ref_t="310 310 310"), "temperature"), (dict(pcoupl="no"), "ensemble"),
+                               (dict(monte_carlo=True), "ion_placement"), (dict(engines=("gromacs", "namd")), "engines")):
+            with self.subTest(change=change):
+                result = check_web_settings(self.root, self.web_archive(**change), leaflets)
+                self.assertFalse(result["checks"][failed]["passed"])
+                self.assertFalse(result["passed"])
+        config["membrane"]["upper"] = "POPC:CHL1=2:2"  # same total, other counts
+        self.assertFalse(check_web_settings(self.root, config, leaflets)["checks"]["lipid_counts"]["passed"])
+        accepted = assess_acceptance(self.root, membrane=self.membrane, web=self.web_archive())
+        self.assertTrue(accepted["checks"]["web_settings"]["passed"])
+        self.assertTrue(accepted["checks"]["web_settings"]["blocking"])
+        self.assertNotIn("web_settings", assess_acceptance(self.root, membrane=self.membrane)["checks"])
+
+    def test_unobserved_ensembles_are_reported_for_review_not_guessed(self):
+        config = self.web_archive()
+        config["simulation"]["ensemble"] = "npat"
+        result = check_web_settings(self.root, config, check_leaflets(self.root, config["membrane"])["leaflets"])
+        self.assertEqual(result["checks"]["ensemble"]["status"], "not_verified")
+        self.assertTrue(result["warnings"])
 
     def test_matching_final_leaflet_counts_and_ratios(self):
         result = check_leaflets(self.root, self.membrane)

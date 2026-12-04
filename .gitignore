@@ -45,9 +45,13 @@
 !/docs/SWEEP.md
 !/docs/PREVIEW.md
 !/docs/COMPONENTS.md
+!/docs/WEB-BUILDER.md
+!/docs/PYTHON-API.md
 !/docs/I18N-TODO.md
 !/docs/INSTALL.zh-CN.md
 !/docs/ADVANCED.zh-CN.md
+!/docs/WEB-BUILDER.zh-CN.md
+!/docs/PYTHON-API.zh-CN.md
 !/docs/ARCHITECTURE.zh-CN.md
 !/docs/TESTING.zh-CN.md
 !/docs/RECOVERY.zh-CN.md
@@ -73,6 +77,7 @@
 !/examples/sweep.yaml
 !/examples/components.yaml
 !/examples/default-build.yaml
+!/examples/web-build.yaml
 !/download/
 /download/*
 !/download/README.md

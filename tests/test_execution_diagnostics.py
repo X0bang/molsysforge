@@ -46,6 +46,11 @@ class ExecutionDiagnosticTests(unittest.TestCase):
     def snapshot(self):
         return {str(p.relative_to(self.base)):p.read_bytes() for p in self.base.rglob('*') if p.is_file()}
 
+    def test_web_builder_end_states_have_honest_outcomes(self):
+        for state,outcome in (('membrane_built','needs_validation'),('membrane_failed','failed_remote')):
+            with self.subTest(state=state):
+                self.assertEqual(describe_execution({'state':state,'name':'example'})['outcome'],outcome)
+
     def test_legacy_remote_failure_overrides_old_local_classification_without_rewriting_it(self):
         self.save(state='bilayer_submitted',execution_state='failed_local')
         event={'active':True,'error':{'category':'remote_failure','message':'Remote building failed.',
