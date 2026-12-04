@@ -15,13 +15,42 @@ def _mixture(rows):
              percentages=':'.join(_number(100 * row['fraction']) + '%' for row in rows))
 
 
+def _exact(value):
+    return f'{value:g}' if isinstance(value, (int, float)) and not isinstance(value, bool) else t('settings.not_recorded')
+
+
+def _flag(value):
+    return t('settings.on') if value is True else t('settings.off') if value is False else t('settings.not_recorded')
+
+
+def _web(membrane, ions, simulation):
+    """builder: web: lipid counts or box length instead of the API margin, plus step-6 options."""
+    size = membrane.get('size')
+    lines = [t('report.web_size_counts' if size == 'counts' else 'report.web_size_length' if size == 'length' else 'report.web_size_unknown',
+               length=_number(membrane.get('length_A')), water=_number(membrane.get('water_padding_A'))),
+             t('report.web_ions', placement=t('settings.placement.' + ions['placement']) if ions.get('placement') in ('distance', 'monte_carlo')
+               else t('settings.not_recorded'))]
+    ensemble = simulation.get('ensemble')
+    if ensemble == 'npgt':
+        ensemble = t('settings.npgt', tension=_number(simulation.get('surface_tension')))
+    lines.append(t('report.web_simulation', force_field=t('settings.force_field.' + simulation['force_field'])
+                   if simulation.get('force_field') in ('c36m', 'c36') else t('settings.not_recorded'),
+                   engines=', '.join(simulation.get('engines') or []) or t('settings.not_recorded'),
+                   temperature=_exact(simulation.get('temperature_K')),
+                   ensemble=(ensemble or t('settings.not_recorded')).upper() if ensemble in ('nvt', 'npt', 'npat') else ensemble or t('settings.not_recorded'),
+                   hmr=_flag(simulation.get('hmr')), wyf=_flag(simulation.get('wyf'))))
+    return lines
+
+
 def _model(settings):
     membrane, ions = settings.get('membrane', {}), settings.get('ions', {})
     orientation = settings.get('orientation')
-    return [t('report.leaflets', upper=_mixture(membrane.get('upper')), lower=_mixture(membrane.get('lower'))),
-            t('report.salt', salt=ions.get('type') or t('settings.not_recorded'), concentration=_number(ions.get('concentration_M')),
-              orientation=t('settings.orientation.' + orientation) if orientation in ('ppm', 'prepared') else t('settings.not_recorded')),
-            t('report.padding', margin=_number(membrane.get('margin_A')), water=_number(membrane.get('water_padding_A')))]
+    lines = [t('report.leaflets', upper=_mixture(membrane.get('upper')), lower=_mixture(membrane.get('lower'))),
+             t('report.salt', salt=ions.get('type') or t('settings.not_recorded'), concentration=_number(ions.get('concentration_M')),
+               orientation=t('settings.orientation.' + orientation) if orientation in ('ppm', 'prepared') else t('settings.not_recorded'))]
+    if settings.get('builder') == 'web':
+        return lines + _web(membrane, ions, settings.get('simulation', {}))
+    return lines + [t('report.padding', margin=_number(membrane.get('margin_A')), water=_number(membrane.get('water_padding_A')))]
 
 
 def _terminal(value):

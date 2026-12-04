@@ -142,6 +142,70 @@ class FullBuildTests(unittest.TestCase):
             start_mock.assert_called_once()
             seal_mock.assert_called_once()
 
+    def test_web_builder_hands_the_prepared_page_to_membrane_builder_and_resumes_there(self):
+        self.root = self.root / "web-run"
+        self.root.mkdir()
+        self.config["builder"] = "web"
+        self.manifest["state"] = "inputs_ready"
+        self.manifest.pop("source_job_id", None)
+        atomic_json(self.root / "full-run.json", self.manifest)
+        uploaded = self.root / "preparation" / "upload-response.html"
+        selected = self.root / "preparation" / "selection.html"
+        def upload(pdb, directory):
+            directory.mkdir()
+            atomic_write(uploaded, UPLOAD)
+        def submit(source, destination, fields, uploads=None):
+            atomic_write(destination, SELECTION if Path(destination) == selected else rendered())
+        self.web.upload_structure.side_effect = upload
+        self.web.submit_snapshot.side_effect = submit
+        pages = []
+
+        class Run:
+            def __init__(self, directory, manifest, web, save, progress=None):
+                self.directory, self.manifest, self.save = directory, manifest, save
+                manifest.setdefault("membrane_web", {"page": None, "submitted": None, "completed": []})
+
+            def advance(self, first_page, *, wait, interval, max_wait):
+                pages.append(Path(first_page))
+                self.manifest["membrane_web"]["page"] = str(first_page)
+                self.manifest["state"] = "membrane_running"
+                self.save(self.directory, self.manifest)
+                return self.manifest
+        with patch("molsysforge.pipeline.membrane_web.MembraneRun", Run), patch.object(full_build, "start_api") as start, \
+                patch("molsysforge.pipeline.sweep.seal_preparation"):
+            result = full_build.advance(self.root, self.web, Mock())
+            self.assertEqual(result["state"], "membrane_running")
+            self.assertEqual(pages, [self.root / "preparation" / "parameterization.html"])
+            saved = json.loads((self.root / "full-run.json").read_text())
+            self.assertEqual(saved["membrane_web"]["page"], str(pages[0]))
+            result = full_build.advance(self.root, self.web, Mock())
+            start.assert_not_called()
+        self.assertEqual(pages[1], pages[0])  # resumed from the recorded page
+        self.assertEqual(self.web.upload_structure.call_count, 1)
+        self.assertEqual(self.web.submit_snapshot.call_count, 2)  # only the PDB Reader forms
+        self.assertFalse((self.root / "bilayer").exists())
+        # Once all steps are built, the website job is recorded as the build job
+        # and the shared download/validation path takes over.
+        class Built(Run):
+            def advance(self, first_page, *, wait, interval, max_wait):
+                self.manifest["membrane_web"]["completed"] = ["orientation", "size", "components", "water_ions", "assemble", "inputs"]
+                self.manifest["state"] = "membrane_built"
+                self.save(self.directory, self.manifest)
+                return self.manifest
+        resumed = []
+        def resume(api, build_directory, **kwargs):
+            resumed.append(build_directory)
+            return {"job_id": "123", "state": "ligands_present"}
+        with patch("molsysforge.pipeline.membrane_web.MembraneRun", Built), patch.object(full_build, "resume_api", side_effect=resume):
+            result = full_build.advance(self.root, self.web, Mock())
+            self.assertEqual((result["state"], result["build_job_id"], result["source_job_id"]), ("ligands_present", "123", "123"))
+            from molsysforge.store.run_manifest import read
+            lineage = read(self.root / "bilayer")
+            self.assertEqual((lineage["builder"], lineage["job_id"], lineage["config"]["expected_ligands"]), ("web", "123", ["LIG"]))
+            full_build.advance(self.root, self.web, Mock())  # the record now routes straight to the shared path
+        self.assertEqual(resumed, [self.root / "bilayer"] * 2)
+        self.assertEqual(self.web.submit_snapshot.call_count, 2)
+
     def test_failed_preparation_never_starts_bilayer(self):
         atomic_json(self.root / "full-run.json", self.manifest)
         atomic_write(self.root / "preparation" / "upload-response.html", UPLOAD)

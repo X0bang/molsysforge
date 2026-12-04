@@ -13,7 +13,8 @@ from molsysforge.remote.api import AuthError, SubmissionUnknown
 from molsysforge.store.identifiers import job_id
 from molsysforge.store.auth import ToolError, atomic_json, atomic_write
 from molsysforge.pipeline.build_config import api_config, load_build_config
-from molsysforge.store.configuration import validate_config
+from molsysforge import __version__
+from molsysforge.store.configuration import validate_config, validate_web_lineage
 from molsysforge.chem.inputs import prepare_inputs
 from molsysforge.remote.web import soup_for, assert_nonpolymer_parameterization, snapshot_error
 from molsysforge.locales.i18n import t
@@ -324,7 +325,13 @@ def advance(directory, web, api, *, wait=False, interval=30, max_wait=21600, pro
             return _resume_bilayer(directory, manifest, api, build_directory, wait, interval, max_wait, progress)
         require_protein_state_support(directory, manifest)
         verify_files(directory, manifest)
+        if "membrane_web" in manifest:
+            # Website Membrane Builder steps already started: only the recorded
+            # page or a GET of the submitted step decides what happens next.
+            return _advance_membrane(directory, manifest, web, api, wait, interval, max_wait, progress)
         if "reused_preparation" in manifest:
+            if manifest["config"].get("builder") == "web":
+                raise ToolError(key="build.web_reuse_unsupported", next_step="molsysforge build -h")
             from molsysforge.pipeline.sweep import reuse_api_config
             prepared_config = reuse_api_config(directory, manifest)
             return _start_prepared_bilayer(directory, manifest, api, prepared_config, wait, interval, max_wait, progress)
@@ -397,6 +404,8 @@ def advance(directory, web, api, *, wait=False, interval=30, max_wait=21600, pro
             receipt = ensure_prepared(directory, manifest, web)
             manifest["protein_state_proof_fingerprint"] = receipt["fingerprint"]
             _save(directory, manifest)
+        if config.get("builder") == "web":
+            return _advance_membrane(directory, manifest, web, api, wait, interval, max_wait, progress)
         prepared_config = api_config(config, identifier, existing=True)
         if groups is not None:
             prepared_config["expected_ligands"] = [group["resname"] for group in groups]
@@ -413,8 +422,8 @@ def _verify_sealed(directory, manifest, groups):
         seal_preparation(directory)  # Existing seals are only verified.
 
 
-def _start_prepared_bilayer(directory, manifest, api, prepared_config, wait, interval, max_wait, progress):
-    """Common API clone path for original and evidence-verified reused sources."""
+def _check_prepared(directory, manifest, source_job_id):
+    """Evidence checks shared by every membrane build of a prepared source job."""
     from .checked_inputs import require_requested
     require_requested(directory, manifest)
     _verify_sealed(directory, manifest, _remote_groups(manifest))
@@ -424,7 +433,7 @@ def _start_prepared_bilayer(directory, manifest, api, prepared_config, wait, int
         require_protein_state_support(directory, manifest)
         from .fragments import require_prepared
         require_prepared(directory, manifest)
-        if prepared_config.get("source_job_id") != manifest.get("source_job_id"):
+        if source_job_id != manifest.get("source_job_id"):
             from .fragments import failure
             raise failure(directory)
     if intent_for(manifest["inputs"].get("manifest", {})):
@@ -434,6 +443,45 @@ def _start_prepared_bilayer(directory, manifest, api, prepared_config, wait, int
         else:
             from .protein_states import check_prepared
             check_prepared(directory, manifest)
+
+
+def _advance_membrane(directory, manifest, web, api, wait, interval, max_wait, progress):
+    """Membrane Builder steps 2-6 through the website forms (``builder: web``)."""
+    from .membrane_web import MembraneRun
+    _check_prepared(directory, manifest, manifest.get("source_job_id"))
+    record = manifest.get("membrane_web")
+    first = (record or {}).get("page") or _snapshot_path(directory, manifest["preparation_snapshot"])
+    run = MembraneRun(directory, manifest, web, _save, progress=progress)
+    run.advance(first, wait=wait, interval=interval, max_wait=max_wait)
+    if manifest.get("state") != "membrane_built":
+        return manifest
+    build_directory = directory / "bilayer"
+    _web_lineage(build_directory, manifest)
+    # From here on the API and web builders share download, provenance and validation.
+    return _resume_bilayer(directory, manifest, api, build_directory, wait, interval, max_wait, progress)
+
+
+def _web_lineage(build_directory, manifest):
+    """Record the website job as this task's build job (it is not a clone)."""
+    if (build_directory / "run.json").exists():
+        raise ToolError("A build record already exists; refusing to replace it.", key="build.web_lineage_exists",
+                        next_step=shlex.join(["ls", "-l", str(build_directory / "run.json")]))
+    groups = _remote_groups(manifest)
+    ligands = [group["resname"] for group in groups] if groups is not None else [manifest["config"]["ligand_resname"]]
+    config = validate_web_lineage({"version": 1, "builder": "web", "source_job_id": manifest["source_job_id"],
+                                   "expected_ligands": ligands})
+    build_directory.mkdir(exist_ok=True)
+    atomic_json(build_directory / "run.json", {
+        "schema_version": 1, "tool_version": __version__, "created_at": now(), "builder": "web",
+        "state": "done", "remote_status": "done", "job_id": manifest["source_job_id"], "config": config,
+        "completion": {"evidence": "web_membrane_steps", "stages": list(manifest["membrane_web"]["completed"])}})
+    manifest["build_job_id"] = manifest["source_job_id"]
+    _save(build_directory.parent, manifest)
+
+
+def _start_prepared_bilayer(directory, manifest, api, prepared_config, wait, interval, max_wait, progress):
+    """Common API clone path for original and evidence-verified reused sources."""
+    _check_prepared(directory, manifest, prepared_config.get("source_job_id"))
     build_directory = directory / "bilayer"
     atomic_json(directory / "api-config.json", prepared_config)
     manifest["state"] = "submitting_bilayer"

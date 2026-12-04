@@ -1,0 +1,422 @@
+"""Field translators for the Membrane Builder (Bilayer) website steps 2-6.
+
+Each translator reads the server-rendered form of one step and returns the
+overrides to submit with it. A translator only sets controls that the page
+actually offers and refuses to continue when one is missing, so a changed
+website stops the build instead of receiving invented fields. No network I/O.
+
+Field names were recorded from the live website on 2026-12-02 (Membrane
+Builder > Bilayer Builder, heterogeneous lipids).
+"""
+
+import json
+import re
+from urllib.parse import parse_qs, urlparse
+
+from molsysforge.store.auth import ToolError
+
+ALIGN_OPTIONS = {"prepared": "1", "ppm": "4"}  # 1 = keep PDB orientation, 4 = run PPM 2.0
+ION_PLACEMENT = {"distance": "dist", "monte_carlo": "mc"}
+# Salt -> (cation, anion, cation charge, anion charge), as the website's
+# "Basic Ion Types" list encodes them in custom_ion_type[].
+SALTS = {"KCl": ("POT", "CLA", 1, 1), "NaCl": ("SOD", "CLA", 1, 1),
+         "CaCl2": ("CAL", "CLA", 2, 1), "MgCl2": ("MG", "CLA", 2, 1)}
+
+
+def is_limited(url):
+    """CHARMM-GUI answers with doc=limited while a step of the job is still running.
+
+    The page text speaks of a limit of three simultaneous projects, but the
+    redirect was also observed with a single running job. A refused POST did
+    not start the step; a refused GET only means the job is busy.
+    """
+    return parse_qs(urlparse(url or "").query).get("doc") == ["limited"]
+
+
+def _names(form):
+    names = set()
+    for field in form.select("input[name], select[name], textarea[name]"):
+        names.add(field.get("name"))
+    return names
+
+
+def _require(form, names, step):
+    missing = sorted(set(names) - _names(form))
+    if missing:
+        raise ToolError(f"Membrane Builder {step} form lacks expected controls: {', '.join(missing)}.",
+                        key="membrane.form_changed", params={"step": step, "fields": ", ".join(missing)},
+                        category="remote_contract")
+
+
+def _radio_values(form, name):
+    return {field.get("value") for field in form.select(f'input[type="radio"][name="{name}"]')
+            if not field.has_attr("disabled")}
+
+
+def _option_values(form, name):
+    select = form.select_one(f'select[name="{name}"]')
+    return {option.get("value", option.get_text(strip=True)) for option in select.find_all("option")} if select else set()
+
+
+def step_of(form):
+    """The step number the form submits to, from its action URL."""
+    query = parse_qs(urlparse(form.get("action") or "").query)
+    if query.get("doc") != ["input/membrane.bilayer"] or len(query.get("step", [])) != 1:
+        return None
+    step = query["step"][0]
+    return int(step) if step.isdigit() else None
+
+
+STAGES = ("orientation", "size", "components", "water_ions", "assemble", "inputs")
+
+
+def stage_of(form):
+    """Which Membrane Builder page a ready form belongs to, or None.
+
+    Step 4 is posted twice: first the lipid build (the page offers the ion
+    choices), then the water box and ions (hidden fields only).
+    """
+    step = step_of(form) if form is not None else None
+    if step == 4:
+        return "components" if form.select_one('select[name="ion_method"]') else "water_ions"
+    return {2: "orientation", 3: "size", 5: "assemble", 6: "inputs"}.get(step)
+
+
+STAGE_STEP = {"orientation": 2, "size": 3, "components": 4, "water_ions": 4, "assemble": 5, "inputs": 6}
+
+# Files that a stage writes and that its result page links to. The recovery
+# page of step N renders even when step N never ran (it then lists only the
+# earlier steps' files), so these files, not the next form, prove that a stage
+# ran.
+STAGE_FILES = {
+    "orientation": ("step2_orient.pdb",),
+    "size": ("step3_packing.pdb",),
+    "components": ("step4_lipid.pdb", "step4_components.str"),
+    "water_ions": ("step4.2_waterbox.crd", "step4.3_ion.pdb"),
+    "assemble": ("step5_assembly.psf", "step5_assembly.crd", "step5_assembly.pdb"),
+    # Step 6 writes CHARMM inputs whatever engines were chosen; engine files are only in the archive.
+    "inputs": ("step5_input.out", "step6.1_equilibration.inp", "step7_production.inp"),
+}
+
+
+def recovery_params(job_id, step):
+    """GET of the page after ``step`` with the next form.
+
+    Not free of side effects: the Job Retriever then records ``step`` as the
+    job's step. Request only the step that was last submitted; a step that
+    never ran still renders, and step 6 of an unassembled job answers with a
+    page that POSTs step 5 from JavaScript.
+    """
+    return {"doc": "input/membrane.bilayer", "step": str(step), "project": "membrane_bilayer", "jobid": str(job_id)}
+
+
+# Exact texts that the website puts in its error block on pages that continue
+# normally. Anything else in that block still counts as a failure.
+NOTICES = ("For this system, insertion method can not be used. Replacement method will be used instead.",)
+
+
+# Shown in #error_msg by a step's recovery page while that step is still
+# running (seen for step 6 on 2026-12-04). It means "poll again", not failure.
+RUNNING = "The CHARMM-GUI process is still running. Please reload this page again a few minutes later."
+
+
+def is_running(html):
+    """True when the page's error block holds only the still-running message."""
+    from molsysforge.remote.web import soup_for
+    texts = [element.get_text(" ", strip=True) for element in soup_for(html).select('[id="error_msg"]')]
+    return bool(texts) and all(text == RUNNING for text in texts)
+
+
+def page_state(html, page_url=None):
+    """parse_page_state with the known notices removed; returns (page, notices)."""
+    from molsysforge.remote.web import soup_for
+    from molsysforge.remote.web_state import parse_page_state
+    soup = soup_for(html)
+    notices = []
+    for element in soup.select('[id="error_msg"]'):
+        text = element.get_text(" ", strip=True)
+        if text in NOTICES:
+            notices.append(text)
+            element.decompose()
+    page = parse_page_state(str(soup) if notices else html, *([page_url] if page_url else []))
+    return page, notices
+
+
+def stage_ran(artifacts, job_id, stage):
+    """True when every file of ``stage`` is linked from the job's own upload folder."""
+    from urllib.parse import urlparse
+    prefix = f"/uploaded_pdb/{job_id}/"
+    names = {urlparse(url).path.rsplit("/", 1)[-1] for url in artifacts
+             if urlparse(url).path.startswith(prefix)}
+    return set(STAGE_FILES[stage]) <= names
+
+
+def is_auto_submit(html):
+    """A page whose script submits a form by itself on load (never to be followed)."""
+    return re.search(r"\bdocument\.\w+\.submit\s*\(\s*\)", html) is not None
+
+
+def next_stage(stage):
+    index = STAGES.index(stage)
+    return STAGES[index + 1] if index + 1 < len(STAGES) else None
+
+
+def job_list_entry(html, job_id):
+    """Row of the account's Job IDs page (doc=user/jobids) for one job.
+
+    Returns {"step": int | None, "status": "running" | "done" | other} or None
+    when the job is not listed. Reading this page submits nothing.
+    """
+    from molsysforge.remote.web import soup_for
+    for row in soup_for(html).find_all("tr"):
+        cells = [cell.get_text(" ", strip=True) for cell in row.find_all("td")]
+        if len(cells) >= 5 and cells[0] == str(job_id):
+            step = int(cells[3]) if cells[3].isdigit() else None
+            return {"module": cells[2], "step": step, "status": cells[4].lower()}
+    return None
+
+
+def parse_composition(text):
+    """'POPE:POPG=177:76' -> [('POPE', 177.0), ('POPG', 76.0)] (already validated)."""
+    names, amounts = (part.split(":") for part in text.split("="))
+    return [(name, float(amount)) for name, amount in zip(names, amounts)]
+
+
+def orientation_fields(form, orientation):
+    """Step 2: how the protein is placed relative to the membrane normal."""
+    if orientation not in ALIGN_OPTIONS:
+        raise ToolError(key="config.orientation")
+    _require(form, ["align_option"], "orientation")
+    value = ALIGN_OPTIONS[orientation]
+    if value not in _radio_values(form, "align_option"):
+        raise ToolError(f"The website offers no orientation option {value}.", key="membrane.option_missing",
+                        params={"step": "orientation", "field": "align_option", "value": value},
+                        category="remote_contract")
+    fields = {"align_option": value}
+    if orientation == "ppm":
+        # PPM runs on every protein chain the page lists; the page checks them all.
+        chains = [field.get("name") for field in form.select('input[type="checkbox"][name^="ppm_chains["]')]
+        if not chains:
+            raise ToolError("PPM 2.0 lists no protein chains.", key="membrane.form_changed",
+                            params={"step": "orientation", "fields": "ppm_chains[...]"}, category="remote_contract")
+        fields.update({name: "on" for name in chains})
+    return fields
+
+
+def _lipid_key(name):
+    return name.lower()
+
+
+def size_fields(form, membrane):
+    """Step 3: lipid composition, box size and water thickness.
+
+    With ``size: counts`` the numbers in upper/lower are lipid counts per
+    leaflet; with ``size: length`` they are ratios and ``length_A`` is the
+    initial X (= Y) length that the website adjusts to the composition.
+    """
+    _require(form, ["lipid_option", "hetero_xy_option", "hetero_z_option", "hetero_wdist", "hetero_boxtype"], "size")
+    mode = membrane.get("size", "counts")
+    fields = {"lipid_option": "hetero", "hetero_boxtype": "rect",
+              "hetero_z_option": "wdist", "hetero_wdist": _number(membrane["water_padding_A"])}
+    if mode == "counts":
+        fields["hetero_xy_option"] = "nlipid"
+        if "hetero_xvsy" in _names(form):
+            fields["hetero_xvsy"] = "1"
+    else:
+        fields.update(hetero_xy_option="ratio", hetero_lx=_number(membrane["length_A"]))
+    if "rect" not in _option_values(form, "hetero_boxtype"):
+        raise ToolError(key="membrane.option_missing", params={"step": "size", "field": "hetero_boxtype", "value": "rect"},
+                        category="remote_contract")
+    expected = []
+    for leaflet in ("upper", "lower"):
+        for name, amount in parse_composition(membrane[leaflet]):
+            key = _lipid_key(name)
+            expected += [f"lipid_ratio[{leaflet}][{key}]", f"lipid_number[{leaflet}][{key}]"]
+            if mode == "counts":
+                if amount != int(amount):
+                    raise ToolError(key="membrane.count_integer", params={"name": name, "value": amount})
+                fields[f"lipid_number[{leaflet}][{key}]"] = str(int(amount))
+                fields[f"lipid_ratio[{leaflet}][{key}]"] = str(int(amount))
+            else:
+                fields[f"lipid_ratio[{leaflet}][{key}]"] = _number(amount)
+    missing = sorted(set(expected) - _names(form))
+    if missing:
+        names = sorted({re.search(r"\]\[([^\]]+)\]$", item).group(1).upper() for item in missing})
+        raise ToolError(f"The website lipid list has no {', '.join(names)}.", key="membrane.lipid_unavailable",
+                        params={"names": ", ".join(names)}, category="remote_contract")
+    return fields
+
+
+# The page's "Show the system info" calculator (calculate_size()). Not a modeling
+# step: it only answers lipid counts for a box length, in an X-JSON header.
+SIZE_CALCULATOR = "?doc=input/membrane.bilayer.size"
+_LIPID_AMOUNT = re.compile(r"lipid_(?:ratio|number)\[(?:upper|lower)\]\[([^\]]+)\]$")
+_LIPID_INPUT = re.compile(r"\[(?:upper|lower|area|name)\]")
+
+
+def _parse_int(value):
+    """JavaScript parseInt() for the decimal strings these fields hold; None for NaN."""
+    match = re.match(r"\s*([+-]?\d+)", str(value))
+    return int(match.group(1)) if match else None
+
+
+def size_calculation_pairs(pairs):
+    """What calculate_size() posts: the form minus rows of unselected lipids, plus area_updated.
+
+    Mirrors the page's filter_nonempty_lipids(): a lipid is selected when any of
+    its upper/lower ratio or number fields parses to a nonzero integer.
+    """
+    selected = {match.group(1) for key, value in pairs
+                for match in [_LIPID_AMOUNT.search(key)] if match and _parse_int(value)}
+    kept = [(key, value) for key, value in pairs
+            if not _LIPID_INPUT.search(key) or re.search(r"\[([^\]]*)\]$", key).group(1) in selected]
+    return kept + [("area_updated", "size")]
+
+
+def size_from_calculation(header, membrane):
+    """Step-3 fields that getResponse() writes after a calculation in ratio (box length) mode.
+
+    The website builds from lipid_number, so without these the step fails with
+    "The number of lipid is too small" (seen on 2026-12-04).
+    """
+    import json
+    try:
+        data = json.loads(header)
+        upper, lower, area = data["upper"], data["lower"], data["area"]
+        counts = {leaflet: {key: int(value) for key, value in side.items()} for leaflet, side in (("upper", upper), ("lower", lower))}
+    except (TypeError, ValueError, KeyError, AttributeError):
+        raise ToolError(key="membrane.size_calculation", params={"reason": "unreadable"}, category="remote_contract") from None
+    if type(data.get("valid")) is not bool:
+        raise ToolError(key="membrane.size_calculation", params={"reason": "unreadable"}, category="remote_contract")
+    # valid=false is the page's "issue on system size calculation" prompt, which a
+    # person may accept (seen live: "The lowerleaflet can have more lipids"). The
+    # caller proceeds like that person and records the warning for review.
+    fields = {}
+    for leaflet in ("upper", "lower"):
+        requested = {_lipid_key(name): amount for name, amount in parse_composition(membrane[leaflet])}
+        got = {key: value for key, value in counts[leaflet].items() if value}
+        if set(got) != set(requested) or any(value < 0 for value in counts[leaflet].values()):
+            raise ToolError(key="membrane.size_calculation", params={"reason": leaflet}, category="remote_contract")
+        for key, amount in requested.items():
+            fields[f"lipid_number[{leaflet}][{key}]"] = str(counts[leaflet][key])
+            fields[f"lipid_ratio[{leaflet}][{key}]"] = str(max(0, _parse_int(_number(amount)) or 0))
+    for key, value in area.items():
+        fields[f"lipid_ratio[area][{key}]"] = fields[f"lipid_number[area][{key}]"] = str(value)
+    return fields, {**counts, "valid": data["valid"]}
+
+
+def size_calculation_message(html):
+    """The calculator's free-text remark after its result table, if any."""
+    from molsysforge.remote.web import soup_for
+    soup = soup_for(html)
+    for table in soup.find_all("table"):
+        table.decompose()
+    text = " ".join(soup.get_text(" ", strip=True).replace("\xa0", " ").split())
+    text = re.sub(r"^Calculated (?:Number of Lipids|XY System Size):\s*", "", text)
+    return re.sub(r"Calculated XY System Size:\s*", "", text).strip()[:500]
+
+
+def component_fields(form, ions):
+    """Step 4 (first page): lipid packing method and the ions to add.
+
+    The server-rendered form holds only a template ion row (cations[]=none,
+    anions[]=none); the browser's JavaScript adds the real row. This returns
+    that row as the browser posted it (recorded 2026-12-02).
+    """
+    _require(form, ["method", "ion_checked", "ion_method", "cations[]", "anions[]", "nion_calc"], "components")
+    method = "replacement" if "replacement" in _radio_values(form, "method") else None
+    if method is None:
+        raise ToolError(key="membrane.option_missing", params={"step": "components", "field": "method", "value": "replacement"},
+                        category="remote_contract")
+    placement = ION_PLACEMENT[ions.get("placement", "distance")]
+    if placement not in _option_values(form, "ion_method"):
+        raise ToolError(key="membrane.option_missing", params={"step": "components", "field": "ion_method", "value": placement},
+                        category="remote_contract")
+    cation, anion, posval, negval = SALTS[ions["type"]]
+    concentration = _number(ions["concentration_M"])
+    custom = json.dumps({"anion": anion, "cation": cation, "negval": negval, "posval": posval}, separators=(",", ":"))
+    # The first cations[]/anions[] pair is the page's hidden template row.
+    return {"method": method, "ion_checked": "1", "ion_method": placement, "nion_calc": "conc",
+            "cations[]": ["none", cation], "anions[]": ["none", anion],
+            "custom_ion_type[]": [custom], "ion_conc[]": [concentration], "is_neutralizing": "on"}
+
+
+def _choices(form):
+    return sorted({field.get("name") for field in form.select("input[name], select[name], textarea[name]")
+                   if field.name != "input" or field.get("type", "text").lower() != "hidden"})
+
+
+def _no_choices(form, required, step):
+    _require(form, required, step)
+    visible = _choices(form)
+    if visible:
+        raise ToolError(f"The {step} page now offers choices.", key="membrane.form_changed",
+                        params={"step": step, "fields": ", ".join(visible)}, category="remote_contract")
+    return {}
+
+
+def water_ion_fields(form):
+    """Step 4 (second page): generate ions and the water box; nothing to choose."""
+    return _no_choices(form, ["watbox_checked", "ion_checked"], "water and ions")
+
+
+def assemble_fields(form):
+    """Step 5: assemble the generated components; nothing to choose."""
+    return _no_choices(form, ["jobid", "project"], "assemble")
+
+
+ENGINES = {"namd": "namd_checked", "gromacs": "gmx_checked", "amber": "amb_checked", "openmm": "omm_checked",
+           "charmm_openmm": "comm_checked", "genesis": "gns_checked", "desmond": "dms_checked",
+           "lammps": "lammps_checked", "tinker": "tinker_checked"}
+FORCE_FIELDS = {"c36m": "c36m", "c36": "c36"}  # AMBER needs the amberff[...] choices: not offered here.
+ENSEMBLES = ("nvt", "npt", "npat", "npgt")
+# Every control the step-6 form had when it was recorded; anything else stops the build.
+INPUT_CONTROLS = {"fftype", "charmmff_wyf_checked", "charmmff_hmr_checked", "charmmff_cam_checked",
+                  "amberff[prot]", "amberff[dna]", "amberff[rna]", "amberff[glycan]", "amberff[lipid]",
+                  "amberff[water]", "amberff[ligand]", "amberff[ligand_charge]", "amberff_hmr_checked",
+                  "amberff_ion_checked", "charmm_mini", *ENGINES.values(), "p21_checked", "domdec_checked",
+                  "fft", "fftx", "ffty", "fftz", "ensemble", "surface_tension", "temperature"}
+
+
+def input_fields(form, options):
+    """Step 6: force field, simulation engines and equilibration settings.
+
+    ``options`` keys: force_field (c36m|c36), engines (names in ENGINES),
+    hmr, wyf (bool), temperature_K, ensemble (nvt|npt|npat|npgt), and
+    optionally surface_tension (NPgT only) and charmm_minimization (bool).
+    Controls not named here keep the page's defaults; checkboxes the page
+    checks by default and the options turn off are removed.
+    """
+    step = "input generation"
+    _require(form, ["fftype", "charmmff_wyf_checked", "charmmff_hmr_checked", "charmm_mini",
+                    "ensemble", "temperature", *ENGINES.values()], step)
+    unknown = sorted(set(_choices(form)) - INPUT_CONTROLS)
+    if unknown:
+        raise ToolError("The input generation page offers new choices.", key="membrane.form_changed",
+                        params={"step": step, "fields": ", ".join(unknown)}, category="remote_contract")
+    force_field = FORCE_FIELDS.get(options["force_field"])
+    if force_field is None or force_field not in _option_values(form, "fftype"):
+        raise ToolError(key="membrane.option_missing", params={"step": step, "field": "fftype", "value": options["force_field"]},
+                        category="remote_contract")
+    engines = list(options["engines"])
+    if not engines or any(name not in ENGINES for name in engines):
+        raise ToolError(key="membrane.option_missing", params={"step": step, "field": "engines", "value": ", ".join(engines)},
+                        category="remote_contract")
+    ensemble = options["ensemble"]
+    if ensemble not in ENSEMBLES or ensemble not in _radio_values(form, "ensemble"):
+        raise ToolError(key="membrane.option_missing", params={"step": step, "field": "ensemble", "value": ensemble},
+                        category="remote_contract")
+    on = lambda flag: "1" if flag else []  # an empty list removes a checkbox the page checks by default
+    fields = {"fftype": force_field, "charmmff_wyf_checked": on(options["wyf"]),
+              "charmmff_hmr_checked": on(options["hmr"]), "charmmff_cam_checked": [],
+              "charmm_mini": on(options.get("charmm_minimization", True)),
+              "ensemble": ensemble, "temperature": _number(options["temperature_K"])}
+    fields.update({control: on(name in engines) for name, control in ENGINES.items()})
+    if ensemble == "npgt":
+        fields["surface_tension"] = _number(options.get("surface_tension", 0))
+    return fields
+
+
+def _number(value):
+    text = repr(float(value))
+    return text[:-2] if text.endswith(".0") else text

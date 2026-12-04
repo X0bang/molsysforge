@@ -184,3 +184,25 @@ class ProgressTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class WebBuilderProgressTests(unittest.TestCase):
+    def test_every_web_builder_state_has_a_label_in_both_languages(self):
+        import re
+        from pathlib import Path
+        from molsysforge.locales.i18n import set_language
+        from molsysforge.presentation.progress import describe_progress
+        source = (Path(__file__).resolve().parents[1] / "molsysforge/pipeline/membrane_web.py").read_text(encoding="utf-8")
+        states = set(re.findall(r'"(membrane_[a-z_]+)"', source)) - {"membrane_web"}
+        states |= {"membrane_" + stage for stage in ("orientation", "size", "components", "water_ions", "assemble", "inputs")}
+        self.addCleanup(set_language)
+        for language in ("zh", "en"):
+            set_language(language)
+            for state in sorted(states):
+                with self.subTest(state=state, language=language):
+                    detail = describe_progress({"state": state, "source_job_id": "1"}, localized=True)
+                    self.assertEqual(detail["stage"], "source")
+                    if language == "en":
+                        self.assertIsNone(re.search(r"[\u4e00-\u9fff]", detail["label"]))
+        built = describe_progress({"state": "membrane_built"})
+        self.assertEqual((built["terminal_semantics"], built["remote_done"]), ("remote_done_not_validated", True))

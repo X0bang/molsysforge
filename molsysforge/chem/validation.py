@@ -656,13 +656,15 @@ def inspect_environment(coordinates, *, expected_lipids, ion_type, concentration
     counts = structure["residue_counts"]
     water_names = ("TIP3", "TIP3P", "SOL", "WAT", "HOH")
     water = sum(counts.get(name, 0) for name in water_names)
-    cations = {"KCl": ("POT", "K", "K+", "KP"), "NaCl": ("SOD", "NA", "Na", "NA+")}
+    # CaCl2/MgCl2 come only from the website Membrane Builder (builder: web).
+    cations = {"KCl": ("POT", "K", "K+", "KP"), "NaCl": ("SOD", "NA", "Na", "NA+"),
+               "CaCl2": ("CAL", "CA2+"), "MgCl2": ("MG", "MG2+")}
     if ion_type not in cations:
-        raise ToolError("Initial salt validation supports KCl and NaCl only.")
+        raise ToolError("Initial salt validation supports KCl, NaCl, CaCl2 and MgCl2 only.")
     positive = sum(counts.get(name, 0) for name in cations[ion_type])
     negative = sum(counts.get(name, 0) for name in ("CLA", "CL", "Cl", "CL-"))
-    opposite = "NaCl" if ion_type == "KCl" else "KCl"
-    unexpected = {name: counts[name] for name in cations[opposite] if counts.get(name)}
+    # Any cation of another salt is unexpected (the key name is kept for old reports).
+    unexpected = {name: counts[name] for salt, names in cations.items() if salt != ion_type for name in names if counts.get(name)}
     estimate = min(positive, negative) * 55.5 / water if water else None
     evidence = find_ion_settings(system_dir) if system_dir else []
     tolerance = max(0.01, float(concentration_M) * 0.15)
@@ -692,7 +694,7 @@ def inspect_environment(coordinates, *, expected_lipids, ion_type, concentration
             "water_ratio_salt_estimate": {"concentration_M": estimate, "approximately_matches_request": approximate_match,
                                           "tolerance_M": tolerance, "paired_ions": min(positive, negative),
                                           "excess_counterions": abs(positive - negative),
-                                          "formula": "min(monovalent cations, chloride) / water molecules * 55.5 M",
+                                          "formula": "min(cations, chloride) / water molecules * 55.5 M",
                                           "limitations": "Approximate water-density estimate after excluding excess counterions; not direct evidence of server concentration settings."},
             "residue_counts": counts, "scientific_correctness_verified": False}
 

@@ -85,6 +85,20 @@ _LABELS = {
     "paused_network": ("recovery", "网络、代理或证书异常；修复后显式恢复原任务，不自动循环重试"),
     "interrupted": ("recovery", "本地已中断；原任务和提交记录已保留"),
     "paused_inspection": ("recovery", "任务已暂停，等待核对恢复信息"),
+    # builder: web. The website job is the source job, so its links stay valid.
+    "membrane_orientation": ("source", "网页建膜第 2 步（蛋白膜取向）已提交"),
+    "membrane_size": ("source", "网页建膜第 3 步（确定膜尺寸）已提交"),
+    "membrane_components": ("source", "网页建膜第 4 步（脂质层构建）已提交"),
+    "membrane_water_ions": ("source", "网页建膜第 4 步（水盒与离子）已提交"),
+    "membrane_assemble": ("source", "网页建膜第 5 步（系统组装）已提交"),
+    "membrane_inputs": ("source", "网页建膜第 6 步（生成模拟输入）已提交"),
+    "membrane_running": ("source", "网页建膜步骤正在官网运行；只用 GET 查询，不重复提交"),
+    "membrane_built": ("source", "网页建膜 6 步完成；还需下载归档并进行本地验收"),
+    "membrane_failed": ("source", "网页建膜步骤失败，请检查保存的页面"),
+    "membrane_refused": ("source", "官网没有运行刚提交的步骤；确认账号空闲后恢复原任务重新提交"),
+    "membrane_unrecognized": ("source", "网页建膜页面无法识别，请检查保存的页面"),
+    "membrane_auth_required": ("source", "官网会话需要登录；之后恢复原任务"),
+    "membrane_stage_pending": ("source", "网页建膜遇到本版本尚不支持的步骤"),
 }
 
 _INTERNAL = {
@@ -157,11 +171,12 @@ def describe_progress(event, *, source_job_id=None, build_job_id=None, localized
         "validation_failed": "validation_failed", "remote_error": "remote_failed", "error": "remote_failed",
         "preparation_failed": "preparation_failed", "preparation_error": "preparation_failed",
         "submission_unknown": "submission_requires_inspection",
+        "membrane_built": "remote_done_not_validated", "membrane_failed": "remote_failed",
     }.get(base, "in_progress" if stage != "unknown" else "unknown")
     result = {"stage": stage, "label": label, "terminal_semantics": semantics,
               "source_job_id": source, "build_job_id": build,
               "official_links": official_links(source_job_id=source, build_job_id=build),
-              "remote_done": True if base in ("done", "archive_preparing") else None, "archive_verified": base == "ligands_present",
+              "remote_done": True if base in ("done", "archive_preparing", "membrane_built") else None, "archive_verified": base == "ligands_present",
               "validation_passed": None, "ui_note": UI_NOTE}
     if internal:
         result["internal_stage"] = internal

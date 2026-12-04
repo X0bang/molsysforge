@@ -86,6 +86,24 @@ def composition(value, *, allow_unknown=False):
     return value
 
 
+def validate_web_lineage(raw):
+    """Config of a builder: web record: the website job is source and build at once.
+
+    Model settings live in the sealed full-run.json config; this record only
+    binds the job ID and the ligands that the archive must contain.
+    """
+    raw = mapping(raw, ["version", "builder", "source_job_id", "expected_ligands"], "configuration")
+    if type(raw.get("version")) is not int or raw["version"] != 1 or raw.get("builder") != "web":
+        raise ToolError(key="config.version_one")
+    source = job_id(raw.get("source_job_id"))
+    ligands = raw.get("expected_ligands")
+    if (not isinstance(ligands, list) or not ligands
+            or any(not isinstance(x, str) or not re.fullmatch(r"[A-Za-z0-9]{1,4}", x) for x in ligands)
+            or len(set(ligands)) != len(ligands)):
+        raise ToolError(key="config.expected_ligands")
+    return {"version": 1, "builder": "web", "source_job_id": source, "expected_ligands": list(ligands)}
+
+
 def validate_config(raw, *, existing=False):
     raw = mapping(raw, ["version", "source_job_id", "input_pdb", "expected_ligands",
                         "preparation", "membrane", "ions"], "configuration")

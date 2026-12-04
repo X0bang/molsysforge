@@ -115,6 +115,13 @@ class SweepTests(unittest.TestCase):
         atomic_json(second / "full-run.json", value)
         self.assertEqual(sweep.preparation_identity(first), sweep.preparation_identity(second))
 
+    def test_web_builder_settings_are_membrane_stage_and_can_be_sealed(self):
+        first, second = self.make_run("first"), self.make_run("second")
+        value = json.loads((second / "full-run.json").read_text())
+        value["config"].update(builder="web", simulation={"force_field": "c36m", "engines": ["gromacs"]})
+        atomic_json(second / "full-run.json", value)
+        self.assertEqual(sweep.preparation_identity(first), sweep.preparation_identity(second))
+
     def test_seal_idempotent_but_mutation_refused(self):
         source = self.make_run("source")
         before = (source / "preparation-seal.json").read_bytes()

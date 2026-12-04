@@ -239,6 +239,22 @@ class ValidationTests(unittest.TestCase):
         self.assertAlmostEqual(result["water_ratio_salt_estimate"]["concentration_M"], 0.1)
         self.assertEqual(result["water_ratio_salt_estimate"]["excess_counterions"], 8)
 
+    def test_divalent_salts_from_the_web_builder_are_checked_by_their_own_species(self):
+        counts = {"POPC": 200, "TIP3": 55500, "CAL": 100, "CLA": 210}
+        with patch("molsysforge.chem.validation.inspect_coordinates", return_value={"residue_counts": counts}):
+            result = inspect_environment("unused.pdb", expected_lipids=["POPC"], ion_type="CaCl2", concentration_M=0.1)
+        species = result["checks"]["ion_species"]
+        self.assertTrue(species["passed"])
+        self.assertEqual((species["cations"], species["chloride"]), (100, 210))
+        self.assertAlmostEqual(result["water_ratio_salt_estimate"]["concentration_M"], 0.1)
+        with patch("molsysforge.chem.validation.inspect_coordinates", return_value={"residue_counts": {**counts, "POT": 3}}):
+            result = inspect_environment("unused.pdb", expected_lipids=["POPC"], ion_type="CaCl2", concentration_M=0.1)
+        self.assertFalse(result["checks"]["ion_species"]["passed"])
+        self.assertEqual(result["checks"]["ion_species"]["unexpected_monovalent_cations"], {"POT": 3})
+        with patch("molsysforge.chem.validation.inspect_coordinates", return_value={"residue_counts": counts}):
+            self.assertFalse(inspect_environment("unused.pdb", expected_lipids=["POPC"], ion_type="MgCl2",
+                                                 concentration_M=0.1)["checks"]["ion_species"]["passed"])
+
     def test_concentration_estimate_does_not_replace_direct_evidence(self):
         with patch("molsysforge.chem.validation.inspect_coordinates", return_value={"residue_counts": {
                 "POPC": 200, "TIP3": 55500, "POT": 100, "CLA": 100}}):

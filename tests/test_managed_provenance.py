@@ -65,6 +65,23 @@ class ManagedProvenanceTests(unittest.TestCase):
         self.assertEqual(binding["archive_provenance"]["archive_root"], "charmm-gui-200")
         self.assertFalse((self.bilayer / "download-receipt.json").exists())
 
+    def test_website_job_may_be_its_own_build_job_only_for_builder_web(self):
+        self.write_archive("100")
+        self.manifest.update(build_job_id="100")
+        self.bilayer_manifest.update(job_id="100", archive_sha256=managed._digest(self.archive))
+        self.save()
+        with self.assertRaises(ToolError):  # an API record must never bind the source job's archive
+            managed._evidence(self.manifest, self.archive, False, "gmx")
+        self.bilayer_manifest["builder"] = "web"
+        self.save()
+        with self.assertRaises(ToolError):  # nor may a web record stand in for an API build
+            managed._evidence(self.manifest, self.archive, False, "gmx")
+        self.manifest["config"]["builder"] = "web"
+        self.save()
+        binding = managed._evidence(self.manifest, self.archive, False, "gmx")["job_binding"]
+        self.assertEqual((binding["source_job_id"], binding["build_job_id"]), ("100", "100"))
+        self.assertEqual(binding["archive_provenance"]["archive_root"], "charmm-gui-100")
+
     def test_missing_legacy_hash_is_not_trusted_from_current_bytes(self):
         self.bilayer_manifest.pop("archive_sha256")
         self.save()
@@ -85,6 +102,37 @@ class ManagedProvenanceTests(unittest.TestCase):
         summary = managed._final_summary(self.run)
         self.assertEqual(summary["validation_status"], "stale_or_unreadable")
         self.assertNotIn("passed", summary)
+
+    def test_list_and_status_trust_an_unchanged_validation_without_hashing(self):
+        report = self.publish_report()
+        path = self.run / "results/validation.json"
+        hashing = patch.object(managed, "_evidence", side_effect=AssertionError("hashed"))
+        with hashing:  # no quick-check record yet: list/status still do the full check
+            with self.assertRaises(AssertionError):
+                managed._final_summary(self.run, full=False)
+        managed._write_quick_check(self.run, self.archive, self.manifest, path)
+        before = {p: p.read_bytes() for p in self.run.rglob("*") if p.is_file()}
+        with hashing, patch("molsysforge.store.result_files.verify_model", side_effect=AssertionError("hashed")):
+            summary = managed._final_summary(self.run, full=False)
+        self.assertEqual((summary["passed"], summary["validation_check"]), (True, "recorded"))
+        self.assertEqual(before, {p: p.read_bytes() for p in self.run.rglob("*") if p.is_file()})  # read-only
+        self.assertEqual(managed._final_summary(self.run)["validation_check"], "verified")  # report: full check
+        model = Path(report["extracted_directory"])
+        edited = next(p for p in model.rglob("*") if p.is_file())
+        edited.write_bytes(edited.read_bytes() + b"edited")
+        summary = managed._final_summary(self.run, full=False)  # a changed file sends status to the full check
+        self.assertEqual(summary["validation_status"], "stale_or_unreadable")
+        self.assertNotIn("passed", summary)
+
+    def test_quick_check_record_of_another_report_is_ignored(self):
+        self.publish_report()
+        path = self.run / "results/validation.json"
+        managed._write_quick_check(self.run, self.archive, self.manifest, path)
+        report = json.loads(path.read_text())
+        report["review_required"] = True  # a different report than the one checked
+        path.write_text(json.dumps(report))
+        with patch.object(managed, "_evidence", side_effect=AssertionError("hashed")), self.assertRaises(AssertionError):
+            managed._final_summary(self.run, full=False)
 
     def test_source_or_bilayer_identity_mismatch_is_rejected(self):
         for target, key in ((self.manifest, "source_job_id"), (self.bilayer_manifest, "job_id"),

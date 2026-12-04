@@ -75,6 +75,37 @@ class BuildCommandTests(unittest.TestCase):
         advance.assert_not_called()
         self.token.assert_not_called()
 
+    def test_web_builder_flags_become_the_same_config_keys_as_yaml(self):
+        with patch("molsysforge.pipeline.managed.create_managed_build", return_value=self.run) as create, \
+                patch("molsysforge.pipeline.full_build.advance") as advance:
+            code, _, error = self.call(["build", "--protein", "protein.pdb", "--ligand", "bound.sdf", "--builder", "web",
+                                        "--size", "length", "--upper", "POPE:POPG=7:3", "--lower", "POPE:POPG=7:3", "--length", "110",
+                                        "--salt", "CaCl2", "--ion-placement", "monte_carlo", "--force-field", "c36",
+                                        "--engines", "gromacs, openmm", "--no-hmr", "--wyf", "--temperature", "310", "--dry-run"])
+        self.assertEqual(code, 0, error)
+        kwargs = create.call_args.kwargs
+        self.assertEqual(kwargs["builder"], "web")
+        self.assertEqual(kwargs["membrane"], {"size": "length", "upper": "POPE:POPG=7:3", "lower": "POPE:POPG=7:3", "length_A": 110.0})
+        self.assertEqual(kwargs["ions"], {"type": "CaCl2", "placement": "monte_carlo"})
+        self.assertEqual(kwargs["simulation"], {"force_field": "c36", "engines": ["gromacs", "openmm"], "hmr": False,
+                                                "wyf": True, "temperature_K": 310.0})
+        advance.assert_not_called()
+
+    def test_web_only_flags_and_margin_are_refused_on_the_wrong_builder(self):
+        for arguments, name in ((["--size", "counts"], "--size"), (["--hmr"], "--hmr"), (["--salt", "MgCl2"], "--salt=MgCl2"),
+                                (["--builder", "web", "--margin", "20"], "--margin")):
+            with self.subTest(arguments=arguments), patch("molsysforge.pipeline.managed.create_managed_build") as create:
+                code, _, error = self.call(["build", "--protein", "protein.pdb", "--ligand", "bound.sdf", *arguments, "--dry-run"])
+                self.assertEqual(code, 2)
+                self.assertIn(name, error)
+                create.assert_not_called()
+        code, _, error = self.call(["build", "--complex", "bound.pdb", "--components", "c.yaml", "--builder", "web", "--dry-run"])
+        self.assertEqual(code, 2)
+        code, _, error = self.call(["build", "--protein", "protein.pdb", "--ligand", "bound.sdf", "--wyf"])  # no --dry-run
+        self.assertEqual(code, 2)
+        self.assertIn("--wyf", error)
+        self.token.assert_not_called()
+
     def test_direct_completed_build_automatically_validates(self):
         with patch("molsysforge.pipeline.managed.create_managed_build", return_value=self.run), \
                 patch("molsysforge.pipeline.full_build.advance", return_value={"state": "ligands_present"}) as advance, \

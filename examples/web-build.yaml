@@ -1,0 +1,55 @@
+# 网页 Membrane Builder 模板（实验性，builder: web）：复制为 system.yaml，修改输入路径和所需参数。
+# 运行：molsysforge build system.yaml --name receptor-a
+# 仅本地准备/检查：在上述命令末尾添加 --dry-run。
+# 第 6 步完成后自动下载归档并做最终校验，包括核对官网是否应用了下面的每一项设置。
+# 说明见 docs/WEB-BUILDER.zh-CN.md（English: docs/WEB-BUILDER.md）。
+version: 2
+builder: web
+
+# 输入部分与 default-build.yaml 相同：相对路径以本 YAML 所在目录为基准。
+# 蛋白和配体必须已处于同一个结合姿势坐标系；本工具不做对接。
+protein: ./protein.pdb
+ligand: ./bound-ligand.sdf
+ligand_resname: LIG
+ligand_hydrogens: add_missing
+
+preparation:
+  n_terminal: NTER
+  c_terminal: CTER
+  # ppm：用 PPM 2.0 定向；prepared：输入已有正确膜取向。
+  orientation: ppm
+
+membrane:
+  # size 必须写明，它决定 upper/lower 中数字的含义：
+  #   counts：每叶脂质个数，必须是整数；
+  #   length：比例，另给 length_A（初始 X = Y 边长，Å），官网按组成调整边长。
+  # 下面的个数来自一个约 125 Å 见方的体系，需按自己的蛋白调整。
+  size: counts
+  upper: "POPE:POPG=177:76"
+  lower: "POPE:POPG=168:72"
+  # size: length 时改为：
+  # upper: "POPE:POPG=7:3"
+  # lower: "POPE:POPG=7:3"
+  # length_A: 100
+  # Z 方向水层厚度，Å。margin_A 只用于 builder: api，这里不能写。
+  water_padding_A: 22.5
+
+ions:
+  # KCl、NaCl、CaCl2 或 MgCl2；浓度单位 mol/L；体系电荷总是被中和。
+  type: KCl
+  concentration_M: 0.15
+  # distance（官网默认）或 monte_carlo。Monte-Carlo 在大体系上可能运行 1.5 小时以上。
+  placement: distance
+
+simulation:
+  # 未写的项使用官网默认值；下面列出的就是默认值（HMR 和 WYF 默认关闭）。
+  force_field: c36m        # c36m 或 c36
+  engines: [gromacs]       # 必须包含 gromacs；还可加 namd、amber、openmm、charmm_openmm、genesis、desmond、lammps、tinker
+  hmr: false               # 氢质量重分配；开启后官网的生产输入使用 4 fs 步长
+  wyf: false               # WYF 阳离子-π 参数
+  temperature_K: 303.15
+  ensemble: npt            # nvt、npt、npat 或 npgt；npgt 时可另写 surface_tension（dyne/cm）
+  charmm_minimization: true
+
+# 不放账户、密码或 token；先单独运行 molsysforge login。
+# --name / --out / --grompp 等运行选项在命令中指定，不作为 YAML 字段。

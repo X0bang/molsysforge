@@ -37,14 +37,43 @@ def _mixture(value):
     return [{'lipid': name, 'parts': part, 'fraction': part / total} for name, part in zip(names, parts)]
 
 
+WEB_SALTS = ('KCl', 'NaCl', 'CaCl2', 'MgCl2')
+WEB_ENGINES = ('gromacs', 'namd', 'amber', 'openmm', 'charmm_openmm', 'genesis', 'desmond', 'lammps', 'tinker')
+
+
+def _choice(value, allowed):
+    return value if isinstance(value, str) and value in allowed else None
+
+
+def _flag(value):
+    return value if isinstance(value, bool) else None
+
+
 def _settings(config):
     membrane, ions = _dict(config.get('membrane')), _dict(config.get('ions'))
     orientation = _dict(config.get('preparation')).get('orientation')
-    return {'membrane': {'upper': _mixture(membrane.get('upper')), 'lower': _mixture(membrane.get('lower')),
-                         'margin_A': _number(membrane.get('margin_A')), 'water_padding_A': _number(membrane.get('water_padding_A'))},
-            'ions': {'type': ions.get('type') if ions.get('type') in ('KCl', 'NaCl') else None,
-                     'concentration_M': _number(ions.get('concentration_M'))},
-            'orientation': orientation if orientation in ('ppm', 'prepared') else None}
+    web = config.get('builder') == 'web'
+    result = {'membrane': {'upper': _mixture(membrane.get('upper')), 'lower': _mixture(membrane.get('lower')),
+                           'margin_A': _number(membrane.get('margin_A')), 'water_padding_A': _number(membrane.get('water_padding_A'))},
+              'ions': {'type': _choice(ions.get('type'), WEB_SALTS if web else ('KCl', 'NaCl')),
+                       'concentration_M': _number(ions.get('concentration_M'))},
+              'orientation': orientation if orientation in ('ppm', 'prepared') else None}
+    if web:
+        # Extra keys only for builder: web, so API summaries stay byte-identical.
+        simulation = _dict(config.get('simulation'))
+        engines = simulation.get('engines')
+        result['builder'] = 'web'
+        result['membrane'].update(size=_choice(membrane.get('size'), ('counts', 'length')), length_A=_number(membrane.get('length_A')))
+        result['ions']['placement'] = _choice(ions.get('placement'), ('distance', 'monte_carlo'))
+        result['simulation'] = {
+            'force_field': _choice(simulation.get('force_field'), ('c36m', 'c36')),
+            'engines': [engine for engine in engines if engine in WEB_ENGINES] if isinstance(engines, list) else [],
+            'hmr': _flag(simulation.get('hmr')), 'wyf': _flag(simulation.get('wyf')),
+            'temperature_K': _number(simulation.get('temperature_K')),
+            'ensemble': _choice(simulation.get('ensemble'), ('nvt', 'npt', 'npat', 'npgt')),
+            'surface_tension': _number(simulation.get('surface_tension')),
+            'charmm_minimization': _flag(simulation.get('charmm_minimization'))}
+    return result
 
 
 def _patch(value, end):

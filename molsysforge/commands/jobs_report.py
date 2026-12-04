@@ -29,7 +29,7 @@ def execute(args):
         else:
             print(checked, end='')
         return 0 if passed else 2
-    result = managed.inspect_run(directory)
+    result = managed.inspect_run(directory, full_check=True)
     if result.get("validation_status") == "stale_or_unreadable":
         import shlex
         raise ToolError(key="cli.stale_report", details=result.get("validation_issues"),

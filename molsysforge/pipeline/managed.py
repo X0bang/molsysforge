@@ -25,15 +25,19 @@ from molsysforge.store.layout import modern, task_root, inputs_path, log_path, f
 from molsysforge.store.paths import read_value, encode, identity
 
 
-def inspect_run(target, *, remote_check=False, token_file=None):
-    """Read local evidence and optionally make a read-only API status query."""
+def inspect_run(target, *, remote_check=False, token_file=None, full_check=False):
+    """Read local evidence and optionally make a read-only API status query.
+
+    ``full_check`` re-hashes the archive, inputs and model (as `jobs report` does);
+    otherwise an intact saved validation with unchanged file stamps is reported.
+    """
     directory = _task_store.resolve_run(target)
     manifest = _task_store._read_json(directory / "full-run.json")
     from ..store.settings import parameter_summary
     result = {"directory": str(directory), "state": manifest.get("state", "unknown"),
               "parameter_summary": parameter_summary(manifest, directory),
               **({"execution_state": manifest["execution_state"]} if "execution_state" in manifest else {}),
-              **_task_store._job_metadata(directory), **_task_store._bilayer_summary(directory), **_final_summary(directory),
+              **_task_store._job_metadata(directory), **_task_store._bilayer_summary(directory), **_final_summary(directory, full=full_check),
               **_task_store._recovery_summary(directory), "server_checked": False}
     for key in ("source_job_id", "build_job_id"):
         if key in manifest and key not in result:
@@ -105,7 +109,7 @@ def list_runs():
     for record in records:
         directory = Path(record["directory"])
         record.update(_task_store._bilayer_summary(directory))
-        record.update(_final_summary(directory))
+        record.update(_final_summary(directory, full=False))
         record.update(_task_store._job_metadata(directory))
         record.update(_task_store._recovery_summary(directory))
         from molsysforge.store.workers import metadata
@@ -130,18 +134,21 @@ def latest_run():
 
 def create_managed_build(*, protein=None, ligand=None, complex_pdb=None, ligand_resname="LIG",
                          ligand_smiles=None, accept_conect_bond_orders=False, output=None,
-                         membrane=None, ions=None, preparation=None, hydrogens="add_missing", input_options=None):
+                         membrane=None, ions=None, preparation=None, hydrogens="add_missing", input_options=None,
+                         builder="api", simulation=None):
     """Prepare inputs and initialize one new run; never contact CHARMM-GUI."""
     from molsysforge.chem.input_sources import prepare_sources
     from molsysforge.pipeline.build_config import validate_model_options
     from molsysforge.store.local_build import local_initialization
     from ..chem.residues import validate_input_options
     options = validate_input_options(input_options)
+    api = builder == "api"
     model = validate_model_options(
-        membrane if membrane is not None else {"upper": "POPC=1", "lower": "POPC=1", "margin_A": 20, "water_padding_A": 22.5},
-        ions if ions is not None else {"type": "NaCl", "concentration_M": 0.15},
+        membrane if membrane is not None or not api else {"upper": "POPC=1", "lower": "POPC=1", "margin_A": 20, "water_padding_A": 22.5},
+        ions if ions is not None or not api else {"type": "NaCl", "concentration_M": 0.15},
         preparation if preparation is not None else {"orientation": "ppm", "n_terminal": "NTER", "c_terminal": "CTER"},
-        ligand_resname=ligand_resname, hydrogens=hydrogens, allow_fragments=options.get('split_chain_breaks', False))
+        ligand_resname=ligand_resname, hydrogens=hydrogens, allow_fragments=options.get('split_chain_breaks', False),
+        builder=builder, simulation=simulation)
     if output is None:
         directory = _task_store.new_run_path()
     else:
@@ -158,6 +165,8 @@ def create_managed_build(*, protein=None, ligand=None, complex_pdb=None, ligand_
                   "ligand": str(Path(sources["ligand"]).resolve()), "ligand_resname": ligand_resname,
                   "ligand_hydrogens": hydrogens, "membrane": model["membrane"],
                   "ions": model["ions"], "preparation": model["preparation"], "input_options": sources["report"]["input_options"]}
+        if not api:
+            config.update(builder="web", simulation=model["simulation"])
         config_path = staging / "build-config.json"
         _task_store._new_json(config_path, config)  # JSON is valid YAML accepted by initialize.
         initialize(config_path, directory, _reserved=True, _source_report=sources["report"])
@@ -252,7 +261,7 @@ def _component_penalties(system_dir, resnames):
 
 
 def _component_final_report(extracted, input_manifest, reference, *, grompp, gmx, work, membrane, archive_path=None,
-                            fragment_mapping=None):
+                            fragment_mapping=None, web=None):
     aggregate = validate_components(extracted, input_manifest, reference, run_grompp=grompp, gmx=gmx, output_parent=work,
                                     archive_path=archive_path, **({"fragment_mapping": fragment_mapping} if fragment_mapping is not None else {}))
     topologies = [entry["topology_validation"] for entry in aggregate.get("components", {}).values()]
@@ -274,7 +283,7 @@ def _component_final_report(extracted, input_manifest, reference, *, grompp, gmx
         report["checks"]["grompp"] = compiled[0] if len(compiled) == 1 else {"passed": False, "error": "Expected a single shared grompp check."}
     components = _task_store._read_json(input_manifest)
     names = [group["resname"] for group in components["chemistry_groups"]]
-    acceptance = assess_acceptance(extracted, membrane=membrane, ligand_resname=names[0])
+    acceptance = assess_acceptance(extracted, membrane=membrane, ligand_resname=names[0], web=web)
     penalty_checks = _component_penalties(extracted, names)
     # Replace the single-ligand review; leaflet/log blocking decisions remain.
     checks = acceptance.get("checks", {})
@@ -336,7 +345,9 @@ def _archive_binding(manifest, archive, *, create_receipt=False):
         raise ToolError("Archive provenance requires complete source/build job IDs and readable bilayer job lineage.",
                         key="validation.lineage_incomplete", next_step=shlex.join(['ls', '-l', str(bilayer_directory / 'run.json')]),
                         details=[{"key": "validation.lineage_changed", "params": {"path": str(bilayer_directory / "run.json")}}]) from None
-    if build_id != bilayer_id or source_id != bilayer_source or source_id == build_id:
+    # builder: web builds in the source job itself; API builds always clone it.
+    web = bilayer.get("builder") == "web" and manifest.get("config", {}).get("builder") == "web"
+    if build_id != bilayer_id or source_id != bilayer_source or (source_id == build_id) != web:
         raise ToolError("Archive provenance mismatch between full-build source/build IDs and the bilayer job; do not reuse another job's archive.",
                         key="validation.lineage_mismatch", next_step=shlex.join(['ls', '-l', str(bilayer_directory / 'run.json')]),
                         details=[{"key": "validation.lineage_changed", "params": {"path": str(bilayer_directory / "run.json")}}])
@@ -417,11 +428,96 @@ def _cache_reusable(report, evidence):
     return True
 
 
-def _final_summary(directory):
-    """Expose final status only while its input/archive/compiler evidence holds."""
+QUICK_CHECK = "quick-check.json"
+
+
+def _watched_files(directory, archive, manifest, report):
+    """Every file whose change invalidates a validation: archive, inputs, records, model, compiler."""
+    import shutil
+    paths = [Path(archive), directory / "full-run.json",
+             *(Path(value) for value in manifest.get("inputs", {}).get("files", {}).values())]
+    paths += [path for path in (directory / "bilayer/run.json", directory / "bilayer/download-receipt.json") if path.exists()]
+    for tree in (directory / "input-check", Path(report["extracted_directory"]),
+                 Path(report.get("checks", {}).get("grompp", {}).get("output_dir") or directory / "missing-compiled-output")):
+        if tree.is_dir():
+            paths += sorted(path for path in tree.rglob("*") if path.is_file() or path.is_symlink())
+    gmx = report.get("evidence", {}).get("gmx")
+    if report.get("evidence", {}).get("grompp") and gmx and shutil.which(gmx):
+        paths.append(Path(shutil.which(gmx)))
+    return paths
+
+
+def _stamps(paths):
+    stamps = {}
+    for path in paths:
+        info = os.lstat(path)
+        stamps[str(path)] = [info.st_size, info.st_mtime_ns]
+    return stamps
+
+
+def _write_quick_check(directory, archive, manifest, report_path):
+    """After a full validation: remember file sizes/times so jobs list/status need not re-hash.
+
+    Only validation writes this; read-only commands never create or repair it.
+    """
+    report = _task_store._read_json(report_path)
+    try:
+        record = {"version": 1, "report_sha256": _digest(report_path),
+                  "files": _stamps(_watched_files(directory, archive, manifest, report))}
+    except (OSError, KeyError, TypeError):
+        return  # Without a complete record every later status uses the full check.
+    atomic_json(report_path.parent / QUICK_CHECK, record)
+
+
+def _summary_fields(report, stored, archive, path):
+    return {"state": report["status"], "passed": report.get("passed"),
+            "validation_tool_version": stored["tool_version"],
+            "review_required": report.get("review_required", False),
+            "review_warning_count": len(report.get("review_warnings", [])),
+            "acceptance_status": report.get("acceptance_validation", {}).get("status"),
+            "gromacs_compiled": report.get("checks", {}).get("grompp", {}).get("passed") is True,
+            "compilation_status": ("passed" if _grompp_artifacts(report) else "failed") if stored["grompp"] else "not_run",
+            **({"protein_state_validation": report["protein_state_validation"]} if "protein_state_validation" in report else {}),
+            **({"fragment_validation": report["fragment_validation"]} if "fragment_validation" in report else {}),
+            "archive": str(archive), "report_file": str(path)}
+
+
+def _recorded_summary(directory):
+    """The saved validation, if no watched file changed since it was last fully checked.
+
+    Compares sizes and modification times only. Returns None (meaning "do the
+    full check") without a matching quick-check record or on any difference.
+    """
+    path = directory / "results" / "validation.json"
+    archive = full_archive_path(directory)
+    try:
+        quick = _task_store._read_json(directory / "results" / QUICK_CHECK)
+        report = _task_store._read_json(path)
+        stored = report["evidence"]
+        if (quick.get("version") != 1 or quick.get("report_sha256") != _digest(path)
+                or report.get("fingerprint") != _canonical_hash(stored) or report.get("validation_complete") is not True
+                or report.get("status") not in ("validated", "validation_failed") or _cached_model_missing(directory, report)):
+            return None
+        manifest = _task_store._read_json(directory / "full-run.json")
+        current = _stamps(_watched_files(directory, archive, manifest, report))
+        if current != quick.get("files"):
+            return None
+        return {**_summary_fields(report, stored, archive, path), "validation_check": "recorded"}
+    except (ToolError, OSError, KeyError, TypeError, ValueError, AttributeError):
+        return None
+
+
+def _final_summary(directory, *, full=True):
+    """Expose final status only while its input/archive/compiler evidence holds.
+
+    ``full=False`` (jobs list/status) trusts an intact saved report whose files
+    look unchanged; `jobs report`, export, delivery and batches hash everything.
+    """
     path = directory / "results" / "validation.json"
     if not path.is_file():
         return {}
+    if not full and (recorded := _recorded_summary(directory)) is not None:
+        return recorded
     issues = []
     checked = path
     archive = full_archive_path(directory)
@@ -440,16 +536,7 @@ def _final_summary(directory):
         evidence["tool_version"] = stored["tool_version"]
         if _cache_reusable(report, evidence) and report.get("status") in ("validated", "validation_failed"):
             _verify_cached_model(directory, archive, report)
-            return {"state": report["status"], "passed": report.get("passed"),
-                    "validation_tool_version": stored["tool_version"],
-                    "review_required": report.get("review_required", False),
-                    "review_warning_count": len(report.get("review_warnings", [])),
-                    "acceptance_status": report.get("acceptance_validation", {}).get("status"),
-                    "gromacs_compiled": report.get("checks", {}).get("grompp", {}).get("passed") is True,
-                    "compilation_status": ("passed" if _grompp_artifacts(report) else "failed") if stored["grompp"] else "not_run",
-                    **({"protein_state_validation": report["protein_state_validation"]} if "protein_state_validation" in report else {}),
-                    **({"fragment_validation": report["fragment_validation"]} if "fragment_validation" in report else {}),
-                    "archive": str(archive), "report_file": str(path)}
+            return {**_summary_fields(report, stored, archive, path), "validation_check": "verified"}
         if report.get("fingerprint") != _canonical_hash(stored) or report.get("validation_complete") is not True:
             issues.append({"key": "validation.record_changed", "params": {"path": str(path)}})
         if stored.get("archive_sha256") != evidence["archive_sha256"]:
@@ -535,6 +622,7 @@ def finalize_managed_build(directory, *, grompp=False, gmx="gmx"):
             previous = _task_store._read_json(report_path)
             if _cache_reusable(previous, evidence) and not _cached_model_missing(directory, previous):
                 _verify_cached_model(directory, archive, previous)
+                _write_quick_check(directory, archive, manifest, report_path)
                 return previous
         results.mkdir(exist_ok=True)
         checks = results / "checks"
@@ -557,6 +645,7 @@ def finalize_managed_build(directory, *, grompp=False, gmx="gmx"):
         if config.get("components_mode"):
             report, pose, acceptance = _component_final_report(extracted, input_manifest, reference,
                 grompp=grompp, gmx=gmx, work=work, membrane=config["membrane"], archive_path=archive,
+                web=config if config.get("builder") == "web" else None,
                 **({"fragment_mapping": manifest["fragment_mapping"]} if fragments else {}))
         else:
             report = validate_system(extracted, input_manifest, run_grompp=grompp, gmx=gmx, output_parent=work,
@@ -564,7 +653,8 @@ def finalize_managed_build(directory, *, grompp=False, gmx="gmx"):
                 **({"protein_state_mapping": manifest.get("protein_state_mapping"), "protein_state_reference": reference}
                    if states["required"] else {}))
             pose = validate_bound_pose(extracted, input_manifest, reference)
-            acceptance = assess_acceptance(extracted, membrane=config["membrane"], ligand_resname=config.get("ligand_resname", "LIG"))
+            acceptance = assess_acceptance(extracted, membrane=config["membrane"], ligand_resname=config.get("ligand_resname", "LIG"),
+                                           web=config if config.get("builder") == "web" else None)
         if states["required"]:
             report["protein_state_validation"] = states
         if fragments:
@@ -606,6 +696,7 @@ def finalize_managed_build(directory, *, grompp=False, gmx="gmx"):
             history = Path(tempfile.mkdtemp(prefix="previous-validation-", dir=results))
             report_path.rename(history / "validation.json")
         _task_store._new_json(report_path, report)
+        _write_quick_check(directory, archive, manifest, report_path)
         return report
 
 

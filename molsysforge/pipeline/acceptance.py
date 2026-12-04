@@ -286,14 +286,101 @@ def summarize_charmm_minimization(system_dir):
             "evidence": {"final_log": _evidence(path)}}
 
 
-def assess_acceptance(system_dir, *, membrane, ligand_resname="LIG", penalty_review_threshold=50.0):
-    """Combine blocking evidence checks and clearly separated review warnings."""
+WYF_STREAM = "toppar_all36_lipid_cationpi_wyf.str"
+# Present in step4.3_ion.inp only when Monte-Carlo placement was chosen; the
+# file's title line names Monte-Carlo in both cases (compared on 2026-12-04).
+MC_ION_BLOCK = re.compile(r"^\s*label\s+domc\s*$", re.I | re.M)
+
+
+def _mdp(path):
+    values = {}
+    for line in _lines(path):
+        line = line.split(";", 1)[0]
+        if "=" in line:
+            key, value = line.split("=", 1)
+            values[key.strip().lower().replace("-", "_")] = value.split()
+    return values
+
+
+def check_web_settings(system_dir, config, leaflets=None):
+    """builder: web: confirm from the archive that the website applied the requested options.
+
+    The website accepts form values it does not understand and may fall back to
+    defaults, so finishing every step is not evidence that the options took effect.
+    """
+    root = _root(system_dir)
+    membrane, ions, simulation = config["membrane"], config["ions"], config["simulation"]
+    paths = {"config": root / "input.config.dat", "production": root / "gromacs/step7_production.mdp",
+             "ions": root / "step4.3_ion.inp"}
+    for path in paths.values():
+        if not path.is_file():
+            raise ToolError(f"Missing website settings evidence: {path.relative_to(root)}.")
+    import json
+    try:
+        server = json.loads(paths["config"].read_text(encoding="utf-8"))
+        forcefield = server["forcefield"]
+        files = [Path(str(name)).name for name in forcefield["files"]]
+        engines = sorted(str(name) for name in server["input"])
+    except (ValueError, KeyError, TypeError):
+        raise ToolError("input.config.dat does not have the expected structure.") from None
+    mdp = _mdp(paths["production"])
+    checks = {}
+    checks["force_field"] = {"passed": forcefield.get("type") == simulation["force_field"],
+                             "requested": simulation["force_field"], "archive": forcefield.get("type")}
+    checks["wyf"] = {"passed": (WYF_STREAM in files) == simulation["wyf"], "requested": simulation["wyf"], "stream_files": files}
+    try:
+        dt = float(mdp["dt"][0])
+        temperatures = [float(value) for value in mdp["ref_t"]]
+    except (KeyError, IndexError, ValueError):
+        raise ToolError("step7_production.mdp lacks dt or ref_t.") from None
+    expected_dt = 0.004 if simulation["hmr"] else 0.002
+    checks["hmr"] = {"passed": server.get("hmr") == (1 if simulation["hmr"] else 0) and abs(dt - expected_dt) < 1e-9,
+                     "requested": simulation["hmr"], "archive_hmr": server.get("hmr"), "production_dt_ps": dt}
+    checks["temperature"] = {"passed": bool(temperatures) and all(abs(t - simulation["temperature_K"]) < 1e-6 for t in temperatures),
+                             "requested_K": simulation["temperature_K"], "production_ref_t_K": temperatures}
+    checks["engines"] = {"passed": engines == sorted(simulation["engines"]), "requested": sorted(simulation["engines"]), "archive": engines}
+    pcoupl = (mdp.get("pcoupl") or ["no"])[0].lower()
+    ensemble = simulation["ensemble"]
+    if ensemble in ("nvt", "npt"):
+        expected = pcoupl == "no" if ensemble == "nvt" else (
+            pcoupl != "no" and (mdp.get("pcoupltype") or [""])[0].lower() == "semiisotropic"
+            and all(float(value) > 0 for value in mdp.get("compressibility", ["0"])))
+        checks["ensemble"] = {"passed": expected, "requested": ensemble, "pcoupl": pcoupl, "pcoupltype": mdp.get("pcoupltype")}
+    else:
+        # The GROMACS form of NPAT/NPgammaT has not been observed yet: report, never guess.
+        checks["ensemble"] = {"passed": True, "status": "not_verified", "requested": ensemble, "pcoupl": pcoupl,
+                              "pcoupltype": mdp.get("pcoupltype")}
+    monte_carlo = bool(MC_ION_BLOCK.search(paths["ions"].read_text(encoding="utf-8", errors="replace")))
+    checks["ion_placement"] = {"passed": monte_carlo == (ions["placement"] == "monte_carlo"),
+                               "requested": ions["placement"], "archive": "monte_carlo" if monte_carlo else "distance"}
+    if membrane["size"] == "counts":
+        observed = {side: (leaflets or {}).get(side, {}).get("lipid_counts") for side in ("upper", "lower")}
+        requested = {}
+        for side in ("upper", "lower"):
+            names, values = membrane[side].split("=")
+            requested[side] = {name: int(float(value)) for name, value in zip(names.split(":"), values.split(":"))}
+        checks["lipid_counts"] = {"passed": observed == requested, "requested": requested, "archive": observed}
+    warnings = (["The archive does not show the requested " + ensemble.upper() + " pressure coupling in a form this version recognizes; check step7_production.mdp."]
+                if checks["ensemble"].get("status") == "not_verified" else [])
+    passed = all(check["passed"] for check in checks.values())
+    return {"passed": passed, "status": "passed" if passed else "failed", "blocking": True, "checks": checks,
+            "warnings": warnings, "evidence": {key: _evidence(path) for key, path in paths.items()}}
+
+
+def assess_acceptance(system_dir, *, membrane, ligand_resname="LIG", penalty_review_threshold=50.0, web=None):
+    """Combine blocking evidence checks and clearly separated review warnings.
+
+    ``web`` is the build configuration of a ``builder: web`` task; its options
+    are then confirmed from the archive as an extra blocking check.
+    """
     checks, warnings = {}, []
     tasks = {
         "leaflets": lambda: check_leaflets(system_dir, membrane),
         "cgenff": lambda: extract_cgenff_penalties(system_dir, ligand_resname, review_threshold=penalty_review_threshold),
         "charmm_minimization": lambda: summarize_charmm_minimization(system_dir),
     }
+    if web is not None:
+        tasks["web_settings"] = lambda: check_web_settings(system_dir, web, checks.get("leaflets", {}).get("leaflets"))
     for name, task in tasks.items():
         try:
             check = task()

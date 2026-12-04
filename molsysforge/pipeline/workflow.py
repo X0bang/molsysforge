@@ -222,7 +222,9 @@ def resume(client, directory, *, wait=False, interval=30, max_wait=21600, pdb_me
                                     key="workflow.submission_unknown", next_step=_local_action(directory))
         deadline = time.monotonic() + max_wait
         archive = run_archive_path(directory)
-        awaiting_archive = manifest.get("state") == "archive_preparing" and (
+        # builder: web: the website pages already proved every step's files, and
+        # the API reports status=null for such jobs; go straight to the archive.
+        awaiting_archive = manifest.get("builder") == "web" or manifest.get("state") == "archive_preparing" and (
             manifest.get("remote_status") == "done" or
             (manifest.get("remote_status") == "archive_preparing" and manifest.get("raw_remote_status") == "compressing"))
         if not archive.exists() and not awaiting_archive:
