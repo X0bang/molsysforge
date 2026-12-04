@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.10.0
+
+### Added
+
+- **Website Membrane Builder (experimental).** `builder: web` in a version-2 YAML file, or `--builder web` on the command line, builds the membrane by filling in CHARMM-GUI's Membrane Builder forms (steps 2–6) instead of using the Quick Bilayer API. This adds settings the API cannot set: membrane size by lipid counts per leaflet (`size: counts`) or by ratios and an initial box length (`size: length`), ion placement (`distance` or `monte_carlo`), CaCl2 and MgCl2, the CHARMM36m or CHARMM36 force field, HMR on or off, WYF cation–π parameters, temperature, ensemble and simulation engines. New options: `--size`, `--length`, `--ion-placement`, `--force-field`, `--engines`, `--hmr/--no-hmr`, `--wyf/--no-wyf`, `--temperature`, `--ensemble`, `--surface-tension`. See [Website Membrane Builder](docs/WEB-BUILDER.md).
+  - Each step is posted once and counts as done only when the files it writes are listed and the next form is offered. A step whose request times out (step 6 usually does) is settled by reading its page, never by posting again; an explicit website error stops the build with the website's message.
+  - After step 6 the website job is the build job: its archive is downloaded through the API and goes through the same provenance checks and final validation as an API build.
+  - A new blocking check, `web_settings`, reads the archive to confirm that the website applied each requested option (force field, WYF, engines, HMR and time step, temperature, pressure coupling, ion placement, exact lipid counts).
+  - Batch, sweep and multi-component builds still use the API. Options for the wrong builder (for example `--hmr` without `--builder web`, or `--margin` with it) are refused before anything is created.
+- **Python API (experimental).** `molsysforge.client` runs the same builds from Python: `Client.check`, `Client.build`, `Client.task`, `Client.tasks`, and `Task.status`, `resume`, `wait`, `report` and `archive`. Keyword options are parsed by the command line's own option definitions, so names, defaults, validation and safeguards are identical. See [Python API](docs/PYTHON-API.md).
+
+### Changed
+
+- `jobs list`, `jobs status` and `jobs watch` no longer re-hash the archive and model of a finished task. They show the saved validation while `results/quick-check.json`, written by final validation, shows that no watched file (archive, inputs, task records, extracted model, compiled output, gmx) changed size or modification time; otherwise they run the full check as before. `jobs report`, export, delivery, preview and batches always run the full check. Status output gains `validation_check` (`recorded` or `verified`). Tasks validated by an earlier version get the record on their next `jobs resume`.
+- `jobs status` shows the states of a website Membrane Builder build, and the parameter summary shows its options instead of the API's membrane margin.
+
+### Documentation
+
+- README "Limitations" now separates the Quick Bilayer API settings from the website Membrane Builder; new guides `docs/WEB-BUILDER.md` and `docs/PYTHON-API.md` (with Chinese versions) and the template `examples/web-build.yaml`.
+
 ## 0.9.0
 
 ### Renamed
