@@ -96,14 +96,14 @@ class BuildCommandTests(unittest.TestCase):
                 patch("molsysforge.pipeline.full_build.advance"):
             code, _, error = self.call(["build", "--protein", "protein.pdb", "--ligand", "bound.sdf", "--builder", "web",
                                         "--size", "counts", "--upper", "POPC=100", "--lower", "POPC=100",
-                                        "--salts", "KCl=0.15, ZN2:SO4=0.01", "--lipid-method", "insertion", "--no-penetration-check",
+                                        "--salts", "KCl=0.15, ZN2:SO4=0.01", "--lipid-method", "insertion",
                                         "--force-field", "amber", "--amber-protein", "FF14SB", "--amber-12-6-4",
                                         "--engines", "amber,gromacs", "--pme-grid", "96,96,100", "--dry-run"])
         self.assertEqual(code, 0, error)
         kwargs = create.call_args.kwargs
         self.assertEqual(kwargs["ions"], {"salts": [{"type": "KCl", "concentration_M": 0.15, "neutralizing": True},
                                                     {"cation": "ZN2", "anion": "SO4", "concentration_M": 0.01}]})
-        self.assertEqual((kwargs["membrane"]["method"], kwargs["membrane"]["check_penetration"]), ("insertion", False))
+        self.assertEqual(kwargs["membrane"]["method"], "insertion")
         self.assertEqual(kwargs["simulation"], {"force_field": "amber", "engines": ["amber", "gromacs"], "pme_grid": [96, 96, 100],
                                                 "amber": {"protein": "FF14SB", "ion_12_6_4": True}})
         for arguments, key in ((["--salts", "KCl"], "config.salts_flag"), (["--salts", "POT=0.1"], "config.salts_flag"),

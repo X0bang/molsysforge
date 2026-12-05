@@ -9,7 +9,7 @@ molsysforge 默认用 CHARMM-GUI 的 Quick Bilayer API 建膜。设置 `builder:
 实验性功能。已经可用的和尚未完成的：
 
 - 可用：从 `version: 2` 的 YAML 配置或命令行参数提交第 2–6 步，每一步只提交一次；归档会自动下载，经过与 API 建膜相同的最终校验，另外还核对官网是否应用了每一项设置。2026 年 12 月用 CLI 完整跑通两次：一次按脂质个数、KCl、CHARMM36m、HMR 和 WYF；一次按边长、CaCl2、CHARMM36、310 K、GROMACS + OpenMM。
-- 第 4、6 步的其他选项于 2026-12-05 实跑：三行盐（含离子库里的 ZnCl2）、关闭穿插检查、多位点 Ca²⁺、DOMDEC、手动 PME 网格（CHARMM36m，GROMACS + OpenMM）；以及 AMBER FF19SB/Lipid21/OPC/GAFF2、Gasteiger 电荷、12-6-4 离子和 HMR（AMBER + GROMACS），后者通过了最终校验。这些选项都能从归档中核实。P21 在那个体系上让 CHARMM 在第 6 步异常终止（`step5_input` 的 SHAKE 报错）；插入法被官网对该体系禁用，无法实测。开启 P21 或插入法时，归档里的证据形式仍未见过，只报告供复核。
+- 第 4、6 步的其他选项于 2026-12-05 实跑：三行盐（含离子库里的 ZnCl2）、多位点 Ca²⁺、DOMDEC、手动 PME 网格（CHARMM36m，GROMACS + OpenMM）；以及 AMBER FF19SB/Lipid21/OPC/GAFF2、Gasteiger 电荷、12-6-4 离子和 HMR（AMBER + GROMACS），后者通过了最终校验。这些选项都能从归档中核实。P21 在那个体系上让 CHARMM 在第 6 步异常终止（`step5_input` 的 SHAKE 报错）；插入法被官网对该体系禁用，无法实测。开启 P21 或插入法时，归档里的证据形式仍未见过，只报告供复核。
 - 无论页面标记哪一行，官网总是用第一行盐中和电荷，所以 molsysforge 提交时把负责中和的盐放在第一行。
 - 尚未支持：[批量](BATCH.zh-CN.md)、[参数扫描](SWEEP.zh-CN.md)和[多组分](COMPONENTS.zh-CN.md)建模仍只走 API。NPAT 和 NPγT 系综可以提交，但它们在 GROMACS 里的压力耦合只报告供复核，不做核对。
 
@@ -70,7 +70,7 @@ simulation:
     box: hexagonal
     hydration_number: 40
   ```
-- `check_penetration`（默认 `true`）：第 4 步官网的脂质穿插检查。它的结果（穿过蛋白表面或环状基团的脂质尾链）在最终报告里列为复核项，不会判为失败。
+- 第 4 步官网的脂质穿插检查总是运行：页面默认勾选，而且不允许取消。它的结果（穿过蛋白表面或环状基团的脂质尾链）在最终报告里列为复核项，不会判为失败。
 
 ### `ions`
 
@@ -143,7 +143,6 @@ molsysforge build --protein protein.pdb --ligand bound.sdf --name receptor-a \
 |---|---|
 | `--salts KCl=0.15,CAL:CLA=0.002` | `ions.salts`（第一项用于中和；代替 `--salt`） |
 | `--lipid-method insertion` | `membrane.method` |
-| `--no-penetration-check` | `membrane.check_penetration: false` |
 | `--force-field amber --amber-protein FF14SB --amber-lipid … --amber-water … --amber-ligand … --amber-ligand-charge … --amber-12-6-4` | `simulation.force_field`、`simulation.amber` |
 | `--multisite-calcium`、`--charmm-p21`、`--charmm-domdec` | `simulation.multisite_calcium`、`charmm_p21`、`charmm_domdec` |
 | `--pme-grid 96,96,100` | `simulation.pme_grid` |

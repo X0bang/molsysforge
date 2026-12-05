@@ -24,7 +24,7 @@ ORIENTATION_FLAGS = {"align": "method", "align_vector": "vector", "ppm_chains": 
                      "rotate_y": "rotate_y_deg", "translate_z": "translate_z_A", "flip": "flip", "pore_water": "pore_water",
                      "pore_radius": "pore_radius_A"}
 SIZE_FLAGS = ("box", "hydration_number", "protein_projection", "optimized_dag_charges", "optimized_tag_charges", "lipid_areas")
-WEB_FLAGS = (*ORIENTATION_FLAGS, *SIZE_FLAGS, "size", "length", "ion_placement", "salts", "lipid_method", "penetration_check", "force_field", "engines", "hmr",
+WEB_FLAGS = (*ORIENTATION_FLAGS, *SIZE_FLAGS, "size", "length", "ion_placement", "salts", "lipid_method", "force_field", "engines", "hmr",
              "wyf", "temperature", "ensemble", "surface_tension", "amber_protein", "amber_lipid", "amber_water", "amber_ligand",
              "amber_ligand_charge", "amber_12_6_4", "multisite_calcium", "charmm_p21", "charmm_domdec", "pme_grid")
 AMBER_FLAGS = {"amber_protein": "protein", "amber_lipid": "lipid", "amber_water": "water", "amber_ligand": "ligand",
@@ -98,9 +98,8 @@ def web_options(args):
                                               ("length_A", args.length), ("water_padding_A", args.water_padding)) if value is not None}
     if getattr(args, "allow_unknown_lipids", None):
         membrane["allow_unknown_lipids"] = True
-    for key, value in (("method", args.lipid_method), ("check_penetration", args.penetration_check)):
-        if value is not None:
-            membrane[key] = value
+    if args.lipid_method is not None:
+        membrane["method"] = args.lipid_method
     orientation = {key: getattr(args, flag) for flag, key in ORIENTATION_FLAGS.items() if getattr(args, flag, None) is not None}
     for key in ("vector", "ppm_chains"):
         if key in orientation:

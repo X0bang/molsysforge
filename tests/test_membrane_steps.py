@@ -184,7 +184,7 @@ class MembraneStepTests(unittest.TestCase):
         ions = {"placement": "distance", "salts": [
             {"cation": "POT", "anion": "CLA", "concentration_M": 0.15, "neutralizing": False},
             {"cation": "SOD", "anion": "PO4", "concentration_M": 0.01, "neutralizing": True}]}
-        pairs = merged_form_data(page, steps.component_fields(page, ions, {"check_penetration": False}, CATALOG))
+        pairs = merged_form_data(page, steps.component_fields(page, ions, {}, CATALOG))
         # The website neutralizes with the first row whatever neutral_index says (live run, 2026-12-05).
         self.assertEqual([v for k, v in pairs if k == "cations[]"], ["none", "SOD", "POT"])
         self.assertEqual([v for k, v in pairs if k == "anions[]"], ["none", "PO4", "CLA"])
@@ -193,7 +193,7 @@ class MembraneStepTests(unittest.TestCase):
         self.assertEqual(json.loads([v for k, v in pairs if k == "custom_ion_type[]"][0]),
                          {"anion": "PO4", "cation": "SOD", "negval": 3, "posval": 1})
         self.assertEqual((dict(pairs)["neutral_index"], dict(pairs)["is_neutralizing"]), ("0", "on"))
-        self.assertNotIn("check_penetration", dict(pairs))
+        self.assertEqual(dict(pairs)["check_penetration"], "1")  # always on, as in the browser
         self.assertEqual(dict(pairs)["ion_method"], "dist")
 
     def test_ions_are_checked_against_the_page_catalogue(self):

@@ -413,6 +413,9 @@ def page_ion_catalog(html):
 def component_fields(form, ions, membrane=None, catalog=None):
     """Step 4 (first page): lipid packing method, penetration check and the ion rows.
 
+    The lipid penetration check is always sent on: the page checks it and its
+    checkbox cannot be unchecked in a browser (onclick returns false).
+
     The server-rendered form holds only a template ion row (cations[]=none,
     anions[]=none); the browser's JavaScript adds one row per salt, each with a
     custom_ion_type[] JSON, its cation and anion menus, a concentration and a
@@ -450,7 +453,7 @@ def component_fields(form, ions, membrane=None, catalog=None):
         anions.append(row["anion"])
         concentrations.append(_number(row["concentration_M"]))
     # The first cations[]/anions[] pair is the page's hidden template row.
-    return {"method": method, "check_penetration": "1" if membrane.get("check_penetration", True) else [],
+    return {"method": method, "check_penetration": "1",
             "ion_checked": "1", "ion_method": placement, "nion_calc": "conc",
             "cations[]": cations, "anions[]": anions, "custom_ion_type[]": custom, "ion_conc[]": concentrations,
             "is_neutralizing": "on", "neutral_index": "0"}

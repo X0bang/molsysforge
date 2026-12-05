@@ -9,7 +9,7 @@ By default molsysforge builds the membrane with the CHARMM-GUI Quick Bilayer API
 Experimental. What works and what does not yet:
 
 - Works: steps 2–6 are submitted from a `version: 2` YAML file or from command-line options, each step once; the archive is downloaded and goes through the same final validation as an API build, plus a check that the website applied every requested option. Two full CLI runs passed in December 2026: lipid counts with KCl, CHARMM36m, HMR and WYF; and a box length with CaCl2, CHARMM36, 310 K and GROMACS + OpenMM.
-- Step-4 and step-6 extras, run live on 2026-12-05: three salt rows including a catalogue ion (ZnCl2), the penetration check off, multi-site Ca²⁺, DOMDEC and an explicit PME grid (CHARMM36m, GROMACS + OpenMM); and AMBER FF19SB/Lipid21/OPC/GAFF2 with Gasteiger charges, 12-6-4 ions and HMR (AMBER + GROMACS), which passed final validation. Each of these options is confirmed from the archive. P21 made CHARMM stop at step 6 on that system (SHAKE error in `step5_input`); the insertion method could not be tried because the website disabled it for that system. With P21 or insertion turned on, the archive form is still unobserved and is reported for review.
+- Step-4 and step-6 extras, run live on 2026-12-05: three salt rows including a catalogue ion (ZnCl2), multi-site Ca²⁺, DOMDEC and an explicit PME grid (CHARMM36m, GROMACS + OpenMM); and AMBER FF19SB/Lipid21/OPC/GAFF2 with Gasteiger charges, 12-6-4 ions and HMR (AMBER + GROMACS), which passed final validation. Each of these options is confirmed from the archive. P21 made CHARMM stop at step 6 on that system (SHAKE error in `step5_input`); the insertion method could not be tried because the website disabled it for that system. With P21 or insertion turned on, the archive form is still unobserved and is reported for review.
 - The website neutralizes with the first salt row, whatever row the page marks, so molsysforge posts the neutralizing salt first.
 - Not yet: [batch](BATCH.md), [sweep](SWEEP.md) and [component](COMPONENTS.md) builds always use the API. The NPAT and NPγT ensembles are submitted but their GROMACS pressure coupling is only reported for review, not checked.
 
@@ -70,7 +70,7 @@ simulation:
     box: hexagonal
     hydration_number: 40
   ```
-- `check_penetration` (default `true`): the website's lipid penetration check at step 4. Its findings (lipid tails through the protein surface or through rings) are a review item in the final report, never a failure.
+- The website's lipid penetration check at step 4 always runs: the page checks it and does not let it be unchecked. Its findings (lipid tails through the protein surface or through rings) are a review item in the final report, never a failure.
 
 ### `ions`
 
@@ -143,7 +143,6 @@ The step-2, step-3, step-4 and step-6 extras:
 |---|---|
 | `--salts KCl=0.15,CAL:CLA=0.002` | `ions.salts` (the first entry neutralizes; instead of `--salt`) |
 | `--lipid-method insertion` | `membrane.method` |
-| `--no-penetration-check` | `membrane.check_penetration: false` |
 | `--force-field amber --amber-protein FF14SB --amber-lipid … --amber-water … --amber-ligand … --amber-ligand-charge … --amber-12-6-4` | `simulation.force_field`, `simulation.amber` |
 | `--multisite-calcium`, `--charmm-p21`, `--charmm-domdec` | `simulation.multisite_calcium`, `charmm_p21`, `charmm_domdec` |
 | `--pme-grid 96,96,100` | `simulation.pme_grid` |

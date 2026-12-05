@@ -79,7 +79,7 @@ def validate_model_options(membrane, ions, preparation, *, ligand_resname="LIG",
 
 
 BUILDERS = ("api", "web")
-WEB_ONLY = {"membrane": ("size", "length_A", "method", "check_penetration", "orientation", "box", "hydration_number",
+WEB_ONLY = {"membrane": ("size", "length_A", "method", "orientation", "box", "hydration_number",
                          "protein_projection", "optimized_dag_charges", "optimized_tag_charges", "lipid_areas"),
             "ions": ("placement", "salts")}
 
@@ -279,7 +279,7 @@ def validate_web_model(membrane, ions, simulation, orientation="ppm"):
     from molsysforge.remote import membrane_steps as steps
     help_step = "molsysforge build -h"
     membrane = mapping(membrane, ["upper", "lower", "size", "length_A", "water_padding_A", "allow_unknown_lipids", "margin_A",
-                                  "method", "check_penetration", "orientation", "box", "hydration_number", "protein_projection",
+                                  "method", "orientation", "box", "hydration_number", "protein_projection",
                                   "optimized_dag_charges", "optimized_tag_charges", "lipid_areas"], "membrane")
     if "margin_A" in membrane:
         raise ToolError(key="config.api_only", params={"name": "membrane.margin_A"}, next_step=help_step)
@@ -300,11 +300,6 @@ def validate_web_model(membrane, ions, simulation, orientation="ppm"):
         raise ToolError(key="config.lipid_method", next_step=help_step)
     if method != "replacement":
         result["method"] = method
-    penetration = membrane.get("check_penetration", True)
-    if type(penetration) is not bool:
-        raise ToolError(key="config.web_flag", params={"name": "membrane.check_penetration"}, next_step=help_step)
-    if not penetration:
-        result["check_penetration"] = False
     result.update(_web_membrane_extras(membrane, result, help_step))
     if "ppm_chains" in result.get("orientation", {}) and orientation != "ppm":
         raise ToolError(key="config.ppm_chains_method", next_step=help_step)

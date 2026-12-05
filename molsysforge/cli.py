@@ -244,7 +244,6 @@ def parser():
     web.add_argument("--ion-placement", choices=("distance", "monte_carlo"), help=t("help.web_ion_placement"))
     web.add_argument("--salts", help=t("help.web_salts"))
     web.add_argument("--lipid-method", choices=("replacement", "insertion"), help=t("help.web_lipid_method"))
-    web.add_argument("--penetration-check", action=argparse.BooleanOptionalAction, default=None, help=t("help.web_penetration"))
     web.add_argument("--force-field", choices=("c36m", "c36", "amber"), help=t("help.web_force_field"))
     web.add_argument("--amber-protein", choices=("FF19SB", "FF14SB", "FF14SBonlysc"), help=t("help.web_amber_protein"))
     web.add_argument("--amber-lipid", choices=("Lipid21", "SLipids", "Lipid17"), help=t("help.web_amber_lipid"))

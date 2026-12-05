@@ -67,7 +67,6 @@ def _settings(config):
         result['ions']['placement'] = _choice(ions.get('placement'), ('distance', 'monte_carlo'))
         result['ions']['salts'] = _salts(ions)
         result['membrane'].update(method=_choice(membrane.get('method', 'replacement'), ('replacement', 'insertion')),
-                                  check_penetration=_flag(membrane.get('check_penetration', True)),
                                   box=_choice(membrane.get('box', 'rectangular'), ('rectangular', 'hexagonal')),
                                   hydration_number=membrane.get('hydration_number') if type(membrane.get('hydration_number')) is int else None,
                                   protein_projection=[side for side in membrane.get('protein_projection', []) if side in ('upper', 'lower')]

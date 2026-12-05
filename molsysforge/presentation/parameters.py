@@ -63,10 +63,8 @@ def _web(membrane, ions, simulation):
             extras.append(t('settings.' + key))
     if extras:
         lines.append(t('report.web_size_extras', parts=t('settings.separator').join(extras)))
-    if membrane.get('method') == 'insertion' or membrane.get('check_penetration') is False:
-        lines.append(t('report.web_membrane_build', method=t('settings.lipid_method.' + membrane['method'])
-                       if membrane.get('method') in ('replacement', 'insertion') else t('settings.not_recorded'),
-                       penetration=_flag(membrane.get('check_penetration'))))
+    if membrane.get('method') == 'insertion':
+        lines.append(t('report.web_membrane_build', method=t('settings.lipid_method.insertion')))
     lines.append(t('report.web_simulation', force_field=t('settings.force_field.' + simulation['force_field'])
                    if simulation.get('force_field') in ('c36m', 'c36', 'amber') else t('settings.not_recorded'),
                    engines=', '.join(simulation.get('engines') or []) or t('settings.not_recorded'),

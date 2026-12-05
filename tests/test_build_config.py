@@ -187,9 +187,8 @@ class BuildConfigTests(unittest.TestCase):
         self.assertEqual(caught.exception.key, "config.salt_row")
 
     def test_web_step_four_and_six_extras(self):
-        config = self.load(self.web(membrane={"size": "counts", "upper": "POPC=100", "lower": "POPC=100", "method": "insertion",
-                                              "check_penetration": False}))
-        self.assertEqual((config["membrane"]["method"], config["membrane"]["check_penetration"]), ("insertion", False))
+        config = self.load(self.web(membrane={"size": "counts", "upper": "POPC=100", "lower": "POPC=100", "method": "insertion"}))
+        self.assertEqual(config["membrane"]["method"], "insertion")
         default = self.load(self.web())
         self.assertNotIn("method", default["membrane"])  # defaults are not recorded
         self.assertNotIn("pme_grid", default["simulation"])
@@ -206,7 +205,6 @@ class BuildConfigTests(unittest.TestCase):
                          ["simulation"]["amber"]["water"], "OPC")
         cases = {
             "config.lipid_method": (self.web(membrane={"size": "counts", "upper": "POPC=1", "lower": "POPC=1", "method": "fast"})),
-            "config.web_flag": self.web(membrane={"size": "counts", "upper": "POPC=1", "lower": "POPC=1", "check_penetration": "no"}),
             "config.multisite_calcium_needs_calcium": self.web(simulation={"multisite_calcium": True}),
             "config.engines_force_field": self.web(ions=calcium, simulation={"multisite_calcium": True,
                                                                              "engines": ["gromacs", "amber"]}),

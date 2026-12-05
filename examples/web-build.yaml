@@ -50,8 +50,7 @@ membrane:
   #   pore_water: protein   # 或 cylinder，另写 pore_radius_A
   # 第 4 步：replacement（置换法，默认）或 insertion（插入法，官网对部分体系禁用）。
   method: replacement
-  # 官网的脂质穿插检查；结果在最终报告里列为复核项。
-  check_penetration: true
+  # 官网的脂质穿插检查总是运行（页面不允许取消）；结果在最终报告里列为复核项。
 
 ions:
   # KCl、NaCl、CaCl2 或 MgCl2；浓度单位 mol/L；体系电荷总是被中和。
