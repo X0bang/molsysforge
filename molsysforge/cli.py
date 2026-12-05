@@ -88,21 +88,6 @@ def parser():
     web_login = commands.add_parser("web-login", help=t('help.text.11'))
     web_login.add_argument("--email")
     web_login.add_argument("--cookies", type=Path, help=t('help.text.12'))
-    web_inspect = commands.add_parser("web-inspect", help=t('help.text.13'))
-    web_inspect.add_argument("--doc", required=True)
-    web_inspect.add_argument("--out", type=Path, required=True)
-    web_inspect.add_argument("--cookies", type=Path)
-    web_upload = commands.add_parser("web-upload", help=t('help.text.14'))
-    web_upload.add_argument("pdb", type=Path)
-    web_upload.add_argument("--out", type=Path, required=True)
-    web_upload.add_argument("--project", choices=("membrane_bilayer", "pdbreader"), default="membrane_bilayer")
-    web_upload.add_argument("--cookies", type=Path)
-    web_step = commands.add_parser("web-step", help=t('help.text.15'))
-    web_step.add_argument("snapshot", type=Path)
-    web_step.add_argument("--out", type=Path, required=True)
-    web_step.add_argument("--set", dest="fields", action="append", default=[], metavar="NAME=VALUE")
-    web_step.add_argument("--file", dest="files", action="append", default=[], metavar="NAME=PATH")
-    web_step.add_argument("--cookies", type=Path)
     auth = commands.add_parser("auth", help=t('help.text.16'))
     auth.add_argument("--check", action="store_true", help=t('help.text.17'))
     auth.add_argument("--jobid", help=t('help.text.18'))
@@ -369,9 +354,6 @@ def dispatch(args):
         'build-resume': 'build_resume',
         'validate': 'validate',
         'web-login': 'web_login',
-        'web-inspect': 'web_inspect',
-        'web-upload': 'web_upload',
-        'web-step': 'web_step',
         'prepare': 'prepare',
         'login': 'login',
         'account': 'account',

@@ -4,7 +4,6 @@ import molsysforge.store.result_files as _result_files
 import molsysforge.store.tasks as _task_store
 
 import contextlib
-import importlib
 import io
 import json
 from pathlib import Path
@@ -177,11 +176,6 @@ class SingleDirectoryTests(unittest.TestCase):
         with patch("pathlib.Path.cwd", return_value=self.fixture.root), contextlib.redirect_stdout(io.StringIO()) as output:
             self.assertEqual(main(["jobs", "report", "receptor-a"]), 0)
         self.assertTrue(json.loads(output.getvalue())["passed"])
-
-    def test_old_imports_are_identical_not_duplicate_modules(self):
-        for old, new in (("api", "remote.api"), ("managed", "store.managed"), ("inputs", "chem.inputs"),
-                         ("i18n", "locales.i18n"), ("full_build", "pipeline.full_build")):
-            self.assertIs(importlib.import_module("molsysforge." + old), importlib.import_module("molsysforge." + new))
 
     def test_no_managed_staging_file_is_left_after_index_write(self):
         self.assertFalse(list((self.fixture.root / "index").rglob(".managed-*")))

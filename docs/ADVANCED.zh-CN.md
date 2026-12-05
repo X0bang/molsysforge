@@ -312,4 +312,3 @@ molsysforge build-resume /path/to/run
 
 `attach` 只能绑定尚未记录 ID 的 API 建膜提交，不能恢复未知 ID 的原始上传；访问成功也不能证明该 ID 就属于原请求，需人工核对。正常流程不需要浏览器，异常身份/页面变化可能需要人工处理。
 
-`web-inspect/web-upload/web-step` 是 HTTP 表单诊断入口，不是稳定的官方 REST API。不要公开 HTML 快照、会话文件或整个运行目录。

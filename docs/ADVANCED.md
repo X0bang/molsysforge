@@ -312,4 +312,3 @@ molsysforge build-resume /path/to/run
 
 `attach` can only bind an API membrane submission whose ID has not been recorded; it cannot recover an original upload with an unknown ID. Successful access also does not prove that the ID belongs to the original request, so it must be checked manually. The normal workflow needs no browser; abnormal identities/page changes may need manual handling.
 
-`web-inspect/web-upload/web-step` are diagnostic entry points for HTTP forms, not a stable official REST API. Do not publish HTML snapshots, session files or an entire run directory.

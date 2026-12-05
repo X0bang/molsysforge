@@ -153,16 +153,6 @@ class CommandLineTests(unittest.TestCase):
     def test_conflicting_global_terminals_are_an_error(self):
         self.assertEqual(self.call("build", "--n-terminal", "ACE", "--n-terminal", "A=NTER", "--protein", "p", "--ligand", "l")[0], 2)
 
-    def test_web_step_keeps_repeated_form_rows(self):
-        seen = {}
-        def submit(client, snapshot, out, fields, files):
-            seen.update(fields=fields)
-            return {}
-        with patch.object(WebClient, "submit_snapshot", submit):
-            code, _, _ = self.call("web-step", "s.html", "--out", "o.html", "--set", "x[]=1", "--set", "x[]=2", "--set", "x[]=3", "--set", "y=4")
-        self.assertEqual((code, seen["fields"]), (0, {"x[]": ["1", "2", "3"], "y": "4"}))
-        self.assertEqual(self.call("web-step", "s.html", "--out", "o.html", "--file", "a=1", "--file", "a=2")[0], 2)
-
     def test_email_prompt_does_not_enter_stdout(self):
         from molsysforge.presentation.prompts import ask
         with contextlib.redirect_stdout(io.StringIO()) as output, contextlib.redirect_stderr(io.StringIO()) as error, \

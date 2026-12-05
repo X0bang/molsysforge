@@ -63,7 +63,7 @@ class GuidedHelpTests(unittest.TestCase):
             code, output, error = self.call(args, "zh")
             self.assertEqual(code, 0, error)
             self.assertIn("全部命令", output)
-            self.assertIn("web-upload", output)
+            self.assertIn("web-login", output)
         code, output, error = self.call(["build", "--", "--help-all", "VALUE_SECRET"])
         self.assertEqual(code, 2)
         self.assertFalse(output)

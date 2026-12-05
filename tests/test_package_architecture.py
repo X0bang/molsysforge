@@ -1,4 +1,4 @@
-"""Canonical imports, command dispatch and explicit legacy compatibility."""
+"""Canonical imports, command dispatch and layer boundaries."""
 
 import ast
 import contextlib
@@ -17,7 +17,6 @@ from unittest.mock import patch
 
 import yaml
 
-from molsysforge._compat import MODULE_ALIASES
 from molsysforge.cli import main
 from molsysforge.store.auth import ToolError, atomic_write
 from test_client import archive_bytes, config, pdb, token
@@ -55,23 +54,11 @@ class PackageArchitectureTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         return result.stdout
 
-    def test_internal_imports_never_use_legacy_modules(self):
-        for path in PACKAGE.rglob("*.py"):
-            name = ".".join(path.relative_to(ROOT).with_suffix("").parts)
-            if name in MODULE_ALIASES or path.name == "_compat.py":
-                continue
-            for module in imports(path):
-                with self.subTest(path=path.relative_to(ROOT), module=module):
-                    self.assertNotIn(module, MODULE_ALIASES)
-
-    def test_compatibility_registry_has_no_alias_chains_and_covers_each_shim(self):
-        self.assertTrue(MODULE_ALIASES)
-        for alias, canonical in MODULE_ALIASES.items():
-            with self.subTest(alias=alias):
-                self.assertNotIn(canonical, MODULE_ALIASES)
-                path = ROOT / (alias.replace(".", "/") + ".py")
-                self.assertIn("install_alias", path.read_text())
-                self.assertTrue((ROOT / (canonical.replace(".", "/") + ".py")).is_file())
+    def test_package_has_no_legacy_import_shims(self):
+        # The pre-0.7 import aliases were removed in 0.12.0; only real modules remain at top level.
+        self.assertFalse((PACKAGE / "_compat.py").exists())
+        self.assertEqual(sorted(path.name for path in PACKAGE.glob("*.py")),
+                         ["__init__.py", "__main__.py", "cli.py", "client.py", "mcp_server.py"])
 
     def test_commands_directory_contains_only_handlers(self):
         for path in (PACKAGE / "commands").glob("*.py"):
@@ -102,9 +89,6 @@ class PackageArchitectureTests(unittest.TestCase):
     def test_data_chemistry_and_http_modules_never_import_upper_layers(self):
         for folder in ("store", "chem", "remote"):
             for path in (PACKAGE / folder).glob("*.py"):
-                name = ".".join(path.relative_to(ROOT).with_suffix("").parts)
-                if name in MODULE_ALIASES:
-                    continue  # Explicit external compatibility, never used internally.
                 for module in imports(path):
                     with self.subTest(path=path.relative_to(ROOT), module=module):
                         self.assertFalse(module.startswith(("molsysforge.pipeline", "molsysforge.commands", "molsysforge.cli")))
@@ -138,34 +122,14 @@ class PackageArchitectureTests(unittest.TestCase):
             assert not metadata(root)["running"]
         ''')
 
-    def test_legacy_aliases_are_same_objects_in_a_fresh_process(self):
-        output = self.child('''
-            import importlib
-            from molsysforge._compat import MODULE_ALIASES
-            for alias, canonical in MODULE_ALIASES.items():
-                implementation = importlib.import_module(canonical)
-                assert importlib.import_module(alias) is implementation, alias
-                implementation.__compat_test_marker = object()
-                assert importlib.import_module(alias).__compat_test_marker is implementation.__compat_test_marker
-                del implementation.__compat_test_marker
-            print("all legacy imports preserve module identity")
-        ''')
-        self.assertIn("preserve module identity", output)
-
-    def test_all_canonical_modules_and_readonly_cli_work_with_legacy_imports_blocked(self):
+    def test_all_modules_import_and_readonly_cli_work_without_network(self):
         output = self.child('''
             import contextlib, importlib, importlib.abc, io, json, pkgutil, sys
             from unittest.mock import patch
             import molsysforge
-            from molsysforge._compat import MODULE_ALIASES
-            class BlockLegacy(importlib.abc.MetaPathFinder):
-                def find_spec(self, fullname, path=None, target=None):
-                    if fullname in MODULE_ALIASES:
-                        raise AssertionError("Internal dependency on legacy import: " + fullname)
-            sys.meta_path.insert(0, BlockLegacy())
             with patch("requests.Session.request", side_effect=AssertionError("No network in import/readonly smoke")):
                 for item in pkgutil.walk_packages(molsysforge.__path__, "molsysforge."):
-                    if item.name not in MODULE_ALIASES and item.name != "molsysforge.__main__":
+                    if item.name != "molsysforge.__main__":
                         importlib.import_module(item.name)
                 from molsysforge.cli import main
                 for language in ("zh", "en"):
@@ -175,10 +139,9 @@ class PackageArchitectureTests(unittest.TestCase):
                             result = main(["--lang", language, "--json", "--token-file", str(Path(os.environ["XDG_CONFIG_HOME"])/"missing.token"), *args])
                         assert result in (0, 2), stderr.getvalue()
                         assert isinstance(json.loads(stdout.getvalue()), dict), stdout.getvalue()
-            assert not set(MODULE_ALIASES).intersection(sys.modules)
-            print("canonical modules and bilingual readonly commands do not load aliases")
+            print("all modules import and bilingual readonly commands run")
         ''')
-        self.assertIn("do not load aliases", output)
+        self.assertIn("readonly commands run", output)
 
     def test_shared_lock_and_yaml_loader_preserve_public_objects_and_semantics(self):
         from molsysforge.pipeline import config as configuration, workflow
