@@ -1,9 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.11.0
 
 ### Added
 
+- **MCP server.** `molsysforge mcp` serves `check`, `build`, `jobs status/report/list/resume/reconcile` and `doctor` as MCP tools over stdio, with no extra dependency. Tool arguments are generated from the commands' own options and results are their `--json` output; login, account management and commands that move task directories are not offered. See [MCP and agent skill](docs/MCP.md).
+- **Agent skill.** `skills/molsysforge/SKILL.md` tells an AI agent how to use molsysforge and what it must not do (log in for the user, resubmit to retry).
 - **Website Membrane Builder: all step-2, step-3, step-4 and step-6 options.** See [Website Membrane Builder](docs/WEB-BUILDER.md).
   - Step 2 (`membrane.orientation`): alignment by the first principal axis or by a vector between two residues (`--align`, `--align-vector`), the PPM chain subset (`--ppm-chains`), rotation about X/Y, translation along Z and flipping (`--rotate-x`, `--rotate-y`, `--translate-z`, `--flip`), and pore water by protein geometry or a cylinder radius (`--pore-water`, `--pore-radius`).
   - Step 3: hexagonal boxes (`membrane.box`, `--box`; engines limited to GROMACS and NAMD), water by hydration number (`membrane.hydration_number`, `--nhydration`), protein projection onto the membrane plane (`--xy-projection`), per-lipid areas (`--lipid-areas`) and optimized DAG/TAG charges. Box type and water thickness are checked against `step3_size.str`; the other step-2/3 options are reported as `not_verified` until their archive form has been observed.
@@ -14,7 +16,13 @@
 
 ### Changed
 
+- With `--json`, a failing command also prints its error to stdout as `{"error": {...}}` with `message_key`, `category` and `next_step`; stderr is unchanged.
 - When the website reports a failed Membrane Builder step, the error names the step and quotes CHARMM's error lines (also kept in the task record) instead of the generic "preparation failed".
+
+### Documentation
+
+- The benchmark adds three website positive controls built from the CLI's own uploaded files and lipid counts (pos-wt-1, pos-wt-2, pos-var-1), compared with the CLI builds in five pairs registered before the builds; README, Figure 1 and `summary.json` include them.
+- The benchmark now judges the seven reference pairs only by the size floors registered before the comparison (3% box xy, 5% lipid and water counts). The 20% floors set after the results were seen are withdrawn, so box xy, lipid counts and water count are reported as exceeding the registered floors in every reference pair: the Quick Bilayer API sizes the membrane by a lateral margin, the website references by lipid counts. The README accuracy summary says so.
 
 ## 0.10.0
 
