@@ -9,7 +9,7 @@ import sys
 from ..locales.i18n import t
 
 
-COMMON_COMMANDS = ("login", "check", "build", "jobs", "batch", "sweep", "preview", "doctor", "update", "logout")
+COMMON_COMMANDS = ("login", "check", "build", "jobs", "batch", "sweep", "preview", "doctor", "mcp", "update", "logout")
 
 
 class LocalizedHelpFormatter(argparse.HelpFormatter):

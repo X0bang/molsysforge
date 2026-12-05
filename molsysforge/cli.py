@@ -179,6 +179,7 @@ def parser():
     job_attach.add_argument("--jobid", required=True)
     doctor = commands.add_parser("doctor", help=t('help.text.35'))
     doctor.add_argument("--gmx", default="gmx")
+    commands.add_parser("mcp", help=t("help.mcp"))
     build = commands.add_parser("build", help=t('help.text.36'),
                                 epilog=BUILD_GUIDE, formatter_class=LocalizedDescriptionFormatter)
     build.add_argument("config", nargs="?", type=Path, help=t('help.text.37'))
@@ -357,6 +358,7 @@ def dispatch(args):
         'sweep-resume': 'sweep_resume',
         'sweep-status': 'sweep_status',
         'doctor': 'doctor',
+        'mcp': 'mcp',
         'jobs': 'jobs',
         'batch': 'batch',
         'batch-resume': 'batch_resume',
@@ -387,6 +389,12 @@ def dispatch(args):
     return module.execute(args)
 
 
+
+
+def _emit_error(error):
+    """With --json, a failure is also a JSON object on stdout: {"error": {message, message_key, category, next_step, ...}}."""
+    if _JSON_OUTPUT:
+        emit({"error": {**error.as_dict(), "localized_message": error.localized()}})
 
 
 def _safe(text):
@@ -428,6 +436,7 @@ def main(argv=None):
         print(_safe(t("cli.error", message=exc.localized())), file=sys.stderr)
         if getattr(exc, "next_step", None):
             print(_safe(t("cli.next", action=exc.next_step)), file=sys.stderr)
+        _emit_error(exc)
         return 2
     except BrokenPipeError:
         # The reader closed stdout; the operation itself did not fail.
@@ -444,6 +453,7 @@ def main(argv=None):
         diagnostic = filesystem_error(error)
         print(t("cli.error", message=diagnostic.localized()), file=sys.stderr)
         print(t("cli.next", action=diagnostic.next_step), file=sys.stderr)
+        _emit_error(diagnostic)
         return 2
     except EOFError:
         if args.command in ("login", "web-login"):

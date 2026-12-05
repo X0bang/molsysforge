@@ -91,6 +91,7 @@ MESSAGES = {
     "cleanup.index_changed": {"zh": "索引记录在操作期间发生变化，未覆盖该记录。", "en": "An index record changed during the operation; it was not overwritten."},
     "cleanup.rolled_back": {"zh": "索引归档失败，已恢复本次移动的记录；任务文件未改变。", "en": "Index archival failed; records moved by this attempt were restored. Task files are unchanged."},
     "cleanup.partial": {"zh": "索引归档未完全完成，备份仍保留；任务文件未改变，请核对索引后用 jobs relink 恢复。", "en": "Index archival was incomplete and backups are retained. Task files are unchanged; inspect the index and restore with jobs relink."},
+    "help.mcp": {"zh": "以 MCP 服务运行（stdio），供 AI agent 调用 check、build、jobs 等命令", "en": "Run as an MCP server (stdio) so AI agents can call check, build, jobs and other commands"},
     "help.all": {"zh": "列出全部命令，包括高级诊断和兼容入口", "en": "List every command, including advanced diagnostics and compatibility routes"},
     "help.command": {"zh": "命令", "en": "COMMAND"},
     "help.all_overview": {"zh": "全部命令\n通常使用 build 和 jobs 完成建模与恢复。\nplan/run/resume 处理已准备的远端任务；web-*、inputs、split、prepare 用于高级诊断或手动准备。\n这些入口不需要在日常建模中逐个调用。使用 molsysforge 命令 -h 查看具体参数。", "en": "All commands\nUse build and jobs for normal modeling and recovery.\nplan/run/resume handle prepared remote jobs; web-*, inputs, split and prepare are advanced diagnostic/manual preparation routes.\nNormal modeling does not require calling these individually. Use molsysforge COMMAND -h for details."},

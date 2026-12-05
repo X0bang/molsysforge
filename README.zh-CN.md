@@ -55,6 +55,7 @@ molsysforge 构建的体系与 CHARMM-GUI 网页端手动构建的体系在身�
 | [BATCH](docs/BATCH.zh-CN.md) / [SWEEP](docs/SWEEP.zh-CN.md) | 批量建模与参数扫描 |
 | [网页 Membrane Builder](docs/WEB-BUILDER.zh-CN.md) | Quick Bilayer API 之外的设置（实验性） |
 | [Python API](docs/PYTHON-API.zh-CN.md) | 供脚本和 notebook 使用的 `molsysforge.client`（实验性） |
+| [MCP 与 agent skill](docs/MCP.zh-CN.md) | 供 AI agent 调用的 `molsysforge mcp`，以及 `skills/molsysforge/SKILL.md` |
 | [Benchmark](benchmark/README.zh-CN.md) | 与 CHARMM-GUI 网页端手动构建的对比 |
 
 所有文档均提供英文版。版本历史见 [CHANGELOG](CHANGELOG.md)。

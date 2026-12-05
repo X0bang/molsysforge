@@ -47,11 +47,13 @@
 !/docs/COMPONENTS.md
 !/docs/WEB-BUILDER.md
 !/docs/PYTHON-API.md
+!/docs/MCP.md
 !/docs/I18N-TODO.md
 !/docs/INSTALL.zh-CN.md
 !/docs/ADVANCED.zh-CN.md
 !/docs/WEB-BUILDER.zh-CN.md
 !/docs/PYTHON-API.zh-CN.md
+!/docs/MCP.zh-CN.md
 !/docs/ARCHITECTURE.zh-CN.md
 !/docs/TESTING.zh-CN.md
 !/docs/RECOVERY.zh-CN.md
@@ -97,3 +99,8 @@
 !/benchmark/results/
 /benchmark/results/*
 !/benchmark/results/*.json
+!/skills/
+/skills/*
+!/skills/molsysforge/
+/skills/molsysforge/*
+!/skills/molsysforge/SKILL.md

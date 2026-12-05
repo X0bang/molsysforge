@@ -55,6 +55,7 @@ Systems built by molsysforge match those assembled manually through the CHARMM-G
 | [BATCH](docs/BATCH.md) / [SWEEP](docs/SWEEP.md) | Batch modeling and parameter sweeps |
 | [Website Membrane Builder](docs/WEB-BUILDER.md) | Settings beyond the Quick Bilayer API (experimental) |
 | [Python API](docs/PYTHON-API.md) | `molsysforge.client` for scripts and notebooks (experimental) |
+| [MCP and agent skill](docs/MCP.md) | `molsysforge mcp` for AI agents, and `skills/molsysforge/SKILL.md` |
 | [Benchmark](benchmark/README.md) | Comparison with manual CHARMM-GUI builds |
 
 All documents are also available in Chinese. Version history: [CHANGELOG](CHANGELOG.md).
