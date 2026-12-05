@@ -26,10 +26,10 @@ PROTOCOL_VERSIONS = ("2025-06-18", "2025-03-26", "2024-11-05")
 
 INSTRUCTIONS = (
     "Build membrane protein-ligand systems through CHARMM-GUI. Order: check_inputs, start_build, "
-    "task_status until execution_summary.local_running is false, then task_report. "
+    "task_status until summary.running is false, then task_report. "
     "Never log in for the user: on an authentication error ask them to run `molsysforge login`. "
     "Never call start_build again to retry a task: use resume_task, and reconcile_task when "
-    "submission_evidence.unknown is true. Report review_required warnings to the user, not only passed.")
+    "summary.submission_unknown is true. Report review_required warnings to the user, not only passed.")
 
 # name -> (command, description, extra excluded option dests, annotations)
 TOOLS = {
@@ -42,8 +42,8 @@ TOOLS = {
                     "dry_run prepares the task without login or upload.",
                     ("cookies",), {"readOnlyHint": False, "destructiveHint": False, "idempotentHint": False,
                                    "openWorldHint": True}),
-    "task_status": ("jobs status", "Status of one task: state, execution_summary (local_running, outcome, next_step), "
-                    "submission_evidence. remote_check adds a read-only query of the remote job.",
+    "task_status": ("jobs status", "Status of one task. Read its summary block: state, running, outcome, passed, "
+                    "review_required, submission_unknown, next_step. remote_check adds a read-only query of the remote job.",
                     (), {"readOnlyHint": True, "openWorldHint": True}),
     "task_report": ("jobs report", "Final validation of a finished task: passed, review_required and warnings; full=true for all evidence.",
                     ("out",), {"readOnlyHint": True, "openWorldHint": False}),

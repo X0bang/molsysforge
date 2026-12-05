@@ -384,7 +384,7 @@ molsysforge --foreground build system.yaml --name receptor-b
 molsysforge --foreground jobs resume receptor-b  # 脚本/Slurm：等待并返回最终退出码
 ```
 
-`jobs status/list` 区分本地进程与远端记录：没有活动运行锁时，不把旧的 `running` 阶段当成当前仍在执行；未查询官网时，远端阶段标为“上次记录”。旧错误记录也按类别区分远端失败、本地失败、暂停与未知提交。JSON 保留原字段，新增 `execution_summary` 和只读 `submission_evidence`；诊断不修改提交意图或重发请求。
+`jobs status` 开头是 `summary` 块（名称、目录、状态、是否运行、结果、是否通过、是否需复核、警告数、是否有未知提交、下一步、任务号、报告和归档路径）；脚本和 agent 应读这一块，而不是其后的详细字段。`jobs status/list` 区分本地进程与远端记录：没有活动运行锁时，不把旧的 `running` 阶段当成当前仍在执行；未查询官网时，远端阶段标为“上次记录”。旧错误记录也按类别区分远端失败、本地失败、暂停与未知提交。JSON 保留原字段，新增 `execution_summary` 和只读 `submission_evidence`；诊断不修改提交意图或重发请求。
 
 后台进程结束时，macOS 尝试系统通知，Linux 桌面在可用时使用 `notify-send`。通知不发送账户或结构内容；缺少通知服务、无桌面的服务器或发送失败均不影响任务结果。服务器上可用 `jobs watch NAME` 或 `tail -f NAME/run.log` 查看进度；暂不发送邮件或 webhook。
 

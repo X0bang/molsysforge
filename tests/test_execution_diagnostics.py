@@ -71,6 +71,11 @@ class ExecutionDiagnosticTests(unittest.TestCase):
         self.assertEqual(result['execution_state'],'failed_local')
         self.assertEqual(result['recovery'],event)
         self.assertEqual(result['execution_summary']['outcome'],'failed_remote')
+        summary=result['summary']
+        self.assertEqual(next(iter(result)),'summary')
+        self.assertEqual((summary['name'],summary['state'],summary['running'],summary['outcome'],summary['submission_unknown']),
+                         ('example','bilayer_submitted',False,'failed_remote',False))
+        self.assertEqual(summary['next_step'],result['execution_summary']['next_step'])
         self.assertEqual(before,self.snapshot())
 
     def test_legacy_local_failure_and_unobserved_running_stages_are_not_running(self):

@@ -36,7 +36,7 @@ molsysforge jobs report receptor-a        # JSON; --full for all evidence
 ```
 
 - `--builder web` uses the website's Membrane Builder forms: lipid counts or box length, ion placement and several salts, CHARMM36/AMBER, HMR off, temperature, ensemble, engines, orientation and box options. See `docs/WEB-BUILDER.md` and `examples/web-build.yaml`. The default API builder fixes HMR on, 4 fs, 303.15 K and sizes the membrane by a lateral margin.
-- In `jobs status`: `execution_summary.local_running` (worker running), `state` (`validated` = finished and passed), `execution_summary.next_step`, `submission_evidence.unknown` (`true` → `jobs reconcile`).
+- In `jobs status`, read `summary`: `running`, `state` (`validated` = finished and passed), `passed`, `review_required`, `next_step`, `submission_unknown` (`true` → `jobs reconcile`).
 - In `jobs report`: `passed`, and `review_required` with its warnings; report both to the user.
 - Results in `./receptor-a/`: `model/` (simulation inputs), `report.txt`, `charmm-gui.tgz`, `inputs/system-config.json` (requested vs applied settings).
 - `--foreground` blocks until the end and returns the final exit code. Python: `molsysforge.client.Client` (`docs/PYTHON-API.md`).
