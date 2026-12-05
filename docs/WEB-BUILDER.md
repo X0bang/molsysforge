@@ -9,6 +9,8 @@ By default molsysforge builds the membrane with the CHARMM-GUI Quick Bilayer API
 Experimental. What works and what does not yet:
 
 - Works: steps 2–6 are submitted from a `version: 2` YAML file or from command-line options, each step once; the archive is downloaded and goes through the same final validation as an API build, plus a check that the website applied every requested option. Two full CLI runs passed in December 2026: lipid counts with KCl, CHARMM36m, HMR and WYF; and a box length with CaCl2, CHARMM36, 310 K and GROMACS + OpenMM.
+- Step-4 and step-6 extras, run live on 2026-12-05: three salt rows including a catalogue ion (ZnCl2), the penetration check off, multi-site Ca²⁺, DOMDEC and an explicit PME grid (CHARMM36m, GROMACS + OpenMM); and AMBER FF19SB/Lipid21/OPC/GAFF2 with Gasteiger charges, 12-6-4 ions and HMR (AMBER + GROMACS), which passed final validation. Each of these options is confirmed from the archive. P21 made CHARMM stop at step 6 on that system (SHAKE error in `step5_input`); the insertion method could not be tried because the website disabled it for that system. With P21 or insertion turned on, the archive form is still unobserved and is reported for review.
+- The website neutralizes with the first salt row, whatever row the page marks, so molsysforge posts the neutralizing salt first.
 - Not yet: [batch](BATCH.md), [sweep](SWEEP.md) and [component](COMPONENTS.md) builds always use the API. The NPAT and NPγT ensembles are submitted but their GROMACS pressure coupling is only reported for review, not checked.
 
 ## Why use it
@@ -16,8 +18,8 @@ Experimental. What works and what does not yet:
 | Setting | Quick Bilayer API (`builder: api`) | Website (`builder: web`) |
 |---|---|---|
 | Membrane size | lateral margin around the protein | lipid counts per leaflet, or ratios with an initial box length |
-| Ion placement | not selectable | distance or Monte-Carlo |
-| Force field | not selectable | CHARMM36m or CHARMM36 |
+| Ions | one salt, KCl or NaCl | several salts from the website's ion list; distance or Monte-Carlo placement |
+| Force field | not selectable | CHARMM36m, CHARMM36 or AMBER |
 | Hydrogen mass repartitioning | always on, 4 fs step | on or off |
 | Temperature | 303.15 K | any positive value |
 | Ensemble, engines, WYF | not selectable | selectable |
@@ -48,10 +50,21 @@ simulation:
 - `size` must be given, because it decides what the numbers mean. With `counts`, `upper`/`lower` give the number of each lipid per leaflet and must be whole numbers. With `length`, they are ratios, and `length_A` (Å) is the initial X = Y length that the website adjusts to the composition.
 - `water_padding_A` is the water thickness along Z (default 22.5 Å).
 - `margin_A` belongs to the API builder and is refused here. Lipid names are checked as for the API; `allow_unknown_lipids` works the same way. A lipid that the website's list does not offer stops the build at step 3, before that step is posted.
+- `method`: `replacement` (default) or `insertion`, the step-4 bilayer building method. The website disables insertion for some systems; the build then stops at step 4, before that step is posted, and a new task with `replacement` is needed.
+- `check_penetration` (default `true`): the website's lipid penetration check at step 4. Its findings (lipid tails through the protein surface or through rings) are a review item in the final report, never a failure.
 
 ### `ions`
 
 - `type`: KCl, NaCl, CaCl2 or MgCl2 (default KCl). `concentration_M` in mol/L (default 0.15). The system is always neutralized.
+- `salts` replaces `type` and `concentration_M` for several salts or other ions. Each entry gives `type` (one of the four above) or `cation` and `anion` as residue names from the website's ion list, plus `concentration_M`. One entry may set `neutralizing: true`; by default the first one neutralizes the system. The website always neutralizes with its first row, so the neutralizing salt is posted first. The website's list holds 65 cations (alkali, alkaline-earth, transition and lanthanide metals, `NH4`) and 14 anions (`CLA`, `ACET`, `PO4`, `HPO4`, `H2PO4`, `SO4`, `HSO4`, `CO3`, `CO31`, `OH`, `FORA`, `ALF4`, `MES1`, `METO`); molsysforge checks the names locally and compares the live page's list before step 4.
+
+  ```yaml
+  ions:
+    placement: distance
+    salts:
+      - {type: KCl, concentration_M: 0.15, neutralizing: true}
+      - {cation: CAL, anion: CLA, concentration_M: 0.002}
+  ```
 - `placement`: `distance` (website default) or `monte_carlo`. Monte-Carlo placement is much slower: on a system of about 178,000 atoms it ran for more than 90 minutes.
 
 ### `simulation` (step 6)
@@ -60,7 +73,7 @@ Options left out keep the website's defaults:
 
 | Key | Default | Allowed |
 |---|---|---|
-| `force_field` | `c36m` | `c36m`, `c36` (AMBER is not offered) |
+| `force_field` | `c36m` | `c36m`, `c36`, `amber` |
 | `engines` | `[gromacs]` | must include `gromacs`; also `namd`, `amber`, `openmm`, `charmm_openmm`, `genesis`, `desmond`, `lammps`, `tinker` |
 | `hmr` | `false` | `true` / `false`; with `true` the website's production inputs use a 4 fs step |
 | `wyf` | `false` | `true` / `false` (WYF cation–π parameters) |
@@ -68,10 +81,28 @@ Options left out keep the website's defaults:
 | `ensemble` | `npt` | `nvt`, `npt`, `npat`, `npgt` |
 | `surface_tension` | `0` | only with `ensemble: npgt`, dyne/cm |
 | `charmm_minimization` | `true` | extra CHARMM minimization during input generation |
+| `multisite_calcium` | `false` | multi-site Ca²⁺ model; CHARMM force fields only, needs Ca²⁺ in `ions`, and limits engines to `gromacs`, `namd`, `openmm` |
+| `charmm_p21` | `false` | P21 periodic boundary in the CHARMM inputs; CHARMM force fields only. On a protein–ligand bilayer tested in December 2026 it made CHARMM stop at step 6 (SHAKE error) |
+| `charmm_domdec` | `false` | DOMDEC in the CHARMM inputs; CHARMM force fields only |
+| `pme_grid` | `auto` | `auto` or three positive integers `[x, y, z]`, written into the CHARMM equilibration inputs; CHARMM force fields only |
+| `amber` | see below | only with `force_field: amber` |
 
 GROMACS is required because the final validation reads the GROMACS files. CHARMM inputs are always generated.
 
-Options that this version does not set keep the website's defaults: PPM rotation/translation adjustments, hexagonal boxes, single-lipid (homogeneous) mode, the AMBER force fields, multi-site Ca²⁺, P21, DOMDEC and an explicit PME grid.
+With `force_field: amber`, `amber` chooses the AMBER force fields offered by the page:
+
+| Key | Default | Allowed |
+|---|---|---|
+| `protein` | `FF19SB` | `FF19SB`, `FF14SB`, `FF14SBonlysc` |
+| `lipid` | `Lipid21` | `Lipid21`, `SLipids`, `Lipid17` |
+| `water` | `OPC` with FF19SB, `TIP3P` otherwise | `OPC`, `TIP3P`, `TIP4PEW`, `TIP4PD` |
+| `ligand` | `GAFF2` | `GAFF2`, `GAFF` (OpenFF needs SDF uploads and is refused) |
+| `ligand_charge` | `bcc` | `bcc`, `abcg2`, `gas`, `mul` |
+| `ion_12_6_4` | `false` | 12-6-4 ion parameters |
+
+`hmr` then selects AMBER's own HMR option. `engines` must include `amber` (as well as `gromacs`): with AMBER force fields the website writes no CHARMM inputs, and step 6 is confirmed by the AMBER input files. AMBER allows only the engines `amber`, `gromacs`, `openmm`, `namd`, `genesis`, `tinker`, and with FF19SB not `namd` or `tinker`; WYF, multi-site Ca²⁺, P21, DOMDEC and an explicit PME grid are CHARMM options and are refused. The ligand is parameterized by GAFF/GAFF2 at step 6, so the CGenFF penalty review does not apply.
+
+Options that this version does not set keep the website's defaults: the step-2 alignment methods other than PPM and the PDB orientation, rotation/translation adjustments and pore water, the step-3 hexagonal box, hydration number, protein projection, per-lipid areas and DAG/TAG charges, single-lipid (homogeneous) mode, the AMBER DNA, RNA and glycan force fields (these systems contain none) and building without ions.
 
 Mistakes are reported locally, before anything is uploaded: a missing `size`, fractional counts, `length_A` with `counts`, an unsupported salt or engine, `simulation` or `placement` with `builder: api`, and so on.
 
@@ -86,6 +117,19 @@ molsysforge build --protein protein.pdb --ligand bound.sdf --name receptor-a \
 ```
 
 `--size length` takes ratios in `--upper`/`--lower` plus `--length`. Web-only options (and CaCl2/MgCl2) are refused without `--builder web`, and `--margin` is refused with it.
+
+The step-4 and step-6 extras:
+
+| Flag | YAML |
+|---|---|
+| `--salts KCl=0.15,CAL:CLA=0.002` | `ions.salts` (the first entry neutralizes; instead of `--salt`) |
+| `--lipid-method insertion` | `membrane.method` |
+| `--no-penetration-check` | `membrane.check_penetration: false` |
+| `--force-field amber --amber-protein FF14SB --amber-lipid … --amber-water … --amber-ligand … --amber-ligand-charge … --amber-12-6-4` | `simulation.force_field`, `simulation.amber` |
+| `--multisite-calcium`, `--charmm-p21`, `--charmm-domdec` | `simulation.multisite_calcium`, `charmm_p21`, `charmm_domdec` |
+| `--pme-grid 96,96,100` | `simulation.pme_grid` |
+
+In the [Python API](PYTHON-API.md) the same options are keywords, for example `salts=["KCl=0.15", "CAL:CLA=0.002"]`, `amber_protein="FF14SB"`, `pme_grid=[96, 96, 100]`.
 
 ## Running and recovery
 
@@ -111,7 +155,7 @@ Observed run times for a system of about 178,000 atoms: step 4 lipid build about
 
 ## Results
 
-After step 6 the website job itself is the build job: its archive is downloaded through the API, bound to the job ID and validated like an API build. Final validation also reads the archive to confirm the requested options: force field, WYF, engines and HMR (`input.config.dat`), time step, temperature and pressure coupling (`gromacs/step7_production.mdp`), ion placement (`step4.3_ion.inp`) and, with `size: counts`, the exact lipid counts. Any difference fails validation.
+After step 6 the website job itself is the build job: its archive is downloaded through the API, bound to the job ID and validated like an API build. Final validation also reads the archive to confirm the requested options: force field, WYF, engines and HMR (`input.config.dat`), time step, temperature and pressure coupling (`gromacs/step7_production.mdp`), ion placement (`step4.3_ion.inp`), every salt row with its concentration and the neutralizing row (`step2.2_ions_count.str`), the PME grid (the `ewald` lines of `step6.*_equilibration.inp`), P21 and DOMDEC keywords in the CHARMM inputs, multi-site Ca²⁺ (`CAM.itp` in the GROMACS topology; calcium is then named CAM), the AMBER choices (the `leaprc` files and Lipid21/OPC/12-6-4 entries of `input.config.dat`, the ligand charge method in the antechamber command of `comm.base.dat`) and, with `size: counts`, the exact lipid counts. Any difference fails validation. With AMBER force fields the GROMACS files use AMBER residue names, so lipids, water and ions are counted in the CHARMM assembly (`step5_assembly.pdb`), checked to hold as many water molecules and ions as the converted files. Options whose archive form has not been observed yet (P21 and insertion) are listed as `not_verified` with a review warning. The lipid penetration findings (`step4_lipid_pentest.out`) are a non-blocking review item.
 
 ## Accounts and job IDs
 

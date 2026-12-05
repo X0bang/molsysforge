@@ -1,6 +1,7 @@
 import json
 import unittest
 
+from molsysforge.chem.ions import CATALOG
 from molsysforge.remote import membrane_steps as steps
 from molsysforge.remote.web import merged_form_data, soup_for
 from molsysforge.locales.i18n import t
@@ -89,7 +90,8 @@ class MembraneStepTests(unittest.TestCase):
 
     def test_components_post_the_ion_rows_the_browser_posts(self):
         page = form(COMPONENTS, 4)
-        fields = steps.component_fields(page, {"type": "KCl", "concentration_M": 0.15, "placement": "monte_carlo"})
+        fields = steps.component_fields(page, {"type": "KCl", "concentration_M": 0.15, "placement": "monte_carlo"},
+                                        catalog=CATALOG)
         pairs = merged_form_data(page, fields)
         self.assertEqual([v for k, v in pairs if k == "cations[]"], ["none", "POT"])
         self.assertEqual([v for k, v in pairs if k == "anions[]"], ["none", "CLA"])
@@ -114,8 +116,65 @@ class MembraneStepTests(unittest.TestCase):
     def test_components_refuse_an_unoffered_ion_method(self):
         page = form(COMPONENTS.replace('<option value="mc">Monte-Carlo</option>', ""), 4)
         with self.assertRaises(ToolError) as caught:
-            steps.component_fields(page, {"type": "KCl", "concentration_M": 0.15, "placement": "monte_carlo"})
+            steps.component_fields(page, {"type": "KCl", "concentration_M": 0.15, "placement": "monte_carlo"},
+                                   catalog=CATALOG)
         self.assertEqual(caught.exception.params["field"], "ion_method")
+
+    def test_several_salts_become_one_browser_row_each_with_the_neutralizing_salt_first(self):
+        page = form(COMPONENTS, 4)
+        ions = {"placement": "distance", "salts": [
+            {"cation": "POT", "anion": "CLA", "concentration_M": 0.15, "neutralizing": False},
+            {"cation": "SOD", "anion": "PO4", "concentration_M": 0.01, "neutralizing": True}]}
+        pairs = merged_form_data(page, steps.component_fields(page, ions, {"check_penetration": False}, CATALOG))
+        # The website neutralizes with the first row whatever neutral_index says (live run, 2026-12-05).
+        self.assertEqual([v for k, v in pairs if k == "cations[]"], ["none", "SOD", "POT"])
+        self.assertEqual([v for k, v in pairs if k == "anions[]"], ["none", "PO4", "CLA"])
+        self.assertEqual([v for k, v in pairs if k == "ion_conc[]"], ["0.01", "0.15"])
+        # Na3PO4: one phosphate per three sodium ions, as ions_widget.js computes it.
+        self.assertEqual(json.loads([v for k, v in pairs if k == "custom_ion_type[]"][0]),
+                         {"anion": "PO4", "cation": "SOD", "negval": 3, "posval": 1})
+        self.assertEqual((dict(pairs)["neutral_index"], dict(pairs)["is_neutralizing"]), ("0", "on"))
+        self.assertNotIn("check_penetration", dict(pairs))
+        self.assertEqual(dict(pairs)["ion_method"], "dist")
+
+    def test_ions_are_checked_against_the_page_catalogue(self):
+        page = form(COMPONENTS, 4)
+        ions = {"placement": "distance", "salts": [{"cation": "ZN2", "anion": "CLA", "concentration_M": 0.1, "neutralizing": True}]}
+        for catalog in (None, {"CLA": -1}, {**CATALOG, "ZN2": 1}):
+            with self.subTest(catalog=catalog), self.assertRaises(ToolError) as caught:
+                steps.component_fields(page, ions, catalog=catalog)
+            self.assertEqual(caught.exception.key, "membrane.ion_catalog_changed")
+        script = '<script>var all_ions = {"ZN2":{"atoms":["ZN2"],"charge":2},"CLA":{"atoms":["CLA"],"charge":-1}};\n</script>'
+        self.assertEqual(steps.page_ion_catalog(script), {"ZN2": 2, "CLA": -1})
+        self.assertIsNone(steps.page_ion_catalog("<script>var other = 1;</script>"))
+
+    def test_insertion_is_refused_when_the_page_disables_it(self):
+        ions = {"type": "KCl", "concentration_M": 0.15, "placement": "distance"}
+        with self.assertRaises(ToolError) as caught:
+            steps.component_fields(form(COMPONENTS, 4), ions, {"method": "insertion"}, CATALOG)
+        self.assertEqual(caught.exception.key, "membrane.insertion_unavailable")
+        enabled = form(COMPONENTS.replace('value="insertion" disabled', 'value="insertion"'), 4)
+        self.assertEqual(steps.component_fields(enabled, ions, {"method": "insertion"}, CATALOG)["method"], "insertion")
+
+    def test_amber_step_six_is_confirmed_by_the_amber_input_files(self):
+        # With AMBER force fields the step-6 page lists amber/*.mdin and no CHARMM inputs (2026-12-05).
+        base = "https://www.charmm-gui.org/uploaded_pdb/123/"
+        amber = [base + "step5_input.out", base + "amber/step6.1_equilibration.mdin", base + "amber/step7_production.mdin"]
+        self.assertTrue(steps.stage_ran(amber, "123", "inputs", amber=True))
+        self.assertFalse(steps.stage_ran(amber, "123", "inputs"))
+        self.assertFalse(steps.stage_ran(amber[:1], "123", "inputs", amber=True))
+        self.assertTrue(steps.stage_ran([base + "step5_assembly.psf", base + "step5_assembly.crd", base + "step5_assembly.pdb"],
+                                        "123", "assemble", amber=True))
+
+    def test_penetration_findings_are_read_from_the_page(self):
+        # Text of the page after the lipid build in the second CLI run (2026-12-04).
+        html = ('<form><h4>Check lipid pentration</h4>The protein surface penetration check finds ...<p>'
+                'Protein surface penetration:\n<div class="indent"><pre>\n- HETA 1 LIG C26 C24\n- MEMB 209 POPG C13 OC3\n\n</pre></div>\n'
+                'Lipid ring penetration:\n<div class="indent"><pre>\nNo lipid ring penetration is found.\n</pre></div>\n'
+                '<p><h4>Building Ion and Waterbox</h4>Membrane components are generated.</form>')
+        self.assertEqual(steps.penetration_report(html),
+                         {"protein_surface": ["HETA 1 LIG C26 C24", "MEMB 209 POPG C13 OC3"], "lipid_ring": []})
+        self.assertIsNone(steps.penetration_report("<form>Building Ion and Waterbox</form>"))
 
     def test_water_and_ion_page_must_offer_no_choices(self):
         hidden = '<input type="hidden" name="watbox_checked" value="1"><input type="hidden" name="ion_checked" value="1">'
@@ -125,13 +184,17 @@ class MembraneStepTests(unittest.TestCase):
         self.assertEqual(caught.exception.key, "membrane.form_changed")
 
 
-# Step-6 form as recorded on 2026-12-04 (amberff[...] selects trimmed to one option each).
+# Step-6 form as recorded on 2026-12-04.
 INPUTS = ('<input type="hidden" name="method" value="replacement"><input type="hidden" name="lconjtypes[0]" value="Array">'
           '<select name="fftype"><option value="c36m" selected>CHARMM36m</option><option value="c36">CHARMM36</option>'
           '<option value="amber">AMBER</option></select>'
           + "".join(f'<input type="checkbox" name="{n}" value="1">' for n in (
               "charmmff_wyf_checked", "charmmff_hmr_checked", "charmmff_cam_checked", "amberff_hmr_checked", "amberff_ion_checked"))
-          + '<select name="amberff[prot]"><option value="FF19SB" selected>FF19SB</option></select>'
+          + "".join(f'<select name="amberff[{name}]">' + "".join(f'<option value="{v}">{v}</option>' for v in values) + '</select>'
+                    for name, values in (("prot", ("FF19SB", "FF14SB", "FF14SBonlysc")), ("dna", ("OL15", "BSC1")),
+                                         ("rna", ("OL3", "YIL", "Shaw")), ("glycan", ("GLYCAM_06j",)),
+                                         ("lipid", ("Lipid21", "SLipids", "Lipid17")), ("water", ("OPC", "TIP3P", "TIP4PEW", "TIP4PD")),
+                                         ("ligand", ("GAFF2", "GAFF", "OpenFF")), ("ligand_charge", ("bcc", "abcg2", "gas", "mul"))))
           + '<input type="checkbox" name="charmm_mini" value="1" checked>'
           + "".join(f'<input type="checkbox" name="{n}" value="1">' for n in (
               "namd_checked", "gmx_checked", "amb_checked", "omm_checked", "comm_checked", "gns_checked",
@@ -174,9 +237,37 @@ class LaterStepTests(unittest.TestCase):
         self.assertEqual((sent["namd_checked"], sent["omm_checked"]), ("1", "1"))
         self.assertEqual((sent["ensemble"], sent["surface_tension"], sent["temperature"]), ("npgt", "20", "310"))
 
+    def test_amber_sends_its_force_field_choices_and_no_charmm_options(self):
+        page = form(INPUTS, 6)
+        amber = {"protein": "FF14SB", "lipid": "Lipid21", "water": "TIP3P", "ligand": "GAFF2", "ligand_charge": "abcg2",
+                 "ion_12_6_4": True}
+        options = dict(CHECKLIST, force_field="amber", engines=["amber", "gromacs"], wyf=False, amber=amber)
+        sent = dict(merged_form_data(page, steps.input_fields(page, options)))
+        self.assertEqual((sent["fftype"], sent["amberff[prot]"], sent["amberff[water]"], sent["amberff[ligand_charge]"]),
+                         ("amber", "FF14SB", "TIP3P", "abcg2"))
+        self.assertEqual((sent["amberff[dna]"], sent["amberff[rna]"]), ("OL15", "OL3"))  # page defaults
+        self.assertEqual((sent["amberff_hmr_checked"], sent["amberff_ion_checked"]), ("1", "1"))
+        for name in ("charmmff_hmr_checked", "charmmff_wyf_checked", "charmmff_cam_checked"):
+            self.assertNotIn(name, sent)
+        self.assertEqual((sent["amb_checked"], sent["gmx_checked"]), ("1", "1"))
+        with self.assertRaises(ToolError) as caught:
+            steps.input_fields(page, dict(options, amber=dict(amber, lipid="Lipid14")))
+        self.assertEqual(caught.exception.params["field"], "amberff[lipid]")
+
+    def test_charmm_extras_and_an_explicit_pme_grid(self):
+        page = form(INPUTS, 6)
+        options = dict(CHECKLIST, multisite_calcium=True, charmm_p21=True, charmm_domdec=True, pme_grid=[96, 96, 100])
+        sent = dict(merged_form_data(page, steps.input_fields(page, options)))
+        self.assertEqual([sent[name] for name in ("charmmff_cam_checked", "p21_checked", "domdec_checked")], ["1", "1", "1"])
+        self.assertEqual([sent[name] for name in ("fft", "fftx", "ffty", "fftz")], ["0", "96", "96", "100"])
+        with self.assertRaises(ToolError) as caught:
+            steps.input_fields(form(INPUTS.replace('<input type="checkbox" name="p21_checked" value="1">', ""), 6),
+                               dict(CHECKLIST, charmm_p21=True))
+        self.assertEqual(caught.exception.params["field"], "p21_checked")
+
     def test_unsupported_choices_and_new_controls_are_refused(self):
         page = form(INPUTS, 6)
-        for options in (dict(CHECKLIST, force_field="amber"), dict(CHECKLIST, engines=[]),
+        for options in (dict(CHECKLIST, force_field="opls"), dict(CHECKLIST, engines=[]),
                         dict(CHECKLIST, engines=["gromacs", "cp2k"]), dict(CHECKLIST, ensemble="nph")):
             with self.subTest(options=options), self.assertRaises(ToolError) as caught:
                 steps.input_fields(page, options)
@@ -410,7 +501,10 @@ class MembraneRunTests(unittest.TestCase):
         start = self.directory / "after-orientation.html"
         start.write_text(page(3, files=("step2_orient.pdb",), body=SIZE), encoding="utf-8")
         failed = (page(3, files=("step2_orient.pdb", "step3_size.str")) +
-                  "<div id='error_msg'>The number of lipid is too small. Please increase your system size.</div>")
+                  "<div id='error_msg'>The number of lipid is too small. Please increase your system size.</div>"
+                  # Output excerpt shape of the step-6 failure on 2026-12-05.
+                  "<pre>*** LEVEL  1 WARNING *** BOMLEV IS    0\n ** ERROR IN SHAKEA ** DEVIATION IN SHAKE TOO LARGE\n"
+                  " ** ERROR IN SHAKEA ** DEVIATION IN SHAKE TOO LARGE\nABNORMAL TERMINATION</pre>")
 
         class FailingWeb(FakeWeb):
             posts = 0
@@ -427,6 +521,9 @@ class MembraneRunTests(unittest.TestCase):
             MembraneRun(self.directory, manifest, web, lambda *a: None).advance(start, wait=True, interval=0, max_wait=60)
         self.assertEqual(caught.exception.category, "remote_failure")
         self.assertIn("too small", str(caught.exception) + json.dumps(caught.exception.as_dict()))
+        self.assertIn("size step failed", str(caught.exception))
+        self.assertEqual(manifest["membrane_web"]["failure"],
+                         {"stage": "size", "charmm_errors": ["** ERROR IN SHAKEA ** DEVIATION IN SHAKE TOO LARGE"]})
         self.assertEqual(manifest["state"], "membrane_failed")
         self.assertEqual((FailingWeb.posts, web.gets), (1, []))
         self.assertFalse(list(Path(self.directory).rglob("*.refused-*")))

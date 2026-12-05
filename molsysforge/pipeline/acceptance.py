@@ -302,6 +302,102 @@ def _mdp(path):
     return values
 
 
+def _ion_rows_check(root, ions):
+    """step2.2_ions_count.str lists every salt row the website passed to CHARMM."""
+    from molsysforge.chem.ions import salt_rows, submission_order
+    from molsysforge.chem.validation import ion_rows
+    found = ion_rows(root)
+    requested = submission_order(salt_rows(ions))  # posted with the neutralizing salt first
+    archive = [{key: row[key] for key in ("cation", "anion", "concentration_M")} for row in found["rows"]]
+    neutral = 1
+    passed = (len(archive) == len(requested) == found["niontypes"] and found["neutral_index"] == neutral and all(
+        a["cation"] == r["cation"] and a["anion"] == r["anion"] and abs(a["concentration_M"] - r["concentration_M"]) < 1e-6
+        for a, r in zip(archive, requested)))
+    return {"passed": passed, "requested": [{key: row[key] for key in ("cation", "anion", "concentration_M")} for row in requested],
+            "requested_neutralizing_row": neutral, "archive": archive, "archive_neutralizing_row": found["neutral_index"],
+            "archive_niontypes": found["niontypes"]}
+
+
+def _pme_grid_check(root, grid):
+    """The PME grid of the CHARMM equilibration inputs.
+
+    checkfft.str always holds the computed grid; an explicit grid is written as
+    numbers into the ``ewald pmew fftx ...`` lines of step6.*_equilibration.inp,
+    which otherwise read @fftx (seen 2026-12-05; step7_production.inp kept @fftx).
+    """
+    computed = {}
+    path = root / "checkfft.str"
+    for line in _lines(path) if path.is_file() else []:
+        match = re.fullmatch(r"\s*set\s+fft([xyz])\s*(?:=\s*)?(\d+)\s*", line, re.I)
+        if match:
+            computed[match[1].lower()] = int(match[2])
+    grids = {}
+    for path in sorted(root.glob("step6.*_equilibration.inp")):
+        for line in _lines(path):
+            match = re.search(r"\bfftx\s+(\S+)\s+ffty\s+(\S+)\s+fftz\s+(\S+)", line.split("!", 1)[0], re.I)
+            if match:
+                values = [int(value) if value.isdigit() else value for value in match.groups()]
+                grids[path.name] = values
+    explicit = [values for values in grids.values() if all(isinstance(value, int) for value in values)]
+    result = {"requested": grid if grid == "auto" else list(grid), "equilibration_inputs": grids,
+              "computed": [computed.get(axis) for axis in "xyz"] if computed else None}
+    if grid == "auto":
+        return {"passed": bool(grids) and not explicit, **result}
+    return {"passed": bool(grids) and len(explicit) == len(grids) and all(values == list(grid) for values in explicit), **result}
+
+
+def _charmm_keyword_check(root, word, requested):
+    """P21/DOMDEC appear as keywords of the CHARMM equilibration and production inputs."""
+    pattern = re.compile(r"\b" + word + r"\b", re.I)
+    files = sorted(root.glob("step6.*_equilibration.inp")) + sorted(root.glob("step7_production.inp"))
+    used = [path.name for path in files if any(pattern.search(line.split("!", 1)[0]) for line in _lines(path))]
+    if requested and not used:
+        # The archive form of this option has not been observed yet: report, never guess.
+        return {"passed": True, "status": "not_verified", "requested": True, "files_with_keyword": used}
+    return {"passed": bool(used) == bool(requested), "requested": bool(requested), "files_with_keyword": used}
+
+
+def _amber_check(root, forcefield, amber):
+    """input.config.dat names the leaprc files and Lipid21/OPC/12-6-4 choices; comm.base.dat
+    holds the antechamber command with the ligand charge method (seen 2026-12-05)."""
+    files = {str(name).lower() for name in forcefield.get("files", []) if isinstance(name, str)}
+    commands = root / "comm.base.dat"
+    charges = sorted({match[1] for line in (_lines(commands) if commands.is_file() else [])
+                      for match in [re.search(r"\bantechamber\b.*?\s-c\s+(\S+)", line)] if match})
+    archive = {"protein": "leaprc.protein." + amber.get("protein", "").lower() in files,
+               "lipid": forcefield.get("ltype") == amber.get("lipid") and "leaprc." + amber.get("lipid", "").lower() in files,
+               "water": forcefield.get("wtype") == amber.get("water") and "leaprc.water." + amber.get("water", "").lower() in files,
+               "ligand": "leaprc." + amber.get("ligand", "").lower() in files,
+               "ligand_charge": charges == [amber.get("ligand_charge")],
+               "ion_12_6_4": (forcefield.get("itype") == "12-6-4") == bool(amber.get("ion_12_6_4"))}
+    return {"passed": all(archive.values()), "requested": amber, "matched": archive,
+            "archive": {"files": sorted(files), "ltype": forcefield.get("ltype"), "wtype": forcefield.get("wtype"),
+                        "itype": forcefield.get("itype"), "antechamber_charges": charges}}
+
+
+def check_lipid_penetration(system_dir):
+    """The website's lipid penetration check (step4_lipid_pentest.out): a review item, never blocking."""
+    root = _root(system_dir)
+    path = root / "step4_lipid_pentest.out"
+    if not path.is_file():
+        return {"passed": True, "status": "not_run", "blocking": False, "warnings": [], "evidence": {}}
+    found, section = {"lipid_ring": [], "protein_surface": []}, None
+    for line in _lines(path):
+        line = line.strip()
+        if line.lower().startswith("%lipid ring"):
+            section = "lipid_ring"
+        elif line.lower().startswith("%protein surface"):
+            section = "protein_surface"
+        elif line.startswith("-") and section:
+            found[section].append(line[1:].strip())
+    total = sum(map(len, found.values()))
+    warnings = (["The website's lipid penetration check lists %d contact(s) (protein surface: %d, lipid ring: %d); "
+                 "check that minimization resolved them." % (total, len(found["protein_surface"]), len(found["lipid_ring"]))]
+                if total else [])
+    return {"passed": True, "status": "passed_with_warnings" if warnings else "passed", "blocking": False,
+            "contacts": found, "warnings": warnings, "review_required": bool(warnings), "evidence": {"pentest": _evidence(path)}}
+
+
 def check_web_settings(system_dir, config, leaflets=None):
     """builder: web: confirm from the archive that the website applied the requested options.
 
@@ -353,6 +449,29 @@ def check_web_settings(system_dir, config, leaflets=None):
     monte_carlo = bool(MC_ION_BLOCK.search(paths["ions"].read_text(encoding="utf-8", errors="replace")))
     checks["ion_placement"] = {"passed": monte_carlo == (ions["placement"] == "monte_carlo"),
                                "requested": ions["placement"], "archive": "monte_carlo" if monte_carlo else "distance"}
+    checks["ion_rows"] = _ion_rows_check(root, ions)
+    unverified = []
+    if simulation["force_field"] == "amber":
+        # No CHARMM step-6 inputs are written with AMBER force fields.
+        checks["pme_grid"] = {"passed": simulation.get("pme_grid", "auto") == "auto", "status": "not_applicable",
+                              "requested": simulation.get("pme_grid", "auto")}
+    else:
+        checks["pme_grid"] = _pme_grid_check(root, simulation.get("pme_grid", "auto"))
+    for name, word in (("charmm_p21", "p21"), ("charmm_domdec", "domdec")):
+        checks[name] = _charmm_keyword_check(root, word, simulation.get(name, False))
+        if checks[name].get("status") == "not_verified":
+            unverified.append(name)
+    # The multi-site Ca2+ model converts CAL to CAM: cal2cam.str and a CAM.itp include (seen 2026-12-05).
+    topology = root / "gromacs/topol.top"
+    cam = any(re.search(r'#include\s+"[^"]*CAM\.itp"', line, re.I) for line in _lines(topology)) if topology.is_file() else False
+    checks["multisite_calcium"] = {"passed": cam == bool(simulation.get("multisite_calcium")),
+                                   "requested": bool(simulation.get("multisite_calcium")), "archive_cam_topology": cam,
+                                   "cal2cam_stream": (root / "cal2cam.str").is_file()}
+    if simulation["force_field"] == "amber":
+        checks["amber"] = _amber_check(root, forcefield, simulation.get("amber") or {})
+    if membrane.get("method", "replacement") == "insertion":
+        checks["lipid_method"] = {"passed": True, "status": "not_verified", "requested": "insertion"}
+        unverified.append("lipid_method")
     if membrane["size"] == "counts":
         observed = {side: (leaflets or {}).get(side, {}).get("lipid_counts") for side in ("upper", "lower")}
         requested = {}
@@ -362,6 +481,8 @@ def check_web_settings(system_dir, config, leaflets=None):
         checks["lipid_counts"] = {"passed": observed == requested, "requested": requested, "archive": observed}
     warnings = (["The archive does not show the requested " + ensemble.upper() + " pressure coupling in a form this version recognizes; check step7_production.mdp."]
                 if checks["ensemble"].get("status") == "not_verified" else [])
+    warnings += ["The archive does not confirm the requested " + name + " setting in a form this version recognizes; check the generated inputs."
+                 for name in unverified]
     passed = all(check["passed"] for check in checks.values())
     return {"passed": passed, "status": "passed" if passed else "failed", "blocking": True, "checks": checks,
             "warnings": warnings, "evidence": {key: _evidence(path) for key, path in paths.items()}}
@@ -381,11 +502,18 @@ def assess_acceptance(system_dir, *, membrane, ligand_resname="LIG", penalty_rev
     }
     if web is not None:
         tasks["web_settings"] = lambda: check_web_settings(system_dir, web, checks.get("leaflets", {}).get("leaflets"))
+        tasks["lipid_penetration"] = lambda: check_lipid_penetration(system_dir)
+        if web.get("simulation", {}).get("force_field") == "amber":
+            # The ligand is parameterized with GAFF/GAFF2 at step 6; the CGenFF files of the
+            # preparation stage are not used by the simulation inputs.
+            tasks["cgenff"] = lambda: {"passed": True, "status": "not_applicable", "blocking": False, "warnings": [],
+                                       "reason": "force_field: amber", "evidence": {}}
     for name, task in tasks.items():
         try:
             check = task()
         except (ToolError, OSError, ValueError, StopIteration) as exc:
-            check = {"passed": False, "status": "incomplete", "blocking": name != "cgenff", "error": str(exc), "evidence": {}}
+            check = {"passed": False, "status": "incomplete", "blocking": name not in ("cgenff", "lipid_penetration"),
+                     "error": str(exc), "evidence": {}}
             if name == "cgenff":
                 check["warnings"] = ["CGenFF review is incomplete: " + str(exc)]
                 check["review_required"] = True

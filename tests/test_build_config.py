@@ -155,16 +155,86 @@ class BuildConfigTests(unittest.TestCase):
             with self.subTest(key=key), self.assertRaises(ToolError) as caught:
                 self.load(raw)
             self.assertEqual(caught.exception.key, key)
-        for simulation in ({"force_field": "amber"}, {"engines": ["gromacs", "gromacs"]}, {"engines": "gromacs"},
+        for simulation in ({"force_field": "opls"}, {"engines": ["gromacs", "gromacs"]}, {"engines": "gromacs"},
                            {"hmr": "yes"}, {"ensemble": "nph"}, {"surface_tension": 10}, {"temperature_K": 0}):
             with self.subTest(simulation=simulation), self.assertRaises(ToolError):
                 self.load(self.web(simulation=simulation))
         self.assertEqual(self.load(self.web(simulation={"ensemble": "npgt", "surface_tension": 10}))
                          ["simulation"]["surface_tension"], 10)
 
+    def test_web_salt_rows_accept_basic_salts_and_catalogue_ions(self):
+        salts = [{"type": "KCl", "concentration_M": 0.15}, {"cation": "ZN2", "anion": "SO4", "concentration_M": 0.01}]
+        ions = self.load(self.web(ions={"salts": salts}))["ions"]
+        self.assertEqual(ions, {"placement": "distance", "salts": [
+            {"cation": "POT", "anion": "CLA", "neutralizing": True, "concentration_M": 0.15},
+            {"cation": "ZN2", "anion": "SO4", "neutralizing": False, "concentration_M": 0.01}]})
+        marked = self.load(self.web(ions={"salts": [salts[0], {**salts[1], "neutralizing": True}]}))["ions"]["salts"]
+        self.assertEqual([row["neutralizing"] for row in marked], [False, True])
+        cases = {
+            "config.web_salts_conflict": {"type": "KCl", "salts": salts},
+            "config.salt_row": {"salts": [{"type": "LiCl", "concentration_M": 0.1}]},
+            "config.salt_cation": {"salts": [{"cation": "CLA", "anion": "CLA", "concentration_M": 0.1}]},
+            "config.salt_anion": {"salts": [{"cation": "POT", "anion": "XYZ", "concentration_M": 0.1}]},
+            "config.salt_duplicate": {"salts": [salts[0], {"cation": "POT", "anion": "CLA", "concentration_M": 0.1}]},
+            "config.salt_neutralizing": {"salts": [{**row, "neutralizing": True} for row in salts]},
+        }
+        for key, raw in cases.items():
+            with self.subTest(key=key), self.assertRaises(ToolError) as caught:
+                self.load(self.web(ions=raw))
+            self.assertEqual(caught.exception.key, key)
+        with self.assertRaises(ToolError) as caught:
+            self.load(self.web(ions={"salts": [{"type": "KCl"}]}))
+        self.assertEqual(caught.exception.key, "config.salt_row")
+
+    def test_web_step_four_and_six_extras(self):
+        config = self.load(self.web(membrane={"size": "counts", "upper": "POPC=100", "lower": "POPC=100", "method": "insertion",
+                                              "check_penetration": False}))
+        self.assertEqual((config["membrane"]["method"], config["membrane"]["check_penetration"]), ("insertion", False))
+        default = self.load(self.web())
+        self.assertNotIn("method", default["membrane"])  # defaults are not recorded
+        self.assertNotIn("pme_grid", default["simulation"])
+        calcium = {"type": "CaCl2", "concentration_M": 0.1}
+        extras = self.load(self.web(ions=calcium, simulation={"multisite_calcium": True, "charmm_p21": True, "charmm_domdec": True,
+                                                              "pme_grid": [96, 96, 100], "engines": ["gromacs", "openmm"]}))["simulation"]
+        self.assertEqual([extras[key] for key in ("multisite_calcium", "charmm_p21", "charmm_domdec", "pme_grid")],
+                         [True, True, True, [96, 96, 100]])
+        amber = self.load(self.web(simulation={"force_field": "amber", "engines": ["amber", "gromacs"],
+                                               "amber": {"protein": "FF14SB"}}))["simulation"]["amber"]
+        self.assertEqual(amber, {"protein": "FF14SB", "lipid": "Lipid21", "water": "TIP3P", "ligand": "GAFF2",
+                                 "ligand_charge": "bcc", "ion_12_6_4": False})
+        self.assertEqual(self.load(self.web(simulation={"force_field": "amber", "engines": ["amber", "gromacs"]}))
+                         ["simulation"]["amber"]["water"], "OPC")
+        cases = {
+            "config.lipid_method": (self.web(membrane={"size": "counts", "upper": "POPC=1", "lower": "POPC=1", "method": "fast"})),
+            "config.web_flag": self.web(membrane={"size": "counts", "upper": "POPC=1", "lower": "POPC=1", "check_penetration": "no"}),
+            "config.multisite_calcium_needs_calcium": self.web(simulation={"multisite_calcium": True}),
+            "config.engines_force_field": self.web(ions=calcium, simulation={"multisite_calcium": True,
+                                                                             "engines": ["gromacs", "amber"]}),
+            "config.charmm_only": self.web(simulation={"force_field": "amber", "charmm_p21": True}),
+            "config.amber_openff": self.web(simulation={"force_field": "amber", "amber": {"ligand": "OpenFF"}}),
+            "config.pme_grid": self.web(simulation={"pme_grid": [96, 96]}),
+            "config.amber_engine": self.web(simulation={"force_field": "amber"}),
+            "config.simulation_value": self.web(simulation={"amber": {"protein": "FF19SB"}}),
+        }
+        for key, raw in cases.items():
+            with self.subTest(key=key), self.assertRaises(ToolError) as caught:
+                self.load(raw)
+            self.assertEqual(caught.exception.key, key)
+        with self.assertRaises(ToolError) as caught:
+            self.load(self.web(simulation={"force_field": "amber", "engines": ["amber", "gromacs"], "pme_grid": [96, 96, 100]}))
+        self.assertEqual(caught.exception.key, "config.charmm_only")
+        for simulation in ({"force_field": "amber", "wyf": True}, {"force_field": "amber", "engines": ["amber", "gromacs", "namd"]},
+                           {"force_field": "amber", "engines": ["amber", "gromacs", "desmond"], "amber": {"protein": "FF14SB"}},
+                           {"pme_grid": [96, 96, 0]}, {"pme_grid": [96, 96, True]}):
+            with self.subTest(simulation=simulation), self.assertRaises(ToolError):
+                self.load(self.web(simulation=simulation))
+        self.assertEqual(self.load(self.web(simulation={"force_field": "amber", "engines": ["amber", "gromacs", "namd"],
+                                                        "amber": {"protein": "FF14SB"}}))["simulation"]["engines"], ["amber", "gromacs", "namd"])
+
     def test_web_only_options_are_refused_for_the_api_builder(self):
         for raw in ({**self.raw, "membrane": {**self.raw["membrane"], "size": "counts"}},
-                    {**self.raw, "ions": {"placement": "distance"}}, {**self.raw, "simulation": {}}):
+                    {**self.raw, "ions": {"placement": "distance"}}, {**self.raw, "simulation": {}},
+                    {**self.raw, "ions": {"salts": []}}, {**self.raw, "membrane": {**self.raw["membrane"], "method": "insertion"}}):
             with self.subTest(raw=raw), self.assertRaises(ToolError) as caught:
                 self.load(raw)
             self.assertEqual(caught.exception.key, "config.web_only")

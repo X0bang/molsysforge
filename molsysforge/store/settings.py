@@ -65,15 +65,44 @@ def _settings(config):
         result['builder'] = 'web'
         result['membrane'].update(size=_choice(membrane.get('size'), ('counts', 'length')), length_A=_number(membrane.get('length_A')))
         result['ions']['placement'] = _choice(ions.get('placement'), ('distance', 'monte_carlo'))
+        result['ions']['salts'] = _salts(ions)
+        result['membrane'].update(method=_choice(membrane.get('method', 'replacement'), ('replacement', 'insertion')),
+                                  check_penetration=_flag(membrane.get('check_penetration', True)))
         result['simulation'] = {
-            'force_field': _choice(simulation.get('force_field'), ('c36m', 'c36')),
+            'force_field': _choice(simulation.get('force_field'), ('c36m', 'c36', 'amber')),
             'engines': [engine for engine in engines if engine in WEB_ENGINES] if isinstance(engines, list) else [],
             'hmr': _flag(simulation.get('hmr')), 'wyf': _flag(simulation.get('wyf')),
             'temperature_K': _number(simulation.get('temperature_K')),
             'ensemble': _choice(simulation.get('ensemble'), ('nvt', 'npt', 'npat', 'npgt')),
             'surface_tension': _number(simulation.get('surface_tension')),
-            'charmm_minimization': _flag(simulation.get('charmm_minimization'))}
+            'charmm_minimization': _flag(simulation.get('charmm_minimization')),
+            'multisite_calcium': _flag(simulation.get('multisite_calcium', False)),
+            'charmm_p21': _flag(simulation.get('charmm_p21', False)),
+            'charmm_domdec': _flag(simulation.get('charmm_domdec', False)),
+            'pme_grid': _grid(simulation.get('pme_grid', 'auto'))}
+        if simulation.get('force_field') == 'amber':
+            amber = _dict(simulation.get('amber'))
+            result['simulation']['amber'] = {key: amber.get(key) if isinstance(amber.get(key), str) else None
+                                             for key in ('protein', 'lipid', 'water', 'ligand', 'ligand_charge')}
+            result['simulation']['amber']['ion_12_6_4'] = _flag(amber.get('ion_12_6_4'))
     return result
+
+
+def _grid(value):
+    if value == 'auto':
+        return 'auto'
+    return list(value) if isinstance(value, list) and len(value) == 3 and all(type(item) is int and item > 0 for item in value) else None
+
+
+def _salts(ions):
+    """Salt rows of a web config as {salt, concentration_M, neutralizing}; [] when unreadable."""
+    from ..chem.ions import salt_name, salt_rows
+    try:
+        rows = salt_rows(ions)
+        return [{'salt': salt_name(row), 'concentration_M': _number(row['concentration_M']),
+                 'neutralizing': row['neutralizing'] is True} for row in rows]
+    except (KeyError, TypeError):
+        return []
 
 
 def _patch(value, end):

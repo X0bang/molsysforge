@@ -41,9 +41,11 @@ def execute(args):
             lipids = sorted({name for leaflet in ("upper", "lower")
                              for name in build_config["membrane"][leaflet].split("=", 1)[0].split(":")})
             try:
+                ions = build_config["ions"]
                 environment = inspect_environment(
-                    coordinates, expected_lipids=lipids, ion_type=build_config["ions"]["type"],
-                    concentration_M=build_config["ions"]["concentration_M"], system_dir=system)
+                    coordinates, expected_lipids=lipids, system_dir=system,
+                    **({"salts": ions["salts"]} if "salts" in ions else
+                       {"ion_type": ions["type"], "concentration_M": ions["concentration_M"]}))
             except ToolError as exc:
                 environment = {"passed": False, "error": str(exc)}
         report["environment_validation"] = environment

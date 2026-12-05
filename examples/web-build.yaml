@@ -33,6 +33,10 @@ membrane:
   # length_A: 100
   # Z 方向水层厚度，Å。margin_A 只用于 builder: api，这里不能写。
   water_padding_A: 22.5
+  # 第 4 步：replacement（置换法，默认）或 insertion（插入法，官网对部分体系禁用）。
+  method: replacement
+  # 官网的脂质穿插检查；结果在最终报告里列为复核项。
+  check_penetration: true
 
 ions:
   # KCl、NaCl、CaCl2 或 MgCl2；浓度单位 mol/L；体系电荷总是被中和。
@@ -40,16 +44,32 @@ ions:
   concentration_M: 0.15
   # distance（官网默认）或 monte_carlo。Monte-Carlo 在大体系上可能运行 1.5 小时以上。
   placement: distance
+  # 多种盐或其他离子：删掉上面的 type 和 concentration_M，改写 salts（第一项默认负责中和）：
+  # salts:
+  #   - {type: KCl, concentration_M: 0.15, neutralizing: true}
+  #   - {cation: CAL, anion: CLA, concentration_M: 0.002}   # 残基名取自官网离子库
 
 simulation:
   # 未写的项使用官网默认值；下面列出的就是默认值（HMR 和 WYF 默认关闭）。
-  force_field: c36m        # c36m 或 c36
+  force_field: c36m        # c36m、c36 或 amber（amber 时另写下面的 amber 段）
   engines: [gromacs]       # 必须包含 gromacs；还可加 namd、amber、openmm、charmm_openmm、genesis、desmond、lammps、tinker
   hmr: false               # 氢质量重分配；开启后官网的生产输入使用 4 fs 步长
   wyf: false               # WYF 阳离子-π 参数
   temperature_K: 303.15
   ensemble: npt            # nvt、npt、npat 或 npgt；npgt 时可另写 surface_tension（dyne/cm）
   charmm_minimization: true
+  multisite_calcium: false # 多位点 Ca2+，仅 CHARMM 力场，需要 Ca2+，引擎限 gromacs/namd/openmm
+  charmm_p21: false        # CHARMM 输入使用 P21（实测曾让某蛋白-配体体系在第 6 步失败）
+  charmm_domdec: false     # CHARMM 输入使用 DOMDEC
+  pme_grid: auto           # auto 或 [x, y, z]，仅 CHARMM 力场
+  # force_field: amber 时（engines 必须包含 amber 和 gromacs）：
+  # amber:
+  #   protein: FF19SB      # FF19SB、FF14SB、FF14SBonlysc
+  #   lipid: Lipid21       # Lipid21、SLipids、Lipid17
+  #   water: OPC           # 默认 FF19SB 用 OPC，其余用 TIP3P
+  #   ligand: GAFF2        # GAFF2 或 GAFF
+  #   ligand_charge: bcc   # bcc、abcg2、gas、mul
+  #   ion_12_6_4: false
 
 # 不放账户、密码或 token；先单独运行 molsysforge login。
 # --name / --out / --grompp 等运行选项在命令中指定，不作为 YAML 字段。

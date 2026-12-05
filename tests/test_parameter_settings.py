@@ -80,8 +80,10 @@ class ParameterSettingsTests(unittest.TestCase):
         web['config']['ions'] = {'type': 'CaCl2', 'concentration_M': .15, 'placement': 'monte_carlo'}
         requested = parameter_summary(web)['requested']
         self.assertEqual(requested['builder'], 'web')
-        self.assertEqual(requested['ions'], {'type': 'CaCl2', 'concentration_M': .15, 'placement': 'monte_carlo'})
+        self.assertEqual(requested['ions'], {'type': 'CaCl2', 'concentration_M': .15, 'placement': 'monte_carlo',
+                                             'salts': [{'salt': 'CaCl2', 'concentration_M': .15, 'neutralizing': True}]})
         self.assertEqual(requested['simulation']['engines'], ['gromacs', 'openmm'])
+        self.assertEqual((requested['membrane']['method'], requested['simulation']['pme_grid']), ('replacement', 'auto'))
         for language, expected in (('zh', ('按每叶脂质个数', 'Monte-Carlo', '303.15 K', 'HMR 开', 'WYF 关')),
                                    ('en', ('lipid counts per leaflet', 'Monte-Carlo', '303.15 K', 'HMR on', 'WYF off'))):
             set_language(language)
@@ -90,6 +92,21 @@ class ParameterSettingsTests(unittest.TestCase):
                 self.assertIn(part, text)
             self.assertNotIn('margin', text.lower())
             self.assertNotIn('膜边界', text)
+            self.assertNotIn('AMBER', text)  # default step-4/6 extras add no lines
+            self.assertNotIn('P21', text)
+        # Several salts, AMBER and the CHARMM extras each get a line.
+        web['config']['ions'] = {'placement': 'distance', 'salts': [
+            {'cation': 'POT', 'anion': 'CLA', 'concentration_M': .15, 'neutralizing': True},
+            {'cation': 'ZN2', 'anion': 'SO4', 'concentration_M': .01, 'neutralizing': False}]}
+        web['config']['membrane']['method'] = 'insertion'
+        web['config']['simulation'].update(force_field='amber', wyf=False, pme_grid=[96, 96, 100], amber={
+            'protein': 'FF19SB', 'lipid': 'Lipid21', 'water': 'OPC', 'ligand': 'GAFF2', 'ligand_charge': 'bcc', 'ion_12_6_4': False})
+        for language, expected in (('zh', ('KCl 0.15 M（中和）, ZN2:SO4 0.01 M', '插入法', '蛋白 FF19SB', '96 × 96 × 100')),
+                                   ('en', ('KCl 0.15 M (neutralizing), ZN2:SO4 0.01 M', 'insertion', 'protein FF19SB', '96 × 96 × 100'))):
+            set_language(language)
+            text = '\n'.join(parameter_lines(parameter_summary(web)))
+            for part in expected:
+                self.assertIn(part, text)
 
     def test_zh_en_text_html_and_terminal_show_explicit_changes_without_raw_form_fields(self):
         self.intent()
