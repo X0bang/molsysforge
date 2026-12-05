@@ -141,7 +141,7 @@ def parser():
                             help=t('help.text.31'))
     job_report.add_argument("--out", type=Path, help=t('help.text.32'))
     job_resume = job_commands.add_parser("resume", help=t('help.text.33'))
-    job_resume.add_argument("target", help=t('help.text.27'))
+    job_resume.add_argument("target", nargs="?", help=t("help.resume_target"))
     add_build_runtime_options(job_resume)
     job_attach = job_commands.add_parser("attach", help=t('help.text.34'))
     job_attach.add_argument("target", help=t('help.text.27'))
@@ -358,7 +358,7 @@ def dispatch(args):
 
 
 # Commands kept for one more release, with what replaces them.
-DEPRECATED = {"auth": "molsysforge account list"}
+DEPRECATED = {"auth": "molsysforge account list", "build-resume": "molsysforge jobs resume NAME"}
 
 
 

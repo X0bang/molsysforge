@@ -280,12 +280,12 @@ Backbone breaks are blocked by default. To explicitly accept separate fragments,
 molsysforge build \
   --complex bound-complex.pdb --accept-conect-bond-orders --dry-run
 molsysforge login
-molsysforge build-resume
+molsysforge jobs resume
 ```
 
 `--dry-run` does not upload and saves the prepared local task. A later resume submits that task without reprocessing the inputs.
 
-If the login has expired, run `login`, then `build-resume`. If a write request has an uncertain response, the program keeps the submission intent and does not blindly resend it, to avoid creating duplicate tasks. Such cases may still need a manual check of the remote task; automatic recovery from every website error cannot be guaranteed.
+If the login has expired, run `login`, then `jobs resume`. If a write request has an uncertain response, the program keeps the submission intent and does not blindly resend it, to avoid creating duplicate tasks. Such cases may still need a manual check of the remote task; automatic recovery from every website error cannot be guaranteed.
 
 ### Precheck, then continue the same task
 
@@ -345,10 +345,10 @@ Progress is shown on stderr. Terminal stdout shows a readable summary, while pip
 ```bash
 # Most recent task; no need to remember intermediate paths
 molsysforge jobs
-molsysforge build-resume
+molsysforge jobs resume
 
 # With several tasks, you can also name a task directory
-molsysforge build-resume /path/to/run
+molsysforge jobs resume /path/to/run
 
 # Runs in the background by default; view the log as needed
 molsysforge build --name receptor-a --protein protein.pdb --ligand bound.sdf
@@ -374,7 +374,7 @@ Exit code 0 of a background launch only means that it started; `jobs status NAME
 
 ### Running in the background
 
-`build`, `build-resume` and `jobs resume` run in the background by default. Local preparation and the login check happen in the foreground first; after launch, the task name, PID, log and viewing command are shown. Closing the terminal does not affect the task, and leaving `watch` does not stop modeling.
+`build` and `jobs resume` run in the background by default. Local preparation and the login check happen in the foreground first; after launch, the task name, PID, log and viewing command are shown. Closing the terminal does not affect the task, and leaving `watch` does not stop modeling.
 
 ```bash
 molsysforge jobs list
@@ -415,7 +415,7 @@ molsysforge jobs resume receptor-a
 molsysforge jobs report receptor-a
 molsysforge jobs report receptor-a --format text
 molsysforge jobs report receptor-a --format html --out result.html
-molsysforge build-resume  # continue the most recent task
+molsysforge jobs resume  # continue the most recent task
 ```
 
 The main outputs are `charmm-gui.tgz`, `model/` and `report.txt` in the task directory; the full JSON acceptance evidence is in `.charmm-gui/results/validation.json`. If GROMACS is detected, an input compilation check runs automatically. No MD is run.
@@ -481,7 +481,7 @@ export MOLSYSFORGE_LANG=zh  # Chinese; use en for English
 # unset MOLSYSFORGE_LANG   # restore detection from the system locale
 ```
 
-Global options can go before or after the subcommand. In an interactive terminal, login, check, build/build-resume, status, update and jobs list/status/resume show readable summaries; redirection, pipes, commands without a registered summary and `--json` keep JSON output. JSON field names, structure and error categories are not translated. `jobs report --format text/html` selects the report format explicitly. If the server locale is C or English, add `export MOLSYSFORGE_LANG=zh` to `~/.bashrc` and open a new terminal to use Chinese. Older English messages that have not been migrated are in [this list](I18N-TODO.md).
+Global options can go before or after the subcommand. In an interactive terminal, login, check, build / jobs resume, status, update and jobs list/status/resume show readable summaries; redirection, pipes, commands without a registered summary and `--json` keep JSON output. JSON field names, structure and error categories are not translated. `jobs report --format text/html` selects the report format explicitly. If the server locale is C or English, add `export MOLSYSFORGE_LANG=zh` to `~/.bashrc` and open a new terminal to use Chinese. Older English messages that have not been migrated are in [this list](I18N-TODO.md).
 
 ## Scientific scope and validation
 

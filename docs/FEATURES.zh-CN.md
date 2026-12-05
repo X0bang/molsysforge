@@ -280,12 +280,12 @@ molsysforge jobs watch receptor-a
 molsysforge build \
   --complex bound-complex.pdb --accept-conect-bond-orders --dry-run
 molsysforge login
-molsysforge build-resume
+molsysforge jobs resume
 ```
 
 `--dry-run` 不上传，保存准备好的本地任务。之后恢复会提交该任务，不需要重新处理输入。
 
-遇到登录过期：`login` 后 `build-resume`。遇到写请求响应不确定，程序保留提交意图，不盲目重发以免产生重复任务；此类异常可能仍需人工核对远端任务，不能保证所有网站异常都自动恢复。
+遇到登录过期：`login` 后 `jobs resume`。遇到写请求响应不确定，程序保留提交意图，不盲目重发以免产生重复任务；此类异常可能仍需人工核对远端任务，不能保证所有网站异常都自动恢复。
 
 ### 先预检，再继续同一任务
 
@@ -345,10 +345,10 @@ molsysforge jobs relink receptor-a /new/path/receptor-a
 ```bash
 # 最近任务，无需记住中间文件路径
 molsysforge jobs
-molsysforge build-resume
+molsysforge jobs resume
 
 # 多任务时，也可指定任务目录
-molsysforge build-resume /path/to/run
+molsysforge jobs resume /path/to/run
 
 # 默认后台运行，按需查看日志
 molsysforge build --name receptor-a --protein protein.pdb --ligand bound.sdf
@@ -374,7 +374,7 @@ molsysforge jobs watch receptor-a
 
 ### 后台运行
 
-`build`、`build-resume` 和 `jobs resume` 默认在后台运行。启动前在前台完成本地准备和登录检查；启动后显示任务名、PID、日志和查看命令。关闭终端不影响任务，退出 `watch` 也不会停止建模。
+`build` 和 `jobs resume` 默认在后台运行。启动前在前台完成本地准备和登录检查；启动后显示任务名、PID、日志和查看命令。关闭终端不影响任务，退出 `watch` 也不会停止建模。
 
 ```bash
 molsysforge jobs list
@@ -415,7 +415,7 @@ molsysforge jobs resume receptor-a
 molsysforge jobs report receptor-a
 molsysforge jobs report receptor-a --format text
 molsysforge jobs report receptor-a --format html --out result.html
-molsysforge build-resume  # 继续最近任务
+molsysforge jobs resume  # 继续最近任务
 ```
 
 主要输出为任务目录内的 `charmm-gui.tgz`、`model/` 和 `report.txt`；完整 JSON 验收证据在 `.charmm-gui/results/validation.json`。检测到 GROMACS 时自动执行输入编译检查，不运行 MD。
@@ -481,7 +481,7 @@ export MOLSYSFORGE_LANG=zh  # 中文；改为 en 切换英文
 # unset MOLSYSFORGE_LANG   # 恢复按系统语言自动检测
 ```
 
-全局参数可放在子命令前或后。login、check、build/build-resume、status、update 和 jobs list/status/resume 在交互终端显示易读摘要；重定向、管道、未注册摘要的命令及 `--json` 保持 JSON 输出。JSON 字段名、结构及错误 category 不翻译。`jobs report --format text/html` 可显式选择报告格式。服务器语言为 C 或英文时，可在 `~/.bashrc` 设置 `export MOLSYSFORGE_LANG=zh`，再打开新终端。尚未迁移的旧英文文案见 [清单](I18N-TODO.zh-CN.md)。
+全局参数可放在子命令前或后。login、check、build / jobs resume、status、update 和 jobs list/status/resume 在交互终端显示易读摘要；重定向、管道、未注册摘要的命令及 `--json` 保持 JSON 输出。JSON 字段名、结构及错误 category 不翻译。`jobs report --format text/html` 可显式选择报告格式。服务器语言为 C 或英文时，可在 `~/.bashrc` 设置 `export MOLSYSFORGE_LANG=zh`，再打开新终端。尚未迁移的旧英文文案见 [清单](I18N-TODO.zh-CN.md)。
 
 ## 科学边界与验证
 

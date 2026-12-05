@@ -199,7 +199,7 @@ Do not mix YAML with direct structure/modeling parameters such as `--protein`, `
 
 The current `version: 2` YAML supports the separate protein PDB plus ligand entry point and does not support moving every CLI option into the configuration; complex selection, SMILES for anything but a `.pdbqt` ligand (`ligand_smiles`), `--components` multi-component systems and the like need the corresponding direct entry point/component manifest. For batches or parameter sweeps, use the [batch manifest](BATCH.md) and the [sweep manifest](SWEEP.md). To build the membrane through the website Membrane Builder instead of the Quick Bilayer API (lipid counts, ion placement, force field, HMR and other step-6 options), set `builder: web`; see [Website Membrane Builder](WEB-BUILDER.md) (experimental).
 
-Version 1 `plan/run/resume` is only for source tasks that have completed PDB Reader/CGenFF; it cannot upload local structures and should not be confused with version 2 `build/build-resume`. Version 1's `ligand_parameters_ready` is a user statement, not evidence that remote preparation succeeded.
+Version 1 `plan/run/resume` is only for source tasks that have completed PDB Reader/CGenFF; it cannot upload local structures and should not be confused with version 2 `build / jobs resume`. Version 1's `ligand_parameters_ready` is a user statement, not evidence that remote preparation succeeded.
 
 ## Official tokens and custom login locations
 
@@ -283,10 +283,10 @@ molsysforge status 1234567890 --diagnostic
 
 ## Standalone validation or adding a GROMACS check
 
-Ordinary `build/build-resume` already validates automatically, so there is no need to find intermediate paths. If you install GROMACS later, add a compilation check to the task:
+Ordinary `build / jobs resume` already validates automatically, so there is no need to find intermediate paths. If you install GROMACS later, add a compilation check to the task:
 
 ```bash
-molsysforge build-resume /path/to/run --grompp --gmx /path/to/gmx
+molsysforge jobs resume /path/to/run --grompp --gmx /path/to/gmx
 ```
 
 When importing an archive independently, use the low-level command:

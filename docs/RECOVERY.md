@@ -28,7 +28,7 @@ molsysforge jobs resume receptor-a
 molsysforge jobs report receptor-a
 ```
 
-Task names are 1–128 ASCII letters, digits, dots, underscores or hyphens, starting with a letter or digit. One name can only point to one task; creating a new task with an existing name is refused, with a hint to resume the original task. Directory paths and the old `build-resume` still work. The name index is stored in the XDG data directory, and login sessions are stored separately; you can resume directly after changing the working directory.
+Task names are 1–128 ASCII letters, digits, dots, underscores or hyphens, starting with a letter or digit. One name can only point to one task; creating a new task with an existing name is refused, with a hint to resume the original task. Directory paths, and `jobs resume` without a name (the most recent task), still work. The name index is stored in the XDG data directory, and login sessions are stored separately; you can resume directly after changing the working directory.
 
 ## Moving a task directory
 

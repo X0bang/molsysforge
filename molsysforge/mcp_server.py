@@ -57,6 +57,8 @@ TOOLS = {
     "check_installation": ("doctor", "Check the installation, chemistry dependencies and optional GROMACS.", (),
                            {"readOnlyHint": True, "openWorldHint": False}),
 }
+# Arguments a tool requires even where the command has a default (resume never guesses "the latest task").
+REQUIRED = {"resume_task": ["target"]}
 # Global or interactive options that tools never take.
 EXCLUDED = {"help", "help_all", "version", "json", "lang", "foreground", "token_file", "account"}
 
@@ -106,7 +108,7 @@ def tool_list():
             properties, required = {}, []
             for action in _actions(command, excluded):
                 properties[action.dest] = _schema_property(action)
-                if not action.option_strings and action.nargs not in ("?", "*"):
+                if not action.option_strings and action.nargs not in ("?", "*") or action.dest in REQUIRED.get(name, ()):
                     required.append(action.dest)
             properties["account"] = {"type": "string", "description": "Saved account to use (default: the current one)."}
             schema = {"type": "object", "properties": properties, "additionalProperties": False}
