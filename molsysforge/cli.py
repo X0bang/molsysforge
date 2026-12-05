@@ -367,8 +367,14 @@ def dispatch(args):
         'run': 'run',
         'resume': 'resume',
     }
+    if args.command in DEPRECATED:
+        print(_safe(t("cli.deprecated", command=args.command, replacement=DEPRECATED[args.command])), file=sys.stderr)
     module = import_module(".commands." + handlers[args.command], __package__)
     return module.execute(args)
+
+
+# Commands kept for one more release, with what replaces them.
+DEPRECATED = {"auth": "molsysforge account list"}
 
 
 

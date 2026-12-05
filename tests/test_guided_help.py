@@ -100,6 +100,17 @@ class GuidedHelpTests(unittest.TestCase):
         self.assertIn("option combination", error)
         self.assertIn("--no-wait", error)
 
+    def test_deprecated_commands_still_run_and_name_their_replacement(self):
+        import molsysforge.commands.auth as auth
+        error = io.StringIO()
+        with redirect_stdout(io.StringIO()), redirect_stderr(error), patch.object(auth, "execute", return_value=0) as run:
+            self.assertEqual(cli.main(["--lang", "en", "auth"]), 0)
+        run.assert_called_once()
+        self.assertIn("auth is deprecated", error.getvalue())
+        self.assertIn("molsysforge account list", error.getvalue())
+        commands = next(a for a in cli.parser()._actions if isinstance(a, cli.argparse._SubParsersAction))
+        self.assertLessEqual(set(cli.DEPRECATED), set(commands.choices))
+
     def test_typo_hints_are_command_specific_and_never_echo_values(self):
         cases = [(["build", "--protien", "FILE_SECRET", "--ligand", "LIGAND_SECRET"], "--protien", "--protein", "build -h"),
                  (["build", "--protien=TOKEN_SECRET"], "--protien", "--protein", "build -h"),

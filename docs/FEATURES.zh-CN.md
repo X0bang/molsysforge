@@ -85,10 +85,10 @@ molsysforge login
 按提示输入邮箱和密码。程序同时建立 API 和官网会话，并保存到 `~/.config/molsysforge/`，凭据文件权限为 0600，密码不保存。换工作目录仍可使用，过期后重新 `login` 即可。
 
 ```bash
-molsysforge auth
+molsysforge account list
 ```
 
-`auth` 默认只查看本地状态，不打印凭据。`web_session_saved` 不等于服务器会话一定仍有效。官方 token 的高级复用方式见 [docs/ADVANCED.md](ADVANCED.zh-CN.md)。
+`account list` 只根据本地文件显示每个已保存账号的登录状态和剩余有效期，不打印凭据；本地保存的会话在服务器上仍可能已过期。官方 token 的高级复用方式见 [docs/ADVANCED.md](ADVANCED.zh-CN.md)。
 
 长任务可使用 `molsysforge login --remember`：密码仅保存到系统凭据库，令牌到期后重新登录 API 和网页；不重发建模 POST。服务器没有可用凭据库时，可设置 `MOLSYSFORGE_PASSWORD_COMMAND` 为返回单行密码的可信命令，再执行 `login --email 邮箱`。命令和密码不写入配置，普通 `login` 不记住密码。`doctor` 显示 JWT 剩余时间（本地解码，不验证服务端状态）；`logout` 清除所选本地会话和对应记住的密码，不删除任务或撤销已发令牌。详见 [会话续期](ADVANCED.zh-CN.md#长任务会话续期)。
 

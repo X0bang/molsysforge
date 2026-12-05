@@ -85,10 +85,10 @@ molsysforge login
 Enter your email and password when prompted. The program establishes both the API and website sessions and saves them to `~/.config/molsysforge/`; credential files have mode 0600 and the password is not saved. The session keeps working from other directories. When it expires, run `login` again.
 
 ```bash
-molsysforge auth
+molsysforge account list
 ```
 
-By default `auth` only inspects local state and does not print credentials. `web_session_saved` does not mean the server session is still valid. For advanced reuse of an official token, see [docs/ADVANCED.md](ADVANCED.md).
+`account list` shows each saved account's login state and remaining validity from local files only, without printing credentials; a saved session may still have expired on the server. For advanced reuse of an official token, see [docs/ADVANCED.md](ADVANCED.md).
 
 For long jobs, use `molsysforge login --remember`. The password is stored only in the system credential store, and when the token expires the program logs in again to both the API and the website. It does not resend modeling POSTs. On servers without a usable credential store, set `MOLSYSFORGE_PASSWORD_COMMAND` to a trusted command that prints the password on one line, then run `login --email EMAIL`. Neither the command nor the password is written to configuration, and a plain `login` does not remember the password. `doctor` shows the remaining JWT lifetime (decoded locally; server-side state is not checked). `logout` clears the selected local session and the corresponding remembered password; it does not delete tasks or revoke issued tokens. See [session renewal](ADVANCED.md#session-renewal-for-long-jobs).
 

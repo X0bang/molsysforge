@@ -275,11 +275,11 @@ molsysforge --token-file ~/.charmmgui_token build system.yaml \
 `--token-file` can go before or after the subcommand. Credential precedence is: explicit file or `--account` → `MOLSYSFORGE_ACCOUNT` → `MOLSYSFORGE_TOKEN` environment variable → account chosen with `account use` (otherwise the global session) → legacy `session.token` in the current directory → `~/.charmmgui_token`. If the selected credential is invalid, the account is not switched silently. An environment-variable token is paired with the global cookie by default, and the user must ensure they belong to the same account; if you cannot confirm this, use explicit paths or the default `login`.
 
 ```bash
-molsysforge auth --check --jobid 1234567890
+molsysforge account list
 molsysforge status 1234567890 --diagnostic
 ```
 
-By default `auth` only parses the local JWT format/lifetime and does not verify the signature; `--check` needs a real job ID and verifies availability with read-only remote access. A newly uploaded task with `status=null` does not mean preparation is complete.
+`account list` reads the local JWT lifetime without verifying its signature; `status JOBID` reads a job's remote state read-only. (`auth` still works in 0.12 but is deprecated.) A newly uploaded task with `status=null` does not mean preparation is complete.
 
 ## Standalone validation or adding a GROMACS check
 
@@ -306,8 +306,8 @@ The `--build-config` of this standalone command still requires the original prot
 A network interruption after a write request has been sent does not necessarily mean that the server did not create a task. The program keeps the intent, does not resend automatically, and does not allow the intent to be deleted to force a retry. If, after checking the website's job records, you have determined the API membrane job ID:
 
 ```bash
-molsysforge attach /path/to/run/bilayer --jobid 2345678901
-molsysforge build-resume /path/to/run
+molsysforge jobs attach /path/to/run --jobid 2345678901
+molsysforge jobs resume /path/to/run
 ```
 
 `attach` can only bind an API membrane submission whose ID has not been recorded; it cannot recover an original upload with an unknown ID. Successful access also does not prove that the ID belongs to the original request, so it must be checked manually. The normal workflow needs no browser; abnormal identities/page changes may need manual handling.

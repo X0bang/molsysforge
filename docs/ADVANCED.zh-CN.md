@@ -275,11 +275,11 @@ molsysforge --token-file ~/.charmmgui_token build system.yaml \
 `--token-file` 可放在子命令前后。凭据优先级为：显式文件或 `--account` → `MOLSYSFORGE_ACCOUNT` → `MOLSYSFORGE_TOKEN` 环境变量 → `account use` 选定的账号（未选定时为全局会话） → 旧版当前目录 `session.token` → `~/.charmmgui_token`。选中的凭据失效不会静默换账户。环境变量 token 默认配全局 Cookie，用户必须确保同账户；无法确认时使用显式路径或默认 `login`。
 
 ```bash
-molsysforge auth --check --jobid 1234567890
+molsysforge account list
 molsysforge status 1234567890 --diagnostic
 ```
 
-`auth` 默认只解析本地 JWT 格式/有效期，不验证签名；`--check` 需要真实任务 ID，用只读远端访问验证可用性。`status=null` 的新上传任务不代表准备完成。
+`account list` 只读取本地 JWT 的有效期，不验证签名；`status JOBID` 以只读方式查询任务的远端状态。（`auth` 在 0.12 仍可用，但已弃用。）`status=null` 的新上传任务不代表准备完成。
 
 ## 独立验证或补 GROMACS 检查
 
@@ -306,8 +306,8 @@ molsysforge validate /path/to/charmm-gui.tgz \
 写请求发出后网络中断，不一定代表服务器没创建任务。程序保留 intent，不自动重发，也不允许删掉 intent 强行再试。如果核对官网任务记录后确定 API 建膜 job ID：
 
 ```bash
-molsysforge attach /path/to/run/bilayer --jobid 2345678901
-molsysforge build-resume /path/to/run
+molsysforge jobs attach /path/to/run --jobid 2345678901
+molsysforge jobs resume /path/to/run
 ```
 
 `attach` 只能绑定尚未记录 ID 的 API 建膜提交，不能恢复未知 ID 的原始上传；访问成功也不能证明该 ID 就属于原请求，需人工核对。正常流程不需要浏览器，异常身份/页面变化可能需要人工处理。
