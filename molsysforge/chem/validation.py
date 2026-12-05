@@ -650,15 +650,101 @@ def find_ion_settings(system_dir, *, stream_paths=None):
     return records
 
 
-def inspect_environment(coordinates, *, expected_lipids, ion_type, concentration_M, system_dir=None):
-    """Check requested membrane/ions; water-ratio concentration is only an estimate."""
+def ion_rows(system_dir):
+    """The website's ion rows from step2.2_ions_count.str: what CHARMM was told to add.
+
+    Returns {"rows": [{"index", "cation", "anion", "concentration_M"}], "neutral_index",
+    "niontypes", "file"}; raises ToolError when the file is absent or ambiguous.
+    """
+    root = Path(system_dir).resolve()
+    found = sorted(root.rglob("step2.2_ions_count.str"))
+    if len(found) != 1:
+        raise ToolError("Expected one step2.2_ions_count.str in the archive; found %d." % len(found))
+    rows, settings = {}, {}
+    for raw in found[0].read_text(errors="replace").splitlines():
+        line = raw.split("!", 1)[0].strip()
+        match = re.fullmatch(r"if\s+@IN1\s+\.eq\.\s+(\d+)\s+set\s+(\w+)\s*(?:=\s*)?(\S+)", line, re.I)
+        if match:
+            rows.setdefault(int(match[1]), {})[match[2].lower()] = match[3]
+            continue
+        match = re.fullmatch(r"set\s+(neutral_index|niontypes)\s*(?:=\s*)?(\d+)", line, re.I)
+        if match:
+            settings[match[1].lower()] = int(match[2])
+    try:
+        result = [{"index": index, "cation": row["pos"], "anion": row["neg"], "concentration_M": float(row["conc"])}
+                  for index, row in sorted(rows.items())]
+    except (KeyError, ValueError):
+        raise ToolError("step2.2_ions_count.str does not have the expected ion rows.") from None
+    return {"rows": result, "neutral_index": settings.get("neutral_index"), "niontypes": settings.get("niontypes"),
+            "file": str(found[0])}
+
+
+def _salt_environment(counts, salts, system_dir):
+    """Several salts or catalogue ions (builder: web): every ion is one of the requested ones."""
+    from .ions import CATALOG, salt_name, submission_order
+    # The multi-site Ca2+ model turns CAL into CAM residues (cal2cam.str, seen 2026-12-05).
+    counts = dict(counts)
+    if counts.get("CAM"):
+        counts["CAL"] = counts.get("CAL", 0) + counts.pop("CAM")
+    salts = submission_order(salts)
+    wanted = {name for row in salts for name in (row["cation"], row["anion"])}
+    observed = {name: counts[name] for name in sorted(CATALOG) if counts.get(name)}
+    # A row with zero concentration may add only counterions of one sign.
+    missing = sorted({name for row in salts if row["concentration_M"] > 0
+                      for name in (row["cation"], row["anion"]) if not counts.get(name)})
+    unexpected = {name: count for name, count in observed.items() if name not in wanted}
+    checks = {"ion_species": {"passed": not missing and not unexpected, "requested": [salt_name(row) for row in salts],
+                              "counts": {name: counts.get(name, 0) for name in sorted(wanted)},
+                              "missing": missing, "unexpected_ions": unexpected}}
+    try:
+        evidence = ion_rows(system_dir) if system_dir else None
+    except ToolError as exc:
+        evidence = {"error": str(exc)}
+    requested = [{"cation": row["cation"], "anion": row["anion"], "concentration_M": row["concentration_M"]} for row in salts]
+    archive = [{key: row[key] for key in ("cation", "anion", "concentration_M")} for row in (evidence or {}).get("rows", [])]
+    matched = bool(archive) and len(archive) == len(requested) and all(
+        a["cation"] == r["cation"] and a["anion"] == r["anion"] and abs(a["concentration_M"] - r["concentration_M"]) < 1e-5
+        for a, r in zip(archive, requested))
+    checks["concentration_direct_evidence"] = {"passed": matched, "requested": requested, "archive": archive,
+                                               "status": "matched" if matched else "not_found" if not archive else "mismatch",
+                                               **({"error": evidence["error"]} if evidence and "error" in evidence else {})}
+    return checks
+
+
+def amber_conversion_check(charmm_counts, converted_counts):
+    """AMBER force fields rename residues in the GROMACS files (Lipid21 splits lipids into
+    head and tail residues, ions become K+/Cl-, water OPC): the converted system must still
+    hold as many water molecules and ions as the CHARMM assembly the checks read."""
+    from .ions import CATALOG
+    waters = ("TIP3", "TIP3P", "SOL", "WAT", "HOH", "OPC", "TP3", "T4E", "TP4E", "T4D", "TIP4")
+    water = (sum(charmm_counts.get(name, 0) for name in waters), sum(converted_counts.get(name, 0) for name in waters))
+    ions = (sum(count for name, count in charmm_counts.items() if name in CATALOG or name == "CAM"),
+            sum(count for name, count in converted_counts.items() if name.endswith(("+", "-"))))
+    return {"passed": water[0] > 0 and water[0] == water[1] and ions[0] == ions[1],
+            "water_molecules": {"charmm": water[0], "converted": water[1]}, "ions": {"charmm": ions[0], "converted": ions[1]},
+            "scope": "Molecule counts only; residue names differ between the CHARMM assembly and the AMBER-converted files"}
+
+
+def inspect_environment(coordinates, *, expected_lipids, ion_type=None, concentration_M=None, system_dir=None, salts=None):
+    """Check requested membrane/ions; water-ratio concentration is only an estimate.
+
+    ``salts`` (rows of chem.ions.salt_rows) replaces ion_type/concentration_M for
+    builds with several salts or catalogue ions.
+    """
     structure = inspect_coordinates(coordinates)
     counts = structure["residue_counts"]
     water_names = ("TIP3", "TIP3P", "SOL", "WAT", "HOH")
     water = sum(counts.get(name, 0) for name in water_names)
+    if salts is not None:
+        checks = {"requested_lipids_present": {"passed": bool(expected_lipids) and all(counts.get(name, 0) > 0 for name in expected_lipids),
+                                               "counts": {name: counts.get(name, 0) for name in expected_lipids}},
+                  "water_present": {"passed": water > 0, "molecules": water},
+                  **_salt_environment(counts, salts, system_dir)}
+        return {"passed": all(item["passed"] for item in checks.values()), "checks": checks,
+                "residue_counts": counts, "scientific_correctness_verified": False}
     # CaCl2/MgCl2 come only from the website Membrane Builder (builder: web).
     cations = {"KCl": ("POT", "K", "K+", "KP"), "NaCl": ("SOD", "NA", "Na", "NA+"),
-               "CaCl2": ("CAL", "CA2+"), "MgCl2": ("MG", "MG2+")}
+               "CaCl2": ("CAL", "CA2+", "CAM"), "MgCl2": ("MG", "MG2+")}
     if ion_type not in cations:
         raise ToolError("Initial salt validation supports KCl, NaCl, CaCl2 and MgCl2 only.")
     positive = sum(counts.get(name, 0) for name in cations[ion_type])

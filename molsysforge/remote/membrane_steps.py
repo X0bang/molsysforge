@@ -13,14 +13,18 @@ import json
 import re
 from urllib.parse import parse_qs, urlparse
 
+from molsysforge.chem.ions import CATALOG, formula_values, salt_rows, submission_order
 from molsysforge.store.auth import ToolError
 
-ALIGN_OPTIONS = {"prepared": "1", "ppm": "4"}  # 1 = keep PDB orientation, 4 = run PPM 2.0
+# Step 2 align_option: 1 keep PDB orientation, 2 first principal axis along Z,
+# 3 a vector between two residues along Z, 4 run PPM 2.0.
+ALIGN_OPTIONS = {"prepared": "1", "principal_axis": "2", "vector": "3", "ppm": "4"}
+ALIGN_METHODS = ("principal_axis", "vector")  # membrane.orientation.method; ppm/prepared come from preparation
+BOX_TYPES = ("rectangular", "hexagonal")
+BOX_VALUES = {"rectangular": "rect", "hexagonal": "hexa"}
+HEXAGONAL_ENGINES = ("gromacs", "namd")  # the page: only CHARMM, NAMD and GROMACS support the hexagonal box
 ION_PLACEMENT = {"distance": "dist", "monte_carlo": "mc"}
-# Salt -> (cation, anion, cation charge, anion charge), as the website's
-# "Basic Ion Types" list encodes them in custom_ion_type[].
-SALTS = {"KCl": ("POT", "CLA", 1, 1), "NaCl": ("SOD", "CLA", 1, 1),
-         "CaCl2": ("CAL", "CLA", 2, 1), "MgCl2": ("MG", "CLA", 2, 1)}
+LIPID_METHODS = ("replacement", "insertion")
 
 
 def is_limited(url):
@@ -97,6 +101,9 @@ STAGE_FILES = {
     # Step 6 writes CHARMM inputs whatever engines were chosen; engine files are only in the archive.
     "inputs": ("step5_input.out", "step6.1_equilibration.inp", "step7_production.inp"),
 }
+# With force_field: amber the website writes no CHARMM step-6 inputs; the page lists the
+# AMBER engine's amber/*.mdin files instead (seen 2026-12-05; amber is then a required engine).
+AMBER_STAGE_FILES = {"inputs": ("step5_input.out", "step6.1_equilibration.mdin", "step7_production.mdin")}
 
 
 def recovery_params(job_id, step):
@@ -142,13 +149,13 @@ def page_state(html, page_url=None):
     return page, notices
 
 
-def stage_ran(artifacts, job_id, stage):
+def stage_ran(artifacts, job_id, stage, *, amber=False):
     """True when every file of ``stage`` is linked from the job's own upload folder."""
     from urllib.parse import urlparse
     prefix = f"/uploaded_pdb/{job_id}/"
     names = {urlparse(url).path.rsplit("/", 1)[-1] for url in artifacts
              if urlparse(url).path.startswith(prefix)}
-    return set(STAGE_FILES[stage]) <= names
+    return set((AMBER_STAGE_FILES if amber else STAGE_FILES).get(stage, STAGE_FILES[stage])) <= names
 
 
 def is_auto_submit(html):
@@ -182,24 +189,76 @@ def parse_composition(text):
     return [(name, float(amount)) for name, amount in zip(names, amounts)]
 
 
-def orientation_fields(form, orientation):
-    """Step 2: how the protein is placed relative to the membrane normal."""
-    if orientation not in ALIGN_OPTIONS:
+def _page_residues(form):
+    """(segid, resid) -> residue name from the step-2 residue list (pick_residue(resid, 'RES', 'SEGID'))."""
+    residues = {}
+    for cell in form.select('[onclick^="pick_residue"]'):
+        match = re.match(r"pick_residue\(\s*'?([^,']+)'?\s*,\s*'([^']*)'\s*,\s*'([^']*)'\s*\)", cell.get("onclick", ""))
+        if match:
+            residues[(match[3], match[1])] = match[2]
+    return residues
+
+
+def orientation_fields(form, orientation, options=None):
+    """Step 2: how the protein is placed relative to the membrane normal.
+
+    ``orientation`` is preparation.orientation (ppm | prepared); ``options`` is
+    membrane.orientation: method (principal_axis | vector, replacing it),
+    vector, ppm_chains, rotate_x_deg, rotate_y_deg, translate_z_A, flip,
+    pore_water (protein | cylinder) and pore_radius_A. Field names were
+    recorded from the step-2 page of the CLI runs (2026-12-04).
+    """
+    options = options or {}
+    method = options.get("method", orientation)
+    if method not in ALIGN_OPTIONS:
         raise ToolError(key="config.orientation")
     _require(form, ["align_option"], "orientation")
-    value = ALIGN_OPTIONS[orientation]
+    value = ALIGN_OPTIONS[method]
     if value not in _radio_values(form, "align_option"):
         raise ToolError(f"The website offers no orientation option {value}.", key="membrane.option_missing",
                         params={"step": "orientation", "field": "align_option", "value": value},
                         category="remote_contract")
     fields = {"align_option": value}
-    if orientation == "ppm":
-        # PPM runs on every protein chain the page lists; the page checks them all.
+    if method == "ppm":
+        # PPM runs on the listed protein chains; the page checks them all.
         chains = [field.get("name") for field in form.select('input[type="checkbox"][name^="ppm_chains["]')]
         if not chains:
             raise ToolError("PPM 2.0 lists no protein chains.", key="membrane.form_changed",
                             params={"step": "orientation", "fields": "ppm_chains[...]"}, category="remote_contract")
-        fields.update({name: "on" for name in chains})
+        wanted = options.get("ppm_chains")
+        if wanted is not None:
+            missing = sorted(set(wanted) - {name[len("ppm_chains["):-1] for name in chains})
+            if missing:
+                raise ToolError(key="membrane.chain_unavailable", params={"chains": ", ".join(missing)}, category="remote_contract")
+        fields.update({name: "on" if wanted is None or name[len("ppm_chains["):-1] in wanted else [] for name in chains})
+    if method == "vector":
+        _require(form, [f"align[{i}][{part}]" for i in (0, 1) for part in ("segid", "residue", "resid")], "orientation")
+        residues = _page_residues(form)
+        for index, item in enumerate(options["vector"]):
+            segid, resid = item.split(":")
+            if (segid, resid) not in residues:
+                raise ToolError(key="membrane.residue_unavailable", params={"residue": item}, category="remote_contract")
+            fields.update({f"align[{index}][segid]": segid, f"align[{index}][residue]": residues[(segid, resid)],
+                           f"align[{index}][resid]": resid})
+    adjustments = (("rotate_x_deg", "rotate_x_checked", "rxdeg"), ("rotate_y_deg", "rotate_y_checked", "rydeg"),
+                   ("translate_z_A", "translate_checked", "zdist"))
+    for key, checkbox, text in adjustments:
+        if key in options:
+            _require(form, [checkbox, text], "orientation")
+            fields.update({checkbox: "1", text: _number(options[key])})
+    if options.get("flip"):
+        _require(form, ["flip_checked"], "orientation")
+        fields["flip_checked"] = "1"
+    pore = options.get("pore_water")
+    if pore:
+        _require(form, ["fill_checked", "filltype"] + (["crad"] if pore == "cylinder" else []), "orientation")
+        value = {"protein": "rot", "cylinder": "cyl"}[pore]
+        if value not in _radio_values(form, "filltype"):
+            raise ToolError(key="membrane.option_missing", params={"step": "orientation", "field": "filltype", "value": value},
+                            category="remote_contract")
+        fields.update({"fill_checked": "1", "filltype": value})
+        if pore == "cylinder":
+            fields["crad"] = _number(options["pore_radius_A"])
     return fields
 
 
@@ -216,16 +275,40 @@ def size_fields(form, membrane):
     """
     _require(form, ["lipid_option", "hetero_xy_option", "hetero_z_option", "hetero_wdist", "hetero_boxtype"], "size")
     mode = membrane.get("size", "counts")
-    fields = {"lipid_option": "hetero", "hetero_boxtype": "rect",
-              "hetero_z_option": "wdist", "hetero_wdist": _number(membrane["water_padding_A"])}
+    box = BOX_VALUES[membrane.get("box", "rectangular")]
+    fields = {"lipid_option": "hetero", "hetero_boxtype": box}
+    if "hydration_number" in membrane:
+        _require(form, ["hetero_nhydration"], "size")
+        if "nhydration" not in _radio_values(form, "hetero_z_option"):
+            raise ToolError(key="membrane.option_missing", params={"step": "size", "field": "hetero_z_option", "value": "nhydration"},
+                            category="remote_contract")
+        fields.update(hetero_z_option="nhydration", hetero_nhydration=str(membrane["hydration_number"]))
+    else:
+        fields.update(hetero_z_option="wdist", hetero_wdist=_number(membrane["water_padding_A"]))
+    for side in ("upper", "lower"):
+        control = f"prot_projection_{side}"
+        if side in membrane.get("protein_projection", []):
+            _require(form, [control], "size")
+            fields[control] = "on"
+    for key, control in (("optimized_dag_charges", "optimized_dag"), ("optimized_tag_charges", "optimized_tag")):
+        if membrane.get(key):
+            _require(form, [control], "size")
+            fields[control] = "on"
+    for name, area in membrane.get("lipid_areas", {}).items():
+        key = _lipid_key(name)
+        for kind in ("ratio", "number"):
+            control = f"lipid_{kind}[area][{key}]"
+            if control not in _names(form):
+                raise ToolError(key="membrane.lipid_unavailable", params={"names": name.upper()}, category="remote_contract")
+            fields[control] = _number(area)
     if mode == "counts":
         fields["hetero_xy_option"] = "nlipid"
         if "hetero_xvsy" in _names(form):
             fields["hetero_xvsy"] = "1"
     else:
         fields.update(hetero_xy_option="ratio", hetero_lx=_number(membrane["length_A"]))
-    if "rect" not in _option_values(form, "hetero_boxtype"):
-        raise ToolError(key="membrane.option_missing", params={"step": "size", "field": "hetero_boxtype", "value": "rect"},
+    if box not in _option_values(form, "hetero_boxtype"):
+        raise ToolError(key="membrane.option_missing", params={"step": "size", "field": "hetero_boxtype", "value": box},
                         category="remote_contract")
     expected = []
     for leaflet in ("upper", "lower"):
@@ -316,29 +399,93 @@ def size_calculation_message(html):
     return re.sub(r"Calculated XY System Size:\s*", "", text).strip()[:500]
 
 
-def component_fields(form, ions):
-    """Step 4 (first page): lipid packing method and the ions to add.
+def page_ion_catalog(html):
+    """The step-4 page's own ion list (``var all_ions``): residue name -> charge, or None."""
+    match = re.search(r"var\s+all_ions\s*=\s*(\{.*?\});\s*$", html, re.M)
+    if not match:
+        return None
+    try:
+        return {name: int(entry["charge"]) for name, entry in json.loads(match.group(1)).items()}
+    except (ValueError, TypeError, KeyError):
+        return None
+
+
+def component_fields(form, ions, membrane=None, catalog=None):
+    """Step 4 (first page): lipid packing method, penetration check and the ion rows.
 
     The server-rendered form holds only a template ion row (cations[]=none,
-    anions[]=none); the browser's JavaScript adds the real row. This returns
-    that row as the browser posted it (recorded 2026-12-02).
+    anions[]=none); the browser's JavaScript adds one row per salt, each with a
+    custom_ion_type[] JSON, its cation and anion menus, a concentration and a
+    neutralizing radio whose index the page keeps in neutral_index (recorded
+    2026-12-02; the row script is ions_widget.js). The website neutralizes with
+    the first row regardless, so the neutralizing salt is posted first
+    (chem.ions.submission_order). ``catalog`` is the page's
+    ion list (page_ion_catalog); every requested ion must be in it with the
+    charge this version knows.
     """
-    _require(form, ["method", "ion_checked", "ion_method", "cations[]", "anions[]", "nion_calc"], "components")
-    method = "replacement" if "replacement" in _radio_values(form, "method") else None
-    if method is None:
-        raise ToolError(key="membrane.option_missing", params={"step": "components", "field": "method", "value": "replacement"},
+    membrane = membrane or {}
+    _require(form, ["method", "check_penetration", "ion_checked", "ion_method", "cations[]", "anions[]",
+                    "nion_calc", "neutral_index"], "components")
+    method = membrane.get("method", "replacement")
+    if method not in _radio_values(form, "method"):
+        if method == "insertion" and "insertion" in {field.get("value") for field in form.select('input[name="method"]')}:
+            # Disabled for this system; the page says replacement will be used instead.
+            raise ToolError(key="membrane.insertion_unavailable", category="remote_refused", next_step="molsysforge build -h")
+        raise ToolError(key="membrane.option_missing", params={"step": "components", "field": "method", "value": method},
                         category="remote_contract")
     placement = ION_PLACEMENT[ions.get("placement", "distance")]
     if placement not in _option_values(form, "ion_method"):
         raise ToolError(key="membrane.option_missing", params={"step": "components", "field": "ion_method", "value": placement},
                         category="remote_contract")
-    cation, anion, posval, negval = SALTS[ions["type"]]
-    concentration = _number(ions["concentration_M"])
-    custom = json.dumps({"anion": anion, "cation": cation, "negval": negval, "posval": posval}, separators=(",", ":"))
+    rows = submission_order(salt_rows(ions))
+    for name in sorted({ion for row in rows for ion in (row["cation"], row["anion"])}):
+        if catalog is None or catalog.get(name) != CATALOG.get(name):
+            raise ToolError(key="membrane.ion_catalog_changed", params={"name": name}, category="remote_contract")
+    custom, cations, anions, concentrations = [], ["none"], ["none"], []
+    for row in rows:
+        posval, negval = formula_values(row["cation"], row["anion"])
+        custom.append(json.dumps({"anion": row["anion"], "cation": row["cation"], "negval": negval, "posval": posval},
+                                 separators=(",", ":")))
+        cations.append(row["cation"])
+        anions.append(row["anion"])
+        concentrations.append(_number(row["concentration_M"]))
     # The first cations[]/anions[] pair is the page's hidden template row.
-    return {"method": method, "ion_checked": "1", "ion_method": placement, "nion_calc": "conc",
-            "cations[]": ["none", cation], "anions[]": ["none", anion],
-            "custom_ion_type[]": [custom], "ion_conc[]": [concentration], "is_neutralizing": "on"}
+    return {"method": method, "check_penetration": "1" if membrane.get("check_penetration", True) else [],
+            "ion_checked": "1", "ion_method": placement, "nion_calc": "conc",
+            "cations[]": cations, "anions[]": anions, "custom_ion_type[]": custom, "ion_conc[]": concentrations,
+            "is_neutralizing": "on", "neutral_index": "0"}
+
+
+def charmm_errors(html):
+    """The distinct CHARMM error lines of a failed step's "Output Excerpt" (at most three)."""
+    from molsysforge.remote.web import soup_for
+    soup = soup_for(html)
+    for tag in soup.select("script, style"):
+        tag.decompose()
+    found = []
+    for line in soup.get_text("\n").splitlines():
+        line = " ".join(line.split())
+        if re.search(r"\bERROR\b", line) and line not in found:
+            found.append(line[:160])
+    return found[:3]
+
+
+def penetration_report(html):
+    """Step 4's lipid penetration check, as listed on the page after the lipid build.
+
+    Returns {"protein_surface": [...], "lipid_ring": [...]} (empty lists when the
+    page says none was found), or None when the page shows no check.
+    """
+    from molsysforge.remote.web import soup_for
+    text = soup_for(html).get_text("\n")
+    result = {}
+    for key, heading in (("protein_surface", "Protein surface penetration:"), ("lipid_ring", "Lipid ring penetration:")):
+        match = re.search(re.escape(heading) + r"\s*\n(.*?)(?=\n\s*(?:Lipid ring penetration:|Building Ion|$))", text, re.S)
+        if not match:
+            return None
+        lines = [line.strip() for line in match.group(1).splitlines() if line.strip()]
+        result[key] = [line[1:].strip() for line in lines if line.startswith("-")]
+    return result
 
 
 def _choices(form):
@@ -368,8 +515,21 @@ def assemble_fields(form):
 ENGINES = {"namd": "namd_checked", "gromacs": "gmx_checked", "amber": "amb_checked", "openmm": "omm_checked",
            "charmm_openmm": "comm_checked", "genesis": "gns_checked", "desmond": "dms_checked",
            "lammps": "lammps_checked", "tinker": "tinker_checked"}
-FORCE_FIELDS = {"c36m": "c36m", "c36": "c36"}  # AMBER needs the amberff[...] choices: not offered here.
+FORCE_FIELDS = {"c36m": "c36m", "c36": "c36", "amber": "amber"}
 ENSEMBLES = ("nvt", "npt", "npat", "npgt")
+# AMBER force fields of the step-6 page (first = page default). DNA, RNA and
+# glycan force fields keep the page defaults: these systems hold none.
+AMBER_CHOICES = {"protein": ("FF19SB", "FF14SB", "FF14SBonlysc"), "lipid": ("Lipid21", "SLipids", "Lipid17"),
+                 "water": ("OPC", "TIP3P", "TIP4PEW", "TIP4PD"), "ligand": ("GAFF2", "GAFF", "OpenFF"),
+                 "ligand_charge": ("bcc", "abcg2", "gas", "mul")}
+AMBER_FIELDS = {"protein": "amberff[prot]", "lipid": "amberff[lipid]", "water": "amberff[water]",
+                "ligand": "amberff[ligand]", "ligand_charge": "amberff[ligand_charge]"}
+# Engines the page offers per force field (its input_avail script); with a
+# protein and FF19SB it also drops NAMD and Tinker. Multi-site Ca2+ keeps only
+# GROMACS, NAMD and OpenMM (CHARMM inputs are always written).
+AMBER_ENGINES = ("amber", "gromacs", "openmm", "namd", "genesis", "tinker")
+FF19SB_EXCLUDED = ("namd", "tinker")
+MULTISITE_CALCIUM_ENGINES = ("gromacs", "namd", "openmm")
 # Every control the step-6 form had when it was recorded; anything else stops the build.
 INPUT_CONTROLS = {"fftype", "charmmff_wyf_checked", "charmmff_hmr_checked", "charmmff_cam_checked",
                   "amberff[prot]", "amberff[dna]", "amberff[rna]", "amberff[glycan]", "amberff[lipid]",
@@ -381,11 +541,13 @@ INPUT_CONTROLS = {"fftype", "charmmff_wyf_checked", "charmmff_hmr_checked", "cha
 def input_fields(form, options):
     """Step 6: force field, simulation engines and equilibration settings.
 
-    ``options`` keys: force_field (c36m|c36), engines (names in ENGINES),
-    hmr, wyf (bool), temperature_K, ensemble (nvt|npt|npat|npgt), and
-    optionally surface_tension (NPgT only) and charmm_minimization (bool).
-    Controls not named here keep the page's defaults; checkboxes the page
-    checks by default and the options turn off are removed.
+    ``options`` is the normalized ``simulation`` config: force_field
+    (c36m|c36|amber), engines (names in ENGINES), hmr, wyf, temperature_K,
+    ensemble (nvt|npt|npat|npgt), and optionally surface_tension (NPgT only),
+    charmm_minimization, multisite_calcium, charmm_p21, charmm_domdec,
+    pme_grid ("auto" or [x, y, z]) and amber (AMBER_CHOICES keys plus
+    ion_12_6_4). Controls not named here keep the page's defaults; checkboxes
+    the page checks by default and the options turn off are removed.
     """
     step = "input generation"
     _require(form, ["fftype", "charmmff_wyf_checked", "charmmff_hmr_checked", "charmm_mini",
@@ -407,10 +569,37 @@ def input_fields(form, options):
         raise ToolError(key="membrane.option_missing", params={"step": step, "field": "ensemble", "value": ensemble},
                         category="remote_contract")
     on = lambda flag: "1" if flag else []  # an empty list removes a checkbox the page checks by default
-    fields = {"fftype": force_field, "charmmff_wyf_checked": on(options["wyf"]),
-              "charmmff_hmr_checked": on(options["hmr"]), "charmmff_cam_checked": [],
+    amber = force_field == "amber"
+    fields = {"fftype": force_field, "charmmff_wyf_checked": on(options["wyf"] and not amber),
+              "charmmff_hmr_checked": on(options["hmr"] and not amber),
+              "charmmff_cam_checked": on(options.get("multisite_calcium", False)),
               "charmm_mini": on(options.get("charmm_minimization", True)),
+              "p21_checked": on(options.get("charmm_p21", False)), "domdec_checked": on(options.get("charmm_domdec", False)),
               "ensemble": ensemble, "temperature": _number(options["temperature_K"])}
+    if amber:
+        _require(form, [*AMBER_FIELDS.values(), "amberff_hmr_checked", "amberff_ion_checked"], step)
+        for key, control in AMBER_FIELDS.items():
+            value = options["amber"][key]
+            if value not in _option_values(form, control):
+                raise ToolError(key="membrane.option_missing", params={"step": step, "field": control, "value": value},
+                                category="remote_contract")
+            fields[control] = value
+        fields.update(amberff_hmr_checked=on(options["hmr"]), amberff_ion_checked=on(options["amber"].get("ion_12_6_4", False)))
+    else:
+        fields.update(amberff_hmr_checked=[], amberff_ion_checked=[])
+    for control in ("p21_checked", "domdec_checked", "charmmff_cam_checked"):
+        if fields[control] and control not in _names(form):
+            raise ToolError(key="membrane.option_missing", params={"step": step, "field": control, "value": "1"},
+                            category="remote_contract")
+    grid = options.get("pme_grid", "auto")
+    if grid == "auto":
+        fields["fft"] = "1"
+    else:
+        _require(form, ["fft", "fftx", "ffty", "fftz"], step)
+        if "0" not in _radio_values(form, "fft"):
+            raise ToolError(key="membrane.option_missing", params={"step": step, "field": "fft", "value": "0"},
+                            category="remote_contract")
+        fields.update(fft="0", fftx=str(grid[0]), ffty=str(grid[1]), fftz=str(grid[2]))
     fields.update({control: on(name in engines) for name, control in ENGINES.items()})
     if ensemble == "npgt":
         fields["surface_tension"] = _number(options.get("surface_tension", 0))

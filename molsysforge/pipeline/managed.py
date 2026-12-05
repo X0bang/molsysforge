@@ -664,15 +664,28 @@ def finalize_managed_build(directory, *, grompp=False, gmx="gmx"):
             paths = {"log": Path(compiled["log"]), "tpr": Path(compiled["output_dir"]) / "system.tpr"}
             report["compiled_artifacts_sha256"] = {key: _digest(path) for key, path in paths.items() if path.is_file()}
         coordinates = report.get("files", {}).get("coordinates")
+        amber = config.get("builder") == "web" and config.get("simulation", {}).get("force_field") == "amber"
+        if coordinates and amber:
+            # AMBER names in the GROMACS files (Lipid21 PE/PA/OL, K+, OPC) are not the requested
+            # lipids and salts; the CHARMM assembly of the same system keeps them (seen 2026-12-05).
+            assembly = Path(report["files"]["topology"]).parent.parent / "step5_assembly.pdb"
+            coordinates = str(assembly) if assembly.is_file() else None
         if coordinates:
             expected_lipids = sorted({name for leaflet in ("upper", "lower")
                                      for name in config["membrane"][leaflet].split("=", 1)[0].split(":")})
             try:
-                environment = inspect_environment(coordinates, expected_lipids=expected_lipids,
-                                                  ion_type=config["ions"]["type"], concentration_M=config["ions"]["concentration_M"],
-                                                  system_dir=extracted)
+                ions = config["ions"]
+                environment = inspect_environment(coordinates, expected_lipids=expected_lipids, system_dir=extracted,
+                                                  **({"salts": ions["salts"]} if "salts" in ions else
+                                                     {"ion_type": ions["type"], "concentration_M": ions["concentration_M"]}))
             except ToolError as exc:
                 environment = {"passed": False, "error": str(exc)}
+            if amber and "checks" in environment:
+                from ..chem.validation import amber_conversion_check
+                environment["coordinates_source"] = coordinates
+                environment["checks"]["amber_conversion"] = amber_conversion_check(
+                    environment["residue_counts"], report.get("coordinate_residue_counts", {}))
+                environment["passed"] = all(check["passed"] for check in environment["checks"].values())
         else:
             environment = {"passed": False, "error": "No final coordinate file was identified."}
         report.update(environment_validation=environment, bound_pose_validation=pose,

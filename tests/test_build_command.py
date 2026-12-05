@@ -91,6 +91,54 @@ class BuildCommandTests(unittest.TestCase):
                                                 "wyf": True, "temperature_K": 310.0})
         advance.assert_not_called()
 
+    def test_step_four_and_six_flags_map_to_config_keys(self):
+        with patch("molsysforge.pipeline.managed.create_managed_build", return_value=self.run) as create, \
+                patch("molsysforge.pipeline.full_build.advance"):
+            code, _, error = self.call(["build", "--protein", "protein.pdb", "--ligand", "bound.sdf", "--builder", "web",
+                                        "--size", "counts", "--upper", "POPC=100", "--lower", "POPC=100",
+                                        "--salts", "KCl=0.15, ZN2:SO4=0.01", "--lipid-method", "insertion", "--no-penetration-check",
+                                        "--force-field", "amber", "--amber-protein", "FF14SB", "--amber-12-6-4",
+                                        "--engines", "amber,gromacs", "--pme-grid", "96,96,100", "--dry-run"])
+        self.assertEqual(code, 0, error)
+        kwargs = create.call_args.kwargs
+        self.assertEqual(kwargs["ions"], {"salts": [{"type": "KCl", "concentration_M": 0.15, "neutralizing": True},
+                                                    {"cation": "ZN2", "anion": "SO4", "concentration_M": 0.01}]})
+        self.assertEqual((kwargs["membrane"]["method"], kwargs["membrane"]["check_penetration"]), ("insertion", False))
+        self.assertEqual(kwargs["simulation"], {"force_field": "amber", "engines": ["amber", "gromacs"], "pme_grid": [96, 96, 100],
+                                                "amber": {"protein": "FF14SB", "ion_12_6_4": True}})
+        for arguments, key in ((["--salts", "KCl"], "config.salts_flag"), (["--salts", "POT=0.1"], "config.salts_flag"),
+                               (["--pme-grid", "96,x,100"], "config.pme_grid")):
+            with self.subTest(arguments=arguments), patch("molsysforge.pipeline.managed.create_managed_build") as create:
+                code, _, error = self.call(["build", "--protein", "protein.pdb", "--ligand", "bound.sdf", "--builder", "web",
+                                            "--size", "counts", *arguments, "--dry-run"])
+                self.assertEqual(code, 2, error)
+                create.assert_not_called()
+        for arguments in (["--salts", "KCl=0.1"], ["--charmm-p21"], ["--amber-protein", "FF14SB"]):
+            with self.subTest(arguments=arguments):
+                code, _, error = self.call(["build", "--protein", "protein.pdb", "--ligand", "bound.sdf", *arguments, "--dry-run"])
+                self.assertEqual(code, 2)
+                self.assertIn(arguments[0], error)
+
+    def test_step_two_and_three_flags_map_to_config_keys(self):
+        with patch("molsysforge.pipeline.managed.create_managed_build", return_value=self.run) as create, \
+                patch("molsysforge.pipeline.full_build.advance"):
+            code, _, error = self.call(["build", "--protein", "protein.pdb", "--ligand", "bound.sdf", "--builder", "web",
+                                        "--size", "counts", "--upper", "POPC=100", "--lower", "POPC:CHL1=80:20",
+                                        "--align", "vector", "--align-vector", "PROA:23, PROA:250", "--rotate-x", "5",
+                                        "--translate-z", "-1.5", "--flip", "--pore-water", "cylinder", "--pore-radius", "8",
+                                        "--box", "hexagonal", "--nhydration", "40", "--xy-projection", "upper",
+                                        "--optimized-dag-charges", "--lipid-areas", "CHL1=40", "--dry-run"])
+        self.assertEqual(code, 0, error)
+        membrane = create.call_args.kwargs["membrane"]
+        self.assertEqual(membrane["orientation"], {"method": "vector", "vector": ["PROA:23", "PROA:250"], "rotate_x_deg": 5.0,
+                                                   "translate_z_A": -1.5, "flip": True, "pore_water": "cylinder", "pore_radius_A": 8.0})
+        self.assertEqual([membrane[key] for key in ("box", "hydration_number", "protein_projection", "optimized_dag_charges", "lipid_areas")],
+                         ["hexagonal", 40, ["upper"], True, {"CHL1": 40.0}])
+        code, _, error = self.call(["build", "--protein", "protein.pdb", "--ligand", "bound.sdf", "--builder", "web", "--size", "counts",
+                                    "--orientation", "ppm", "--align", "principal_axis", "--dry-run"])
+        self.assertEqual(code, 2)
+        self.assertIn("--align", error)
+
     def test_web_only_flags_and_margin_are_refused_on_the_wrong_builder(self):
         for arguments, name in ((["--size", "counts"], "--size"), (["--hmr"], "--hmr"), (["--salt", "MgCl2"], "--salt=MgCl2"),
                                 (["--builder", "web", "--margin", "20"], "--margin")):

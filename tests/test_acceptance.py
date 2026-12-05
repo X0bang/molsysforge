@@ -29,7 +29,8 @@ class AcceptanceTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp(prefix="charmm-acceptance-test-")).resolve()
         (self.root / "lig").mkdir()
-        (self.root / "step3_size.str").write_text("SET NLIPTOP = 4\nSET NLIPBOT = 4\nSET ZCEN = -8.425\n")
+        (self.root / "step3_size.str").write_text(" SET BOXTYPE  = RECT\n SET XTLTYPE  = TETRAGONAL\nSET NLIPTOP = 4\nSET NLIPBOT = 4\n"
+                                                  "SET ZCEN = -8.425\n SET WBOXZ    = 22.5\n")
         self.write_coordinates()
         (self.root / "lig/lig.rtf").write_text("RESI LIG 0.000 ! param penalty= 1.4 ; charge penalty= 1.442\n")
         (self.root / "lig/lig.prm").write_text("BONDS\nCT CT 1 1 ! penalty= 1.4\nEND\n")
@@ -57,7 +58,8 @@ class AcceptanceTests(unittest.TestCase):
         (self.root / "step3_packing_head.pdb").write_text("\n".join(packing_lines) + "\nEND\n")
 
     def web_archive(self, *, forcefield="c36m", wyf=True, hmr=1, dt="0.004", ref_t="303.15 303.15 303.15",
-                    pcoupl="C-rescale", monte_carlo=False, engines=("gromacs",)):
+                    pcoupl="C-rescale", monte_carlo=False, engines=("gromacs",), ion_rows=(("POT", "CLA", 0.15),),
+                    neutral_index=1, fft=(120, 120, 128), grid=None, charmm_keywords="", cam=False):
         # Shapes copied from the first CLI web build's archive (2026-12-04).
         files = ["default"] + (["stream/lipid/toppar_all36_lipid_cationpi_wyf.str"] if wyf else [])
         (self.root / "input.config.dat").write_text(json.dumps({"systype": "bilayer", "input": list(engines),
@@ -68,7 +70,22 @@ class AcceptanceTests(unittest.TestCase):
             f"pcoupl                  = {pcoupl}\npcoupltype              = semiisotropic\ncompressibility         = 4.5e-5  4.5e-5\n")
         (self.root / "step4.3_ion.inp").write_text("* GENERATES ION CONFORMATION USING MONTE-CARLO SIMULATION\n*\n"
                                                    + ("calc i = 1\nlabel domc\n" if monte_carlo else "label continue\n"))
-        return {"builder": "web", "membrane": {"size": "counts", "upper": "POPC:CHL1=3:1", "lower": "POPC:CHL1=3:1"},
+        # step2.2_ions_count.str and checkfft.str as in the second CLI run's archive.
+        rows = "".join(f"if @IN1 .eq. {i} set pos = {cation}\nif @IN1 .eq. {i} set neg = {anion}\n"
+                       f"if @IN1 .eq. {i} set conc = {conc}\n" for i, (cation, anion, conc) in enumerate(ion_rows, 1))
+        (self.root / "step2.2_ions_count.str").write_text(
+            "* Number of each ion structure, as chosen by user;\n*\n\nset isusercation = 0\n" + rows
+            + f"\n\nset neutral_index = {neutral_index}\nset niontypes = {len(ion_rows)}\n")
+        (self.root / "checkfft.str").write_text("".join(f"set fft{axis} {value}\n" for axis, value in zip("xyz", fft)))
+        # An explicit grid replaces @fftx in the equilibration inputs (seen 2026-12-05).
+        ewald = ("       ewald pmew fftx %d ffty %d fftz %d  kappa .34 spline order 6\n" % tuple(grid) if grid else
+                 "       ewald pmew fftx @fftx ffty @ffty fftz @fftz  kappa .34 spline order 6\n")
+        for name in ("step6.1_equilibration.inp", "step6.2_equilibration.inp"):
+            (self.root / name).write_text("* EQUILIBRATION\n" + ewald + charmm_keywords + "dyna leap start\n")
+        (self.root / "gromacs/topol.top").write_text('#include "toppar/forcefield.itp"\n'
+                                                      + ('#include "toppar/CAM.itp"\n' if cam else ""))
+        return {"builder": "web", "membrane": {"size": "counts", "upper": "POPC:CHL1=3:1", "lower": "POPC:CHL1=3:1",
+                                               "water_padding_A": 22.5},
                 "ions": {"type": "KCl", "concentration_M": 0.15, "placement": "distance"},
                 "simulation": {"force_field": "c36m", "engines": ["gromacs"], "hmr": True, "wyf": True,
                                "temperature_K": 303.15, "ensemble": "npt", "charmm_minimization": True}}
@@ -92,6 +109,90 @@ class AcceptanceTests(unittest.TestCase):
         self.assertTrue(accepted["checks"]["web_settings"]["passed"])
         self.assertTrue(accepted["checks"]["web_settings"]["blocking"])
         self.assertNotIn("web_settings", assess_acceptance(self.root, membrane=self.membrane)["checks"])
+
+    def test_salt_rows_grid_and_charmm_keywords_are_read_from_the_archive(self):
+        leaflets = check_leaflets(self.root, self.membrane)["leaflets"]
+        # Posted with the neutralizing CaCl2 row first, as the website neutralizes with row 1.
+        good = dict(ion_rows=(("CAL", "CLA", 0.02), ("POT", "CLA", 0.15)), grid=(96, 96, 100),
+                    charmm_keywords="energy domdec gpu off\n", cam=True)
+        config = self.web_archive(**good)
+        config["ions"] = {"placement": "distance", "salts": [
+            {"cation": "POT", "anion": "CLA", "concentration_M": 0.15, "neutralizing": False},
+            {"cation": "CAL", "anion": "CLA", "concentration_M": 0.02, "neutralizing": True}]}
+        config["simulation"].update(pme_grid=[96, 96, 100], charmm_domdec=True, multisite_calcium=True)
+        result = check_web_settings(self.root, config, leaflets)
+        self.assertTrue(result["passed"], result["checks"])
+        self.assertEqual(result["checks"]["ion_rows"]["archive_neutralizing_row"], 1)
+        self.assertEqual(result["checks"]["charmm_domdec"]["files_with_keyword"],
+                         ["step6.1_equilibration.inp", "step6.2_equilibration.inp"])
+        self.assertTrue(result["checks"]["multisite_calcium"]["archive_cam_topology"])
+        for change in (dict(neutral_index=2), dict(ion_rows=(("POT", "CLA", 0.15), ("CAL", "CLA", 0.02))),
+                       dict(ion_rows=(("CAL", "CLA", 0.02),)), dict(grid=None), dict(grid=(120, 120, 128)),
+                       dict(ion_rows=(("CAL", "CLA", 0.05), ("POT", "CLA", 0.15))), dict(cam=False)):
+            with self.subTest(change=change):
+                self.web_archive(**{**good, **change})
+                self.assertFalse(check_web_settings(self.root, config, leaflets)["passed"])
+        # Keywords nobody asked for fail; requested ones the archive does not show are reported, not guessed.
+        plain = self.web_archive(charmm_keywords="image p21\n")
+        self.assertFalse(check_web_settings(self.root, plain, leaflets)["checks"]["charmm_p21"]["passed"])
+        self.web_archive()
+        plain["simulation"]["charmm_p21"] = True
+        result = check_web_settings(self.root, plain, leaflets)
+        self.assertEqual(result["checks"]["charmm_p21"]["status"], "not_verified")
+        self.assertTrue(result["passed"] and result["warnings"])
+
+    def test_penetration_contacts_are_review_items_and_amber_skips_cgenff(self):
+        config = self.web_archive()
+        (self.root / "step4_lipid_pentest.out").write_text(
+            "%lipid ring penetration\n%protein surface penetration\n- HETA 1 LIG C26 C24\n- MEMB 209 POPG C13 OC3\n")
+        result = assess_acceptance(self.root, membrane=self.membrane, web=config)
+        penetration = result["checks"]["lipid_penetration"]
+        self.assertEqual(penetration["contacts"], {"lipid_ring": [], "protein_surface": ["HETA 1 LIG C26 C24", "MEMB 209 POPG C13 OC3"]})
+        self.assertFalse(penetration["blocking"])
+        self.assertTrue(result["passed"] and result["review_required"])
+        config = self.web_archive(forcefield="amber", wyf=False)
+        amber = {"protein": "FF19SB", "lipid": "Lipid21", "water": "OPC", "ligand": "GAFF2", "ligand_charge": "gas",
+                 "ion_12_6_4": True}
+        config["simulation"].update(force_field="amber", wyf=False, amber=amber, engines=["amber", "gromacs"])
+        # input.config.dat and comm.base.dat as in the AMBER CLI run's archive (2026-12-05).
+        server = json.loads((self.root / "input.config.dat").read_text())
+        server.update(input=["gromacs", "amber"], forcefield={
+            "type": "amber", "files": ["leaprc.protein.ff19SB", "leaprc.lipid21", "leaprc.gaff2", "leaprc.water.opc",
+                                       ["frcmod.ions1lm_1264_tip4pew", "parm"]],
+            "custom": [["amber/ligand/lig/LIG.frcmod", "parm"]], "ltype": "Lipid21", "wtype": "OPC", "itype": "12-6-4"})
+        (self.root / "input.config.dat").write_text(json.dumps(server))
+        (self.root / "comm.base.dat").write_text("cd 'x/amber/ligand/lig'; antechamber -i LIG.pdb -fi pdb -o LIG.ac -fo ac "
+                                                 "-at gaff2 -c gas -nc 0 -s 2 -pf y\ncd 'x'; antechamber -i LIG.ac -fi ac\n")
+        result = assess_acceptance(self.root, membrane=self.membrane, web=config)
+        self.assertEqual(result["checks"]["cgenff"]["status"], "not_applicable")
+        web = result["checks"]["web_settings"]["checks"]
+        self.assertTrue(web["amber"]["passed"], web["amber"])
+        self.assertEqual(web["pme_grid"]["status"], "not_applicable")
+        for change in (dict(protein="FF14SB"), dict(water="TIP3P"), dict(ligand_charge="bcc"), dict(ion_12_6_4=False),
+                       dict(lipid="Lipid17"), dict(ligand="GAFF")):
+            with self.subTest(change=change):
+                config["simulation"]["amber"] = {**amber, **change}
+                self.assertFalse(check_web_settings(self.root, config, None)["checks"]["amber"]["passed"])
+
+    def test_box_and_water_thickness_come_from_step3_size(self):
+        config = self.web_archive()
+        leaflets = check_leaflets(self.root, config["membrane"])["leaflets"]
+        result = check_web_settings(self.root, config, leaflets)
+        self.assertTrue(result["checks"]["box"]["passed"] and result["checks"]["water_thickness"]["passed"])
+        for change in (dict(box="hexagonal"), dict(water_padding_A=20.0)):
+            with self.subTest(change=change):
+                changed = {**config, "membrane": {**config["membrane"], **change}}
+                self.assertFalse(check_web_settings(self.root, changed, leaflets)["passed"])
+        # Options whose archive form is unobserved are reported for review.
+        changed = {**config, "membrane": {**config["membrane"], "protein_projection": ["upper"],
+                                          "orientation": {"rotate_x_deg": 5}}}
+        changed["membrane"].pop("water_padding_A")
+        changed["membrane"]["hydration_number"] = 40
+        result = check_web_settings(self.root, changed, leaflets)
+        self.assertEqual([result["checks"][name]["status"] for name in ("orientation", "hydration_number", "protein_projection")],
+                         ["not_verified"] * 3)
+        self.assertNotIn("water_thickness", result["checks"])
+        self.assertTrue(result["passed"] and len(result["warnings"]) == 3)
 
     def test_unobserved_ensembles_are_reported_for_review_not_guessed(self):
         config = self.web_archive()

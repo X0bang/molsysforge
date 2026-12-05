@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **Website Membrane Builder: all step-2, step-3, step-4 and step-6 options.** See [Website Membrane Builder](docs/WEB-BUILDER.md).
+  - Step 2 (`membrane.orientation`): alignment by the first principal axis or by a vector between two residues (`--align`, `--align-vector`), the PPM chain subset (`--ppm-chains`), rotation about X/Y, translation along Z and flipping (`--rotate-x`, `--rotate-y`, `--translate-z`, `--flip`), and pore water by protein geometry or a cylinder radius (`--pore-water`, `--pore-radius`).
+  - Step 3: hexagonal boxes (`membrane.box`, `--box`; engines limited to GROMACS and NAMD), water by hydration number (`membrane.hydration_number`, `--nhydration`), protein projection onto the membrane plane (`--xy-projection`), per-lipid areas (`--lipid-areas`) and optimized DAG/TAG charges. Box type and water thickness are checked against `step3_size.str`; the other step-2/3 options are reported as `not_verified` until their archive form has been observed.
+  - Step 4: several salts and any ion from the website's ion list (`ions.salts`, `--salts KCl=0.15,CAL:CLA=0.002`) with a chosen neutralizing salt; the insertion method (`membrane.method`, `--lipid-method`), refused before step 4 is posted where the website disables it; turning the lipid penetration check off (`membrane.check_penetration`, `--no-penetration-check`). The live page's ion list is compared with the recorded one before step 4.
+  - Step 6: the AMBER force fields (`force_field: amber` with `simulation.amber`: protein, lipid, water, ligand and ligand charge choices, 12-6-4 ions; `--force-field amber`, `--amber-*`), with the website's engine limits; multi-site Ca²⁺ (`multisite_calcium`), P21 (`charmm_p21`), DOMDEC (`charmm_domdec`) and an explicit PME grid (`pme_grid`, `--pme-grid`).
+  - Final validation confirms each of these from the archive: every salt row, its concentration and the neutralizing row (`step2.2_ions_count.str`), the PME grid (CHARMM equilibration inputs), DOMDEC/P21 keywords, multi-site Ca²⁺ (`CAM.itp`; calcium is named CAM), and the AMBER choices (`input.config.dat`, antechamber command in `comm.base.dat`). With AMBER the lipids, water and ions are counted in the CHARMM assembly, cross-checked against the AMBER-converted files, and the CGenFF penalty review is marked not applicable. The website's lipid penetration findings (`step4_lipid_pentest.out`) become a non-blocking review item. P21 and insertion, whose archive form has not been observed, are reported as `not_verified` for review.
+  - Live runs on 2026-12-05 (CHARMM extras; AMBER) found and fixed: the website neutralizes with the first salt row whatever the page marks, so the neutralizing salt is posted first; with AMBER force fields step 6 lists only `amber/*.mdin` files, so `amber` is a required engine and confirms step 6. P21 made CHARMM fail at step 6 on the test system.
+
+### Changed
+
+- When the website reports a failed Membrane Builder step, the error names the step and quotes CHARMM's error lines (also kept in the task record) instead of the generic "preparation failed".
+
 ## 0.10.0
 
 ### Added

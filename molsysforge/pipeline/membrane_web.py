@@ -28,13 +28,13 @@ def _form(html):
     return forms[0] if len(forms) == 1 else None
 
 
-def _fields(stage, form, config):
+def _fields(stage, form, config, html=""):
     if stage == "orientation":
-        return steps.orientation_fields(form, config["preparation"]["orientation"])
+        return steps.orientation_fields(form, config["preparation"]["orientation"], config["membrane"].get("orientation"))
     if stage == "size":
         return steps.size_fields(form, config["membrane"])
     if stage == "components":
-        return steps.component_fields(form, config["ions"])
+        return steps.component_fields(form, config["ions"], config["membrane"], steps.page_ion_catalog(html))
     if stage == "water_ions":
         return steps.water_ion_fields(form)
     if stage == "assemble":
@@ -91,7 +91,8 @@ class MembraneRun:
                     return self.manifest
                 continue
             page_path = Path(self.record["page"])
-            form = _form(page_path.read_text(encoding="utf-8"))
+            page_html = page_path.read_text(encoding="utf-8")
+            form = _form(page_html)
             stage = steps.stage_of(form)
             if stage is None:
                 self._report("membrane_unrecognized")
@@ -102,7 +103,7 @@ class MembraneRun:
                 raise ToolError(f"Membrane Builder {stage} is not supported by the web builder yet.",
                                 key="membrane.stage_unsupported", params={"stage": stage},
                                 category="remote_contract", next_step=_resume_command(self.directory))
-            fields = _fields(stage, form, self.manifest["config"])
+            fields = _fields(stage, form, self.manifest["config"], page_html)
             if stage == "size" and self.manifest["config"]["membrane"].get("size") == "length":
                 fields.update(self._calculate_size(form, fields))
             response, intent = self._paths(stage)
@@ -133,12 +134,19 @@ class MembraneRun:
                 # values would fail the same way: stop with the server's reason.
                 self._set(submitted=None)
                 self._report("membrane_failed", stage)
-                error = snapshot_error(response, "web.preparation_failed")
-                error.category = "remote_failure"
-                raise error
+                raise self._failure(response, stage)
             if self._evidence(stage, html) == "done":
                 self._complete(stage, response)
             # Otherwise the recovery page of this step decides.
+
+    def _failure(self, snapshot, stage):
+        """The website ran ``stage`` and reported its failure: name the step and CHARMM's own error."""
+        errors = steps.charmm_errors(Path(snapshot).read_text(encoding="utf-8"))
+        self._set(failure={"stage": stage, "charmm_errors": errors})
+        error = snapshot_error(snapshot, "membrane.step_failed", stage=stage,
+                               charmm="; ".join(errors) or "-")
+        error.category = "remote_failure"
+        return error
 
     def _calculate_size(self, form, fields):
         """Box-length mode: ask the page's size calculator for lipid counts, as the browser must.
@@ -187,7 +195,8 @@ class MembraneRun:
         # The last page offers no next step, so the parser cannot call it ready.
         if page["state"] != "ready" and not (last and page["state"] == "unknown" and page["step_name"] == "input"):
             return "unknown"
-        if not steps.stage_ran(page["artifacts"], self.manifest["source_job_id"], stage):
+        amber = self.manifest["config"].get("simulation", {}).get("force_field") == "amber"
+        if not steps.stage_ran(page["artifacts"], self.manifest["source_job_id"], stage, amber=amber):
             return "not_run" if page["state"] == "ready" else "unknown"
         return "done" if steps.stage_of(_form(html)) == steps.next_stage(stage) else "mismatch"
 
@@ -201,6 +210,10 @@ class MembraneRun:
         return page
 
     def _complete(self, stage, page_path):
+        if stage == "components":
+            # The website's lipid penetration check, listed after the lipid build;
+            # final validation reports it for review.
+            self.record["penetration"] = steps.penetration_report(Path(page_path).read_text(encoding="utf-8"))
         self.record["completed"].append(stage)
         self._set(page=str(page_path), submitted=None)
 
@@ -223,9 +236,7 @@ class MembraneRun:
                     raise ToolError(key="build.preparation_wrong_job", next_step=shlex.join(["ls", "-l", str(snapshot)]))
                 if page["state"] == "error":
                     self._report("membrane_failed", stage)
-                    error = snapshot_error(snapshot, "web.preparation_failed")
-                    error.category = "remote_failure"
-                    raise error
+                    raise self._failure(snapshot, stage)
                 evidence = self._evidence(stage, response.text, response.url)
                 if evidence == "auto_submit":
                     self._report("membrane_unrecognized", stage)

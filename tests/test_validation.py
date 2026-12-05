@@ -10,7 +10,7 @@ from unittest.mock import patch
 from molsysforge.store.auth import ToolError
 from molsysforge.chem.validation import (extract_for_validation, inspect_coordinates, inspect_topology,
                                        run_grompp_check, validate_charmm_source, validate_system,
-                                       compare_bound_pose, find_ion_settings, inspect_environment)
+                                       compare_bound_pose, find_ion_settings, inspect_environment, amber_conversion_check)
 
 
 class ValidationTests(unittest.TestCase):
@@ -254,6 +254,42 @@ class ValidationTests(unittest.TestCase):
         with patch("molsysforge.chem.validation.inspect_coordinates", return_value={"residue_counts": counts}):
             self.assertFalse(inspect_environment("unused.pdb", expected_lipids=["POPC"], ion_type="MgCl2",
                                                  concentration_M=0.1)["checks"]["ion_species"]["passed"])
+
+    def test_several_salts_are_checked_row_by_row_from_the_website_ion_file(self):
+        salts = [{"cation": "POT", "anion": "CLA", "concentration_M": 0.15, "neutralizing": True},
+                 {"cation": "ZN2", "anion": "SO4", "concentration_M": 0.01, "neutralizing": False}]
+        (self.root / "step2.2_ions_count.str").write_text(
+            "if @IN1 .eq. 1 set pos = POT\nif @IN1 .eq. 1 set neg = CLA\nif @IN1 .eq. 1 set conc = 0.15\n"
+            "if @IN1 .eq. 2 set pos = ZN2\nif @IN1 .eq. 2 set neg = SO4\nif @IN1 .eq. 2 set conc = 0.01\n"
+            "set neutral_index = 1\nset niontypes = 2\n")
+        counts = {"POPC": 200, "TIP3": 55500, "POT": 160, "CLA": 150, "ZN2": 10, "SO4": 10}
+        with patch("molsysforge.chem.validation.inspect_coordinates", return_value={"residue_counts": counts}):
+            result = inspect_environment("unused.pdb", expected_lipids=["POPC"], salts=salts, system_dir=self.root)
+        self.assertTrue(result["passed"], result)
+        self.assertEqual(result["checks"]["concentration_direct_evidence"]["status"], "matched")
+        with patch("molsysforge.chem.validation.inspect_coordinates", return_value={"residue_counts": {**counts, "SOD": 2}}):
+            result = inspect_environment("unused.pdb", expected_lipids=["POPC"], salts=salts, system_dir=self.root)
+        self.assertEqual(result["checks"]["ion_species"]["unexpected_ions"], {"SOD": 2})
+        # The multi-site Ca2+ model names calcium CAM.
+        calcium = [salts[0], {"cation": "CAL", "anion": "CLA", "concentration_M": 0.0, "neutralizing": False}]
+        with patch("molsysforge.chem.validation.inspect_coordinates", return_value={"residue_counts": {**counts, "CAM": 5, "ZN2": 0, "SO4": 0}}):
+            result = inspect_environment("unused.pdb", expected_lipids=["POPC"], salts=calcium)
+        self.assertEqual(result["checks"]["ion_species"]["counts"]["CAL"], 5)
+        with patch("molsysforge.chem.validation.inspect_coordinates", return_value={"residue_counts": {**counts, "ZN2": 0}}):
+            result = inspect_environment("unused.pdb", expected_lipids=["POPC"], salts=salts, system_dir=self.root)
+        self.assertEqual(result["checks"]["ion_species"]["missing"], ["ZN2"])
+        with patch("molsysforge.chem.validation.inspect_coordinates", return_value={"residue_counts": counts}):
+            result = inspect_environment("unused.pdb", expected_lipids=["POPC"], salts=[{**salts[0], "concentration_M": 0.1}, salts[1]],
+                                         system_dir=self.root)
+        self.assertEqual(result["checks"]["concentration_direct_evidence"]["status"], "mismatch")
+
+    def test_amber_conversion_keeps_water_and_ion_counts(self):
+        # CHARMM assembly versus the AMBER-converted GROMACS files of the AMBER CLI run (2026-12-05).
+        charmm = {"POPE": 266, "POPG": 114, "TIP3": 28807, "POT": 190, "CLA": 77, "LIG": 1}
+        converted = {"PE": 266, "PGR": 114, "PA": 380, "OL": 380, "OPC": 28807, "K+": 190, "Cl-": 77, "LIG": 1}
+        self.assertTrue(amber_conversion_check(charmm, converted)["passed"])
+        self.assertFalse(amber_conversion_check(charmm, {**converted, "Cl-": 76})["passed"])
+        self.assertFalse(amber_conversion_check(charmm, {**converted, "OPC": 28000})["passed"])
 
     def test_concentration_estimate_does_not_replace_direct_evidence(self):
         with patch("molsysforge.chem.validation.inspect_coordinates", return_value={"residue_counts": {

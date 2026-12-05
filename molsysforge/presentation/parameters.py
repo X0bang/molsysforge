@@ -33,21 +33,75 @@ def _web(membrane, ions, simulation):
     ensemble = simulation.get('ensemble')
     if ensemble == 'npgt':
         ensemble = t('settings.npgt', tension=_number(simulation.get('surface_tension')))
+    orientation = membrane.get('orientation') or {}
+    if orientation:
+        parts = []
+        if orientation.get('method'):
+            parts.append(t('settings.align.' + orientation['method']) +
+                         (' ' + ' → '.join(orientation.get('vector') or []) if orientation.get('method') == 'vector' else ''))
+        if orientation.get('ppm_chains'):
+            parts.append(t('settings.ppm_chains', chains=', '.join(orientation['ppm_chains'])))
+        for key in ('rotate_x_deg', 'rotate_y_deg', 'translate_z_A'):
+            if orientation.get(key) is not None:
+                parts.append(t('settings.' + key, value=_exact(orientation[key])))
+        if orientation.get('flip'):
+            parts.append(t('settings.flip'))
+        if orientation.get('pore_water'):
+            parts.append(t('settings.pore_water.' + orientation['pore_water'], radius=_exact(orientation.get('pore_radius_A'))))
+        lines.append(t('report.web_orientation', parts=t('settings.separator').join(parts)))
+    extras = []
+    if membrane.get('box') == 'hexagonal':
+        extras.append(t('settings.box_hexagonal'))
+    if membrane.get('hydration_number'):
+        extras.append(t('settings.hydration', number=membrane['hydration_number']))
+    if membrane.get('protein_projection'):
+        extras.append(t('settings.projection', sides=', '.join(membrane['protein_projection'])))
+    if membrane.get('lipid_areas'):
+        extras.append(t('settings.lipid_areas', areas=', '.join(f'{name} {_exact(value)} Å²' for name, value in membrane['lipid_areas'].items())))
+    for key in ('optimized_dag_charges', 'optimized_tag_charges'):
+        if membrane.get(key):
+            extras.append(t('settings.' + key))
+    if extras:
+        lines.append(t('report.web_size_extras', parts=t('settings.separator').join(extras)))
+    if membrane.get('method') == 'insertion' or membrane.get('check_penetration') is False:
+        lines.append(t('report.web_membrane_build', method=t('settings.lipid_method.' + membrane['method'])
+                       if membrane.get('method') in ('replacement', 'insertion') else t('settings.not_recorded'),
+                       penetration=_flag(membrane.get('check_penetration'))))
     lines.append(t('report.web_simulation', force_field=t('settings.force_field.' + simulation['force_field'])
-                   if simulation.get('force_field') in ('c36m', 'c36') else t('settings.not_recorded'),
+                   if simulation.get('force_field') in ('c36m', 'c36', 'amber') else t('settings.not_recorded'),
                    engines=', '.join(simulation.get('engines') or []) or t('settings.not_recorded'),
                    temperature=_exact(simulation.get('temperature_K')),
                    ensemble=(ensemble or t('settings.not_recorded')).upper() if ensemble in ('nvt', 'npt', 'npat') else ensemble or t('settings.not_recorded'),
                    hmr=_flag(simulation.get('hmr')), wyf=_flag(simulation.get('wyf'))))
+    amber = simulation.get('amber')
+    if isinstance(amber, dict):
+        lines.append(t('report.web_amber', **{key: amber.get(key) or t('settings.not_recorded')
+                                              for key in ('protein', 'lipid', 'water', 'ligand', 'ligand_charge')},
+                       ion=_flag(amber.get('ion_12_6_4'))))
+    grid = simulation.get('pme_grid')
+    if any(simulation.get(key) is True for key in ('multisite_calcium', 'charmm_p21', 'charmm_domdec')) or grid not in ('auto', None):
+        lines.append(t('report.web_extras', calcium=_flag(simulation.get('multisite_calcium')), p21=_flag(simulation.get('charmm_p21')),
+                       domdec=_flag(simulation.get('charmm_domdec')),
+                       grid=t('settings.pme_auto') if grid == 'auto' else ' × '.join(map(str, grid)) if grid else t('settings.not_recorded')))
     return lines
+
+
+def _salt_rows(rows):
+    return ', '.join(f"{row['salt']} {_number(row['concentration_M'])} M" + (t('settings.neutralizing') if row['neutralizing'] else '')
+                     for row in rows)
 
 
 def _model(settings):
     membrane, ions = settings.get('membrane', {}), settings.get('ions', {})
     orientation = settings.get('orientation')
-    lines = [t('report.leaflets', upper=_mixture(membrane.get('upper')), lower=_mixture(membrane.get('lower'))),
-             t('report.salt', salt=ions.get('type') or t('settings.not_recorded'), concentration=_number(ions.get('concentration_M')),
-               orientation=t('settings.orientation.' + orientation) if orientation in ('ppm', 'prepared') else t('settings.not_recorded'))]
+    orientation_text = t('settings.orientation.' + orientation) if orientation in ('ppm', 'prepared') else t('settings.not_recorded')
+    salts = ions.get('salts') if settings.get('builder') == 'web' else None
+    if salts and (len(salts) > 1 or not ions.get('type')):
+        salt_line = t('report.web_salts', salts=_salt_rows(salts), orientation=orientation_text)
+    else:
+        salt_line = t('report.salt', salt=ions.get('type') or t('settings.not_recorded'), concentration=_number(ions.get('concentration_M')),
+                      orientation=orientation_text)
+    lines = [t('report.leaflets', upper=_mixture(membrane.get('upper')), lower=_mixture(membrane.get('lower'))), salt_line]
     if settings.get('builder') == 'web':
         return lines + _web(membrane, ions, settings.get('simulation', {}))
     return lines + [t('report.padding', margin=_number(membrane.get('margin_A')), water=_number(membrane.get('water_padding_A')))]
