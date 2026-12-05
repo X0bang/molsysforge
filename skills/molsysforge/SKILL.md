@@ -9,7 +9,7 @@ description: Build membrane protein–ligand systems through CHARMM-GUI with the
 
 - Never log in for the user. On `No API token found` or `category: authentication`, ask the user to run `molsysforge login`.
 - Never start a new build to retry. Continue with `molsysforge jobs resume NAME`; settle an unknown submission with `molsysforge jobs reconcile NAME`.
-- `jobs clean`, `jobs forget`, `jobs restore` only plan; pass `--yes` only with the user's approval.
+- `jobs forget` only plans; pass `--yes` only with the user's approval.
 
 ## Calling
 

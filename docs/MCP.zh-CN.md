@@ -43,7 +43,7 @@ skill 是可选的。Claude Code 用户把它复制到 skills 目录即可：`cp
 
 工具参数就是命令本身的选项，`-` 写成 `_`（如 `salt_concentration`、`dry_run`）；`engines` 这类列表可以写成 JSON 数组。参数定义由命令行定义自动生成，名称、可选值和校验都与命令行一致。工具返回命令在 `--json` 下输出的 JSON。失败时返回 `isError: true` 和 `{"error": {...}, "exit_code": N}`，错误中带有 `message_key`、`category` 和 `next_step`。
 
-不作为工具提供的：登录、退出和账号管理（由用户自己登录）；`jobs clean`、`forget`、`restore`（会移动或归档任务目录）；`reconcile` 的 `--confirm-not-submitted`（只能由人确认）；以及网页表单开发用的命令。
+不作为工具提供的：登录、退出和账号管理（由用户自己登录）；`jobs forget` 和 `relink`（会修改本地任务索引）；以及 `reconcile` 的 `--confirm-not-submitted`（只能由人确认）。
 
 ## 命令行的 JSON 错误
 

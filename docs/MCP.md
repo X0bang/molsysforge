@@ -43,7 +43,7 @@ The skill is optional. For Claude Code, copy it into your skills folder: `cp -r 
 
 Tool arguments are the command's own options, with `-` written as `_` (`salt_concentration`, `dry_run`); a list such as `engines` may be a JSON array. The schemas are generated from the command-line definitions, so the same names, choices and validation apply. A tool returns the JSON that the command prints with `--json`. A failure returns `isError: true` with `{"error": {...}, "exit_code": N}`; the error carries `message_key`, `category` and `next_step`.
 
-Not offered as tools: login, logout and account management (the user signs in); `jobs clean`, `forget` and `restore` (they move or archive task directories); `reconcile`'s `--confirm-not-submitted`, which only a person can assert; and the website development commands.
+Not offered as tools: login, logout and account management (the user signs in); `jobs forget` and `relink` (they change the local task index); and `reconcile`'s `--confirm-not-submitted`, which only a person can assert.
 
 ## JSON errors on the command line
 

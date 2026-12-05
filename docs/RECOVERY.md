@@ -2,43 +2,19 @@
 
 **English** | [中文](RECOVERY.zh-CN.md)
 
-## Archiving local indexes you no longer need
+## Removing tasks
 
 ```bash
-molsysforge jobs forget receptor-a             # show the plan only; write nothing
-molsysforge jobs forget receptor-a --yes       # archive the index after confirmation
-molsysforge jobs relink receptor-a /path/to/receptor-a  # restore registration
+molsysforge jobs forget receptor-a          # show the plan only
+molsysforge jobs forget receptor-a --yes    # remove it from the local index
+rm -rf receptor-a                           # then delete the task's files yourself, if you want to
 ```
 
-`forget` only moves the name, history and latest records of one task to `forgotten/<operation-id>/` in each index directory, keeping original bytes, checksums and an operation record. It does not delete task directories, models, inputs, logs, submission intents, sessions or website jobs, and does not free the disk space used by models. The default and `--dry-run` are both read-only; only `--yes` acts. A running process, an unfinished modeling task, or an unknown or unreadable submission intent blocks the operation.
+`forget` removes only the task's local index records (its name, history and latest-run entries). It never deletes task files, cancels website jobs or frees disk space. A running task, an unfinished remote job, or a submission whose outcome is unknown or unreadable blocks it. If the task directory no longer exists, `jobs forget NAME` removes the index records by name. `jobs status` and `jobs report` still work with the directory path after the name has been forgotten.
 
-`jobs relink` can verify the original task identity from an unchanged index backup and restore the name registration; it also supports the new path after the whole task is moved. Nothing is overwritten if the name is taken by another task, the backup has been modified or the task identity does not match. Reports of the original task can still be viewed through an explicit path. The retained index backups are not structure copies and contain no session files.
+After moving a whole task directory, `jobs relink NAME /new/path` points the name at the new location once the task's identity has been checked.
 
-Old unnamed tasks can have their index archived with `jobs forget /path/to/task --yes` and be added again with `jobs remember /path/to/task`; `remember` only restores the local index and does not call the modeling workflow. For named tasks, it restores registration under the same backup/identity rules and does not bypass name conflicts.
-
-When the original location no longer exists and the directory cannot be found by identity, `jobs forget NAME --missing` explicitly shows an index-only archive plan; add `--yes` after confirming. For an old unnamed task, pass the original absolute path. This option cannot prove that a background process or website job has stopped. It only archives a registered index with a unique identity; it does not create the missing directory, cancel jobs or delete models. It is refused if the original location still exists, the index is corrupted, or the path corresponds to several historical task identities. If the retained task is found later, `jobs relink/remember` can still restore it.
-
-## Reversible tidying of whole tasks
-
-```bash
-molsysforge jobs clean receptor-a                 # preview only; write nothing
-molsysforge jobs clean receptor-a --yes           # move to a recoverable quarantine directory
-molsysforge jobs restore OPERATION_ID                  # preview the restore only
-molsysforge jobs restore OPERATION_ID --yes            # restore the original directory and re-register the index
-molsysforge jobs restore OPERATION_ID --to ./restored-a --no-register --yes
-```
-
-By default `clean` uses `.charmm-gui-trash/<operation-id>/task/` next to the original task; `--trash-dir PARENT` selects a quarantine parent directory on the same file system. The archive, extracted model, inputs, reports, logs and internal evidence move as one directory; files are not copied and acceptance records are not rewritten. Task name/history indexes keep original-byte backups under the rules of `forget`. The global `index/clean-history/<operation-id>.json` and `restore.json` in the quarantine container keep location and identity records; the path of that `restore.json` can also be passed to `restore`.
-
-Both commands only preview by default; only `--yes` moves anything, and `--dry-run` explicitly stays read-only. Quarantine is reversible tidying: it **does not free disk space** and has no permanent-delete option. It does not touch login sessions, cancel website jobs, or upload or resubmit models. Do not hand-edit recovery records; when moving or backing up the quarantine area, keep the records and the complete task directory.
-
-Only single-directory tasks with a consistent UUID and relocatable path records are supported. Old layouts without an identity/path anchor can still use `jobs forget`, but ownership cannot be guessed to move them as a whole. Moving requires a same-file-system native "do not overwrite the target" operation; where it is unsupported, the command stops and does not fall back to copy-then-delete. Even an empty target directory is not overwritten. System/working directories, symbolic links, special files, nested mount points, active workers, unknown submissions, unfinished remote jobs and their active dependencies all block quarantine.
-
-Individual members of a completed batch can be tidied. Members of a running batch/sweep cannot be moved, and an entire batch container is not a target of this command either. The batch keeps members' original paths and identities and finds the actual data through quarantine records; completed members are not rebuilt because their original location is empty. Bound preprocessing references are also located by source UUID and directory identity, and the original evidence continues to be verified.
-
-Restore uses the original path by default and stops if the path exists or the original name belongs to another task. `--to NEW_DIR --no-register` restores only the files without overwriting another task's name; `jobs status/report` can then be run with an explicit path. A locally unregistered named preparation plan can also be re-registered under its existing identity with `jobs remember PATH`; a corrupted matching index backup is not bypassed this way.
-
-An interruption can occur after the directory has moved but before the index is updated. First run the `jobs restore OPERATION_ID --dry-run` from the output; the program checks the location using the real directory's UUID, device and inode. After confirming, restore the original task without rebuilding. The pre-move intent and task files are also kept if the process is force-killed. If the recovery record is corrupted or the task identity does not match, stop and keep the data; do not edit records or replace models to bypass verification.
+Up to 0.11, `jobs clean` and `jobs restore` moved tasks into a `.charmm-gui-trash` quarantine, and `jobs remember` restored forgotten names from index backups; they were removed in 0.12. A task already in a quarantine directory can be moved back by hand.
 
 ## Modeling and recovery commands
 

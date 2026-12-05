@@ -79,7 +79,7 @@ molsysforge update --prefix /path/to/user-software/molsysforge \
 
 Both path options must be given together; existing commands that cannot be recognized are not overwritten. The update downloads the GitHub source package and installs dependencies with the original pip configuration, so it needs network access, venv/ensurepip and enough disk space. An update lock prevents concurrent updates of the same installation root. A failure in verification, dependency installation or the health check does not switch the entry point; after an interruption, run the update again. Temporary downloads stay in `updates/` under the installation root, and old versions/failed installations stay in `releases/`. Login sessions, tasks and models are not read or rewritten, and no modeling task is resubmitted automatically.
 
-For old versions without `update`, get the new source/source package first and run `bash install.sh` once. New source/source packages can also still be installed with that command directly. Old versions can be run directly through their `venv/bin/molsysforge`. The installer does not automatically delete or uninstall old installed versions. `jobs clean` only recoverably quarantines tasks; it does not clean installation directories or free disk space.
+For old versions without `update`, get the new source/source package first and run `bash install.sh` once. New source/source packages can also still be installed with that command directly. Old versions can be run directly through their `venv/bin/molsysforge`. The installer does not automatically delete or uninstall old installed versions.
 
 ## Upgrading from charmm-gui-cli
 

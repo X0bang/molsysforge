@@ -6,8 +6,8 @@ the command line: sealed inputs, the per-account task limit, background
 workers, and never resending a modeling request whose outcome is unknown.
 Tool arguments are generated from the commands' argparse options.
 
-Not exposed: login and account management (the user signs in), commands that
-move or archive task directories, and the website development commands.
+Not exposed: login and account management (the user signs in) and the
+commands that change the local task index (jobs forget, jobs relink).
 
 Standard library only: newline-delimited JSON-RPC 2.0 on stdin/stdout.
 Everything else the process writes, including child processes, goes to stderr.

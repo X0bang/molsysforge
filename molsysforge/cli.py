@@ -115,25 +115,9 @@ def parser():
     job_commands.add_parser("list", help=t('help.text.25'))
     job_forget = job_commands.add_parser("forget", help=t("cleanup.forget_help"))
     job_forget.add_argument("target", help=t('help.text.27'))
-    job_forget.add_argument("--missing", action="store_true", help=t("cleanup.missing_help"))
     confirmation = job_forget.add_mutually_exclusive_group()
     confirmation.add_argument("--yes", action="store_true", help=t("cleanup.yes_help"))
     confirmation.add_argument("--dry-run", action="store_true", help=t("cleanup.dry_run_help"))
-    job_remember = job_commands.add_parser("remember", help=t("cleanup.remember_help"))
-    job_remember.add_argument("path", type=Path, help=t("help.relink_path"))
-    job_clean = job_commands.add_parser('clean', help=t('quarantine.clean_help'))
-    job_clean.add_argument('target', help=t('help.text.27'))
-    job_clean.add_argument('--trash-dir', type=Path, help=t('quarantine.trash_help'))
-    confirm_clean = job_clean.add_mutually_exclusive_group()
-    confirm_clean.add_argument('--yes', action='store_true', help=t('quarantine.yes_help'))
-    confirm_clean.add_argument('--dry-run', action='store_true', help=t('cleanup.dry_run_help'))
-    job_restore = job_commands.add_parser('restore', help=t('quarantine.restore_help'))
-    job_restore.add_argument('operation', help=t('quarantine.operation_help'))
-    job_restore.add_argument('--to', type=Path, help=t('quarantine.to_help'))
-    job_restore.add_argument('--no-register', action='store_true', help=t('quarantine.no_register_help'))
-    confirm_restore = job_restore.add_mutually_exclusive_group()
-    confirm_restore.add_argument('--yes', action='store_true', help=t('quarantine.yes_help'))
-    confirm_restore.add_argument('--dry-run', action='store_true', help=t('cleanup.dry_run_help'))
     job_relink = job_commands.add_parser("relink", help=t("help.relink"))
     job_relink.add_argument("target", help=t("help.relink_name"))
     job_relink.add_argument("path", type=Path, help=t("help.relink_path"))
@@ -457,17 +441,9 @@ def main(argv=None):
             print(t('check_task.interrupted'), file=sys.stderr)
             print(t('cli.next', action=shlex.join(['ls', '-la', directory]) if directory else 'molsysforge check --help'), file=sys.stderr)
             return 130
-        if args.command == 'jobs' and getattr(args, 'jobs_command', None) in ('clean', 'restore'):
-            import shlex
-            operation = getattr(interrupted, 'cleanup_operation', None) or getattr(args, 'operation', None)
-            action = shlex.join(['molsysforge', 'jobs', 'restore', str(operation), '--dry-run']) if operation else 'molsysforge jobs restore -h'
-            print(t('quarantine.interrupted'), file=sys.stderr)
-            print(t('cli.next', action=action), file=sys.stderr)
-            return 130
         if args.command == 'jobs' and getattr(args, 'jobs_command', None) == 'forget':
             import shlex
-            print(t('cleanup.interrupted', command=shlex.join(['molsysforge','jobs','forget',args.target,
-                  *(['--missing'] if getattr(args,'missing',False) else []),'--dry-run'])), file=sys.stderr)
+            print(t('cleanup.interrupted', command=shlex.join(['molsysforge', 'jobs', 'forget', args.target, '--dry-run'])), file=sys.stderr)
             return 130
         print(t("update.interrupted") if args.command == "update" else t("cli.interrupted") + recovery_guidance("interrupted"), file=sys.stderr)
         return 130
