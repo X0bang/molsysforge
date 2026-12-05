@@ -29,7 +29,8 @@ class AcceptanceTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp(prefix="charmm-acceptance-test-")).resolve()
         (self.root / "lig").mkdir()
-        (self.root / "step3_size.str").write_text("SET NLIPTOP = 4\nSET NLIPBOT = 4\nSET ZCEN = -8.425\n")
+        (self.root / "step3_size.str").write_text(" SET BOXTYPE  = RECT\n SET XTLTYPE  = TETRAGONAL\nSET NLIPTOP = 4\nSET NLIPBOT = 4\n"
+                                                  "SET ZCEN = -8.425\n SET WBOXZ    = 22.5\n")
         self.write_coordinates()
         (self.root / "lig/lig.rtf").write_text("RESI LIG 0.000 ! param penalty= 1.4 ; charge penalty= 1.442\n")
         (self.root / "lig/lig.prm").write_text("BONDS\nCT CT 1 1 ! penalty= 1.4\nEND\n")
@@ -83,7 +84,8 @@ class AcceptanceTests(unittest.TestCase):
             (self.root / name).write_text("* EQUILIBRATION\n" + ewald + charmm_keywords + "dyna leap start\n")
         (self.root / "gromacs/topol.top").write_text('#include "toppar/forcefield.itp"\n'
                                                       + ('#include "toppar/CAM.itp"\n' if cam else ""))
-        return {"builder": "web", "membrane": {"size": "counts", "upper": "POPC:CHL1=3:1", "lower": "POPC:CHL1=3:1"},
+        return {"builder": "web", "membrane": {"size": "counts", "upper": "POPC:CHL1=3:1", "lower": "POPC:CHL1=3:1",
+                                               "water_padding_A": 22.5},
                 "ions": {"type": "KCl", "concentration_M": 0.15, "placement": "distance"},
                 "simulation": {"force_field": "c36m", "engines": ["gromacs"], "hmr": True, "wyf": True,
                                "temperature_K": 303.15, "ensemble": "npt", "charmm_minimization": True}}
@@ -171,6 +173,26 @@ class AcceptanceTests(unittest.TestCase):
             with self.subTest(change=change):
                 config["simulation"]["amber"] = {**amber, **change}
                 self.assertFalse(check_web_settings(self.root, config, None)["checks"]["amber"]["passed"])
+
+    def test_box_and_water_thickness_come_from_step3_size(self):
+        config = self.web_archive()
+        leaflets = check_leaflets(self.root, config["membrane"])["leaflets"]
+        result = check_web_settings(self.root, config, leaflets)
+        self.assertTrue(result["checks"]["box"]["passed"] and result["checks"]["water_thickness"]["passed"])
+        for change in (dict(box="hexagonal"), dict(water_padding_A=20.0)):
+            with self.subTest(change=change):
+                changed = {**config, "membrane": {**config["membrane"], **change}}
+                self.assertFalse(check_web_settings(self.root, changed, leaflets)["passed"])
+        # Options whose archive form is unobserved are reported for review.
+        changed = {**config, "membrane": {**config["membrane"], "protein_projection": ["upper"],
+                                          "orientation": {"rotate_x_deg": 5}}}
+        changed["membrane"].pop("water_padding_A")
+        changed["membrane"]["hydration_number"] = 40
+        result = check_web_settings(self.root, changed, leaflets)
+        self.assertEqual([result["checks"][name]["status"] for name in ("orientation", "hydration_number", "protein_projection")],
+                         ["not_verified"] * 3)
+        self.assertNotIn("water_thickness", result["checks"])
+        self.assertTrue(result["passed"] and len(result["warnings"]) == 3)
 
     def test_unobserved_ensembles_are_reported_for_review_not_guessed(self):
         config = self.web_archive()

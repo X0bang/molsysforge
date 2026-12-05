@@ -119,6 +119,26 @@ class BuildCommandTests(unittest.TestCase):
                 self.assertEqual(code, 2)
                 self.assertIn(arguments[0], error)
 
+    def test_step_two_and_three_flags_map_to_config_keys(self):
+        with patch("molsysforge.pipeline.managed.create_managed_build", return_value=self.run) as create, \
+                patch("molsysforge.pipeline.full_build.advance"):
+            code, _, error = self.call(["build", "--protein", "protein.pdb", "--ligand", "bound.sdf", "--builder", "web",
+                                        "--size", "counts", "--upper", "POPC=100", "--lower", "POPC:CHL1=80:20",
+                                        "--align", "vector", "--align-vector", "PROA:23, PROA:250", "--rotate-x", "5",
+                                        "--translate-z", "-1.5", "--flip", "--pore-water", "cylinder", "--pore-radius", "8",
+                                        "--box", "hexagonal", "--nhydration", "40", "--xy-projection", "upper",
+                                        "--optimized-dag-charges", "--lipid-areas", "CHL1=40", "--dry-run"])
+        self.assertEqual(code, 0, error)
+        membrane = create.call_args.kwargs["membrane"]
+        self.assertEqual(membrane["orientation"], {"method": "vector", "vector": ["PROA:23", "PROA:250"], "rotate_x_deg": 5.0,
+                                                   "translate_z_A": -1.5, "flip": True, "pore_water": "cylinder", "pore_radius_A": 8.0})
+        self.assertEqual([membrane[key] for key in ("box", "hydration_number", "protein_projection", "optimized_dag_charges", "lipid_areas")],
+                         ["hexagonal", 40, ["upper"], True, {"CHL1": 40.0}])
+        code, _, error = self.call(["build", "--protein", "protein.pdb", "--ligand", "bound.sdf", "--builder", "web", "--size", "counts",
+                                    "--orientation", "ppm", "--align", "principal_axis", "--dry-run"])
+        self.assertEqual(code, 2)
+        self.assertIn("--align", error)
+
     def test_web_only_flags_and_margin_are_refused_on_the_wrong_builder(self):
         for arguments, name in ((["--size", "counts"], "--size"), (["--hmr"], "--hmr"), (["--salt", "MgCl2"], "--salt=MgCl2"),
                                 (["--builder", "web", "--margin", "20"], "--margin")):

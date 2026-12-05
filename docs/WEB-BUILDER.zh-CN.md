@@ -51,6 +51,25 @@ simulation:
 - `water_padding_A`：Z 方向水层厚度，默认 22.5 Å。
 - `margin_A` 只用于 API 建膜，这里写了会报错。脂质名称的检查与 API 相同，`allow_unknown_lipids` 的用法也相同。官网列表里没有的脂质会在第 3 步提交前被拦下。
 - `method`：第 4 步的膜构建方法，`replacement`（置换法，默认）或 `insertion`（插入法）。官网对部分体系禁用插入法，这时建模会在第 4 步提交前停下，需要用 `replacement` 新建任务。
+- 第 3 步（尺寸），都是可选项：
+  - `box`：`rectangular`（长方体，默认）或 `hexagonal`（六方）。官网只对 CHARMM、NAMD、GROMACS 支持六方盒，所以这时 `engines` 只能有 `gromacs` 和 `namd`。
+  - `hydration_number`：每个脂质分子对应的水分子数（整数，至少 10），代替 `water_padding_A` 决定 Z 方向的水量。
+  - `protein_projection`：`[upper]`、`[lower]` 或两者。把蛋白投影到膜面上，使它下方不放脂质小球；官网不推荐使用，除非必要。
+  - `lipid_areas`：`upper`/`lower` 里脂质的每分子面积（Å²），例如 `{CHL1: 40}`；不写时用官网的值。
+  - `optimized_dag_charges`、`optimized_tag_charges`：DAG、TAG 脂质使用官网的优化电荷。
+  - 官网固定 X = Y（X:Y 比例框是只读的），禁用了单一脂质（均质）模式，也没有按质量百分比定水量；这些不是可选项。
+- `orientation`（第 2 步，可选）：
+  - `method`：`principal_axis`（第一主轴对齐 Z）或 `vector`（两个残基的连线对齐 Z，写成 `vector: [PROA:23, PROA:250]`；残基名从页面的残基列表读取）。不写 `method` 时由 `preparation.orientation`（`ppm` 或 `prepared`）决定。
+  - `ppm_chains`：用 PPM 时只送这些链（默认全部）。
+  - `rotate_x_deg`、`rotate_y_deg`、`translate_z_A`：定向后的旋转和平移；`flip: true` 沿 Z 轴上下翻转。
+  - `pore_water`：`protein`（按蛋白几何生成孔道水）或 `cylinder`（另给 `pore_radius_A`）。
+
+  ```yaml
+  membrane:
+    orientation: {method: vector, vector: [PROA:23, PROA:250], rotate_x_deg: 5}
+    box: hexagonal
+    hydration_number: 40
+  ```
 - `check_penetration`（默认 `true`）：第 4 步官网的脂质穿插检查。它的结果（穿过蛋白表面或环状基团的脂质尾链）在最终报告里列为复核项，不会判为失败。
 
 ### `ions`
@@ -102,7 +121,7 @@ simulation:
 
 此时 `hmr` 对应 AMBER 自己的 HMR 选项。`engines` 必须包含 `amber`（以及 `gromacs`）：AMBER 力场下官网不写 CHARMM 输入，第 6 步是否完成要靠 AMBER 输入文件确认。AMBER 只允许 `amber`、`gromacs`、`openmm`、`namd`、`genesis`、`tinker` 这些引擎，FF19SB 时还不能用 `namd` 和 `tinker`；WYF、多位点 Ca²⁺、P21、DOMDEC 和手动 PME 网格是 CHARMM 选项，会报错。配体在第 6 步用 GAFF/GAFF2 参数化，因此不做 CGenFF 罚分复核。
 
-本版本不设置的选项保持官网默认值：第 2 步除 PPM 和保持 PDB 取向之外的定向方法、旋转平移细调和孔道水，第 3 步的六角形盒子、水合数、蛋白投影、单个脂质面积和 DAG/TAG 电荷，单一脂质（均质）模式，AMBER 的 DNA、RNA、糖链力场（这类体系不含这些分子），不加离子。
+本版本不设置的选项保持官网默认值：AMBER 的 DNA、RNA、糖链力场（这类体系不含这些分子），不加离子，以及官网自己固定或禁用的选项（X:Y 比例、单一脂质模式、按质量百分比定水量）。
 
 配置错误会在本地上传之前报出，例如：没写 `size`、个数不是整数、`counts` 模式写了 `length_A`、盐或引擎不受支持、`builder: api` 时写了 `simulation` 或 `placement`。
 
@@ -118,7 +137,7 @@ molsysforge build --protein protein.pdb --ligand bound.sdf --name receptor-a \
 
 `--size length` 时 `--upper`/`--lower` 写比例，另给 `--length`。不加 `--builder web` 时，网页专用参数（以及 CaCl2、MgCl2）会报错；加了 `--builder web` 时，`--margin` 会报错。
 
-第 4 步和第 6 步的其他选项：
+第 2、3、4、6 步的其他选项：
 
 | 参数 | YAML |
 |---|---|
@@ -128,6 +147,15 @@ molsysforge build --protein protein.pdb --ligand bound.sdf --name receptor-a \
 | `--force-field amber --amber-protein FF14SB --amber-lipid … --amber-water … --amber-ligand … --amber-ligand-charge … --amber-12-6-4` | `simulation.force_field`、`simulation.amber` |
 | `--multisite-calcium`、`--charmm-p21`、`--charmm-domdec` | `simulation.multisite_calcium`、`charmm_p21`、`charmm_domdec` |
 | `--pme-grid 96,96,100` | `simulation.pme_grid` |
+| `--align vector --align-vector PROA:23,PROA:250`、`--align principal_axis` | `membrane.orientation.method`、`vector`（不能和 `--orientation` 同用） |
+| `--ppm-chains PROA,PROB` | `membrane.orientation.ppm_chains` |
+| `--rotate-x`、`--rotate-y`、`--translate-z`、`--flip` | `membrane.orientation.rotate_x_deg`、`rotate_y_deg`、`translate_z_A`、`flip` |
+| `--pore-water cylinder --pore-radius 8` | `membrane.orientation.pore_water`、`pore_radius_A` |
+| `--box hexagonal` | `membrane.box` |
+| `--nhydration 40` | `membrane.hydration_number` |
+| `--xy-projection upper,lower` | `membrane.protein_projection` |
+| `--lipid-areas CHL1=40` | `membrane.lipid_areas` |
+| `--optimized-dag-charges`、`--optimized-tag-charges` | `membrane.optimized_dag_charges`、`optimized_tag_charges` |
 
 [Python API](PYTHON-API.zh-CN.md) 里同样的选项写成关键字，例如 `salts=["KCl=0.15", "CAL:CLA=0.002"]`、`amber_protein="FF14SB"`、`pme_grid=[96, 96, 100]`。
 
@@ -155,7 +183,7 @@ molsysforge jobs resume receptor-a
 
 ## 结果
 
-第 6 步完成后，官网上的这个任务本身就是建膜任务：归档通过 API 下载，与任务号绑定，并像 API 建膜一样做最终校验。最终校验还会读取归档，核对所请求的设置：力场、WYF、引擎和 HMR（`input.config.dat`），步长、温度和压力耦合（`gromacs/step7_production.mdp`），离子放置方式（`step4.3_ion.inp`），每一行盐及其浓度和负责中和的那一行（`step2.2_ions_count.str`），PME 网格（`step6.*_equilibration.inp` 的 `ewald` 行），CHARMM 输入里的 P21 和 DOMDEC 关键字，多位点 Ca²⁺（GROMACS 拓扑里的 `CAM.itp`；此时钙的残基名是 CAM），AMBER 的各项选择（`input.config.dat` 里的 `leaprc` 文件和 Lipid21/OPC/12-6-4 条目，`comm.base.dat` 里 antechamber 命令的配体电荷方法），以及 `size: counts` 时每种脂质的确切个数。任何一项不符都判为校验失败。AMBER 力场下 GROMACS 文件使用 AMBER 残基名，所以脂质、水和离子改在 CHARMM 组装结构（`step5_assembly.pdb`）里计数，并核对它与转换后的文件含有同样多的水分子和离子。归档形式还没见过的选项（P21 和插入法）标为 `not_verified` 并给出复核提示。脂质穿插检查的结果（`step4_lipid_pentest.out`）是不阻断的复核项。
+第 6 步完成后，官网上的这个任务本身就是建膜任务：归档通过 API 下载，与任务号绑定，并像 API 建膜一样做最终校验。最终校验还会读取归档，核对所请求的设置：力场、WYF、引擎和 HMR（`input.config.dat`），步长、温度和压力耦合（`gromacs/step7_production.mdp`），离子放置方式（`step4.3_ion.inp`），每一行盐及其浓度和负责中和的那一行（`step2.2_ions_count.str`），PME 网格（`step6.*_equilibration.inp` 的 `ewald` 行），CHARMM 输入里的 P21 和 DOMDEC 关键字，多位点 Ca²⁺（GROMACS 拓扑里的 `CAM.itp`；此时钙的残基名是 CAM），AMBER 的各项选择（`input.config.dat` 里的 `leaprc` 文件和 Lipid21/OPC/12-6-4 条目，`comm.base.dat` 里 antechamber 命令的配体电荷方法），以及 `size: counts` 时每种脂质的确切个数。盒子类型和水层厚度从 `step3_size.str` 读取。任何一项不符都判为校验失败。AMBER 力场下 GROMACS 文件使用 AMBER 残基名，所以脂质、水和离子改在 CHARMM 组装结构（`step5_assembly.pdb`）里计数，并核对它与转换后的文件含有同样多的水分子和离子。归档形式还没见过的选项（P21、插入法，以及第 2 步的调整、水合数、蛋白投影、脂质面积、DAG/TAG 电荷）标为 `not_verified` 并给出复核提示。脂质穿插检查的结果（`step4_lipid_pentest.out`）是不阻断的复核项。
 
 ## 账号与任务号
 

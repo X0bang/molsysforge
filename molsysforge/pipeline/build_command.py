@@ -20,7 +20,11 @@ from molsysforge.presentation.progress import emit_progress, ProgressReporter, r
 
 
 # Website Membrane Builder flags: only with --builder web.
-WEB_FLAGS = ("size", "length", "ion_placement", "salts", "lipid_method", "penetration_check", "force_field", "engines", "hmr",
+ORIENTATION_FLAGS = {"align": "method", "align_vector": "vector", "ppm_chains": "ppm_chains", "rotate_x": "rotate_x_deg",
+                     "rotate_y": "rotate_y_deg", "translate_z": "translate_z_A", "flip": "flip", "pore_water": "pore_water",
+                     "pore_radius": "pore_radius_A"}
+SIZE_FLAGS = ("box", "hydration_number", "protein_projection", "optimized_dag_charges", "optimized_tag_charges", "lipid_areas")
+WEB_FLAGS = (*ORIENTATION_FLAGS, *SIZE_FLAGS, "size", "length", "ion_placement", "salts", "lipid_method", "penetration_check", "force_field", "engines", "hmr",
              "wyf", "temperature", "ensemble", "surface_tension", "amber_protein", "amber_lipid", "amber_water", "amber_ligand",
              "amber_ligand_charge", "amber_12_6_4", "multisite_calcium", "charmm_p21", "charmm_domdec", "pme_grid")
 AMBER_FLAGS = {"amber_protein": "protein", "amber_lipid": "lipid", "amber_water": "water", "amber_ligand": "ligand",
@@ -44,6 +48,24 @@ def _salts(text):
         rows.append({**row, "concentration_M": concentration})
     rows[0]["neutralizing"] = True
     return rows
+
+
+def _items(text):
+    return [item.strip() for item in text.split(",") if item.strip()]
+
+
+def _lipid_areas(text):
+    """--lipid-areas CHL1=40,POPE=60 -> {name: area}."""
+    areas = {}
+    for item in _items(text):
+        name, separator, value = item.partition("=")
+        try:
+            areas[name.strip()] = float(value)
+        except ValueError:
+            separator = ""
+        if not separator:
+            raise ToolError(key="config.lipid_area", params={"name": item}, next_step="molsysforge build -h")
+    return areas
 
 
 def _pme_grid(text):
@@ -79,6 +101,19 @@ def web_options(args):
     for key, value in (("method", args.lipid_method), ("check_penetration", args.penetration_check)):
         if value is not None:
             membrane[key] = value
+    orientation = {key: getattr(args, flag) for flag, key in ORIENTATION_FLAGS.items() if getattr(args, flag, None) is not None}
+    for key in ("vector", "ppm_chains"):
+        if key in orientation:
+            orientation[key] = _items(orientation[key])
+    if orientation:
+        if "method" in orientation and args.orientation is not None:
+            raise ToolError(key="config.align_orientation", next_step="molsysforge build -h")
+        membrane["orientation"] = orientation
+    for flag in SIZE_FLAGS:
+        value = getattr(args, flag, None)
+        if value is not None:
+            membrane[flag] = (_items(value) if flag == "protein_projection" else
+                              _lipid_areas(value) if flag == "lipid_areas" else value)
     ions = {key: value for key, value in (("type", args.salt), ("concentration_M", args.salt_concentration),
                                           ("placement", args.ion_placement)) if value is not None}
     if args.salts is not None:

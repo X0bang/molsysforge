@@ -33,6 +33,21 @@ membrane:
   # length_A: 100
   # Z 方向水层厚度，Å。margin_A 只用于 builder: api，这里不能写。
   water_padding_A: 22.5
+  # 或者按每个脂质的水分子数（≥10）定 Z，删掉 water_padding_A 后写：
+  # hydration_number: 50
+  # 第 3 步其他选项：
+  # box: rectangular        # 或 hexagonal（引擎只能是 gromacs/namd）
+  # protein_projection: []  # [upper]、[lower]；官网不推荐，除非必要
+  # lipid_areas: {}         # 如 {CHL1: 40}，每分子面积 Å²
+  # 第 2 步定向细节（不写 method 时由 preparation.orientation 决定）：
+  # orientation:
+  #   method: vector        # principal_axis 或 vector
+  #   vector: [PROA:23, PROA:250]
+  #   rotate_x_deg: 0
+  #   rotate_y_deg: 0
+  #   translate_z_A: 0
+  #   flip: false
+  #   pore_water: protein   # 或 cylinder，另写 pore_radius_A
   # 第 4 步：replacement（置换法，默认）或 insertion（插入法，官网对部分体系禁用）。
   method: replacement
   # 官网的脂质穿插检查；结果在最终报告里列为复核项。

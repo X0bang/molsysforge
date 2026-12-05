@@ -51,6 +51,25 @@ simulation:
 - `water_padding_A` is the water thickness along Z (default 22.5 Å).
 - `margin_A` belongs to the API builder and is refused here. Lipid names are checked as for the API; `allow_unknown_lipids` works the same way. A lipid that the website's list does not offer stops the build at step 3, before that step is posted.
 - `method`: `replacement` (default) or `insertion`, the step-4 bilayer building method. The website disables insertion for some systems; the build then stops at step 4, before that step is posted, and a new task with `replacement` is needed.
+- Step 3 (size), all optional:
+  - `box`: `rectangular` (default) or `hexagonal`. The website supports the hexagonal box only for CHARMM, NAMD and GROMACS, so `engines` may then hold only `gromacs` and `namd`.
+  - `hydration_number`: water molecules per lipid (whole number, at least 10) instead of `water_padding_A` to set the water along Z.
+  - `protein_projection`: `[upper]`, `[lower]` or both. Projects the protein onto the membrane plane so that no lipid spheres are packed beneath it; the website advises against it unless necessary.
+  - `lipid_areas`: area per molecule in Å² for lipids of `upper`/`lower`, for example `{CHL1: 40}`; otherwise the website's values are used.
+  - `optimized_dag_charges`, `optimized_tag_charges`: the website's optimized charges for DAG and TAG lipids.
+  - The website fixes X = Y (its X:Y ratio field is read-only), has disabled single-lipid (homogeneous) mode and offers no weight-percent hydration; these are not options here.
+- `orientation` (step 2, optional):
+  - `method`: `principal_axis` (first principal axis along Z) or `vector` (the line between two residues along Z, given as `vector: [PROA:23, PROA:250]`; residue names are taken from the page's residue list). Without `method`, `preparation.orientation` (`ppm` or `prepared`) decides.
+  - `ppm_chains`: with PPM, the chains to send (default: all listed).
+  - `rotate_x_deg`, `rotate_y_deg`, `translate_z_A`: positioning after the alignment; `flip: true` turns the molecule upside down along Z.
+  - `pore_water`: `protein` (pore water within the protein geometry) or `cylinder` with `pore_radius_A`.
+
+  ```yaml
+  membrane:
+    orientation: {method: vector, vector: [PROA:23, PROA:250], rotate_x_deg: 5}
+    box: hexagonal
+    hydration_number: 40
+  ```
 - `check_penetration` (default `true`): the website's lipid penetration check at step 4. Its findings (lipid tails through the protein surface or through rings) are a review item in the final report, never a failure.
 
 ### `ions`
@@ -102,7 +121,7 @@ With `force_field: amber`, `amber` chooses the AMBER force fields offered by the
 
 `hmr` then selects AMBER's own HMR option. `engines` must include `amber` (as well as `gromacs`): with AMBER force fields the website writes no CHARMM inputs, and step 6 is confirmed by the AMBER input files. AMBER allows only the engines `amber`, `gromacs`, `openmm`, `namd`, `genesis`, `tinker`, and with FF19SB not `namd` or `tinker`; WYF, multi-site Ca²⁺, P21, DOMDEC and an explicit PME grid are CHARMM options and are refused. The ligand is parameterized by GAFF/GAFF2 at step 6, so the CGenFF penalty review does not apply.
 
-Options that this version does not set keep the website's defaults: the step-2 alignment methods other than PPM and the PDB orientation, rotation/translation adjustments and pore water, the step-3 hexagonal box, hydration number, protein projection, per-lipid areas and DAG/TAG charges, single-lipid (homogeneous) mode, the AMBER DNA, RNA and glycan force fields (these systems contain none) and building without ions.
+Options that this version does not set keep the website's defaults: the AMBER DNA, RNA and glycan force fields (these systems contain none), building without ions, and the options the website itself fixes or disables (X:Y ratio, single-lipid mode, weight-percent hydration).
 
 Mistakes are reported locally, before anything is uploaded: a missing `size`, fractional counts, `length_A` with `counts`, an unsupported salt or engine, `simulation` or `placement` with `builder: api`, and so on.
 
@@ -118,7 +137,7 @@ molsysforge build --protein protein.pdb --ligand bound.sdf --name receptor-a \
 
 `--size length` takes ratios in `--upper`/`--lower` plus `--length`. Web-only options (and CaCl2/MgCl2) are refused without `--builder web`, and `--margin` is refused with it.
 
-The step-4 and step-6 extras:
+The step-2, step-3, step-4 and step-6 extras:
 
 | Flag | YAML |
 |---|---|
@@ -128,6 +147,15 @@ The step-4 and step-6 extras:
 | `--force-field amber --amber-protein FF14SB --amber-lipid … --amber-water … --amber-ligand … --amber-ligand-charge … --amber-12-6-4` | `simulation.force_field`, `simulation.amber` |
 | `--multisite-calcium`, `--charmm-p21`, `--charmm-domdec` | `simulation.multisite_calcium`, `charmm_p21`, `charmm_domdec` |
 | `--pme-grid 96,96,100` | `simulation.pme_grid` |
+| `--align vector --align-vector PROA:23,PROA:250`, `--align principal_axis` | `membrane.orientation.method`, `vector` (not with `--orientation`) |
+| `--ppm-chains PROA,PROB` | `membrane.orientation.ppm_chains` |
+| `--rotate-x`, `--rotate-y`, `--translate-z`, `--flip` | `membrane.orientation.rotate_x_deg`, `rotate_y_deg`, `translate_z_A`, `flip` |
+| `--pore-water cylinder --pore-radius 8` | `membrane.orientation.pore_water`, `pore_radius_A` |
+| `--box hexagonal` | `membrane.box` |
+| `--nhydration 40` | `membrane.hydration_number` |
+| `--xy-projection upper,lower` | `membrane.protein_projection` |
+| `--lipid-areas CHL1=40` | `membrane.lipid_areas` |
+| `--optimized-dag-charges`, `--optimized-tag-charges` | `membrane.optimized_dag_charges`, `optimized_tag_charges` |
 
 In the [Python API](PYTHON-API.md) the same options are keywords, for example `salts=["KCl=0.15", "CAL:CLA=0.002"]`, `amber_protein="FF14SB"`, `pme_grid=[96, 96, 100]`.
 
@@ -155,7 +183,7 @@ Observed run times for a system of about 178,000 atoms: step 4 lipid build about
 
 ## Results
 
-After step 6 the website job itself is the build job: its archive is downloaded through the API, bound to the job ID and validated like an API build. Final validation also reads the archive to confirm the requested options: force field, WYF, engines and HMR (`input.config.dat`), time step, temperature and pressure coupling (`gromacs/step7_production.mdp`), ion placement (`step4.3_ion.inp`), every salt row with its concentration and the neutralizing row (`step2.2_ions_count.str`), the PME grid (the `ewald` lines of `step6.*_equilibration.inp`), P21 and DOMDEC keywords in the CHARMM inputs, multi-site Ca²⁺ (`CAM.itp` in the GROMACS topology; calcium is then named CAM), the AMBER choices (the `leaprc` files and Lipid21/OPC/12-6-4 entries of `input.config.dat`, the ligand charge method in the antechamber command of `comm.base.dat`) and, with `size: counts`, the exact lipid counts. Any difference fails validation. With AMBER force fields the GROMACS files use AMBER residue names, so lipids, water and ions are counted in the CHARMM assembly (`step5_assembly.pdb`), checked to hold as many water molecules and ions as the converted files. Options whose archive form has not been observed yet (P21 and insertion) are listed as `not_verified` with a review warning. The lipid penetration findings (`step4_lipid_pentest.out`) are a non-blocking review item.
+After step 6 the website job itself is the build job: its archive is downloaded through the API, bound to the job ID and validated like an API build. Final validation also reads the archive to confirm the requested options: force field, WYF, engines and HMR (`input.config.dat`), time step, temperature and pressure coupling (`gromacs/step7_production.mdp`), ion placement (`step4.3_ion.inp`), every salt row with its concentration and the neutralizing row (`step2.2_ions_count.str`), the PME grid (the `ewald` lines of `step6.*_equilibration.inp`), P21 and DOMDEC keywords in the CHARMM inputs, multi-site Ca²⁺ (`CAM.itp` in the GROMACS topology; calcium is then named CAM), the AMBER choices (the `leaprc` files and Lipid21/OPC/12-6-4 entries of `input.config.dat`, the ligand charge method in the antechamber command of `comm.base.dat`) and, with `size: counts`, the exact lipid counts. The box type and water thickness are read from `step3_size.str`. Any difference fails validation. With AMBER force fields the GROMACS files use AMBER residue names, so lipids, water and ions are counted in the CHARMM assembly (`step5_assembly.pdb`), checked to hold as many water molecules and ions as the converted files. Options whose archive form has not been observed yet (P21, insertion, and the step-2 adjustments, hydration number, protein projection, lipid areas and DAG/TAG charges) are listed as `not_verified` with a review warning. The lipid penetration findings (`step4_lipid_pentest.out`) are a non-blocking review item.
 
 ## Accounts and job IDs
 

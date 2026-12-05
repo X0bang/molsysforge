@@ -16,7 +16,13 @@ from urllib.parse import parse_qs, urlparse
 from molsysforge.chem.ions import CATALOG, formula_values, salt_rows, submission_order
 from molsysforge.store.auth import ToolError
 
-ALIGN_OPTIONS = {"prepared": "1", "ppm": "4"}  # 1 = keep PDB orientation, 4 = run PPM 2.0
+# Step 2 align_option: 1 keep PDB orientation, 2 first principal axis along Z,
+# 3 a vector between two residues along Z, 4 run PPM 2.0.
+ALIGN_OPTIONS = {"prepared": "1", "principal_axis": "2", "vector": "3", "ppm": "4"}
+ALIGN_METHODS = ("principal_axis", "vector")  # membrane.orientation.method; ppm/prepared come from preparation
+BOX_TYPES = ("rectangular", "hexagonal")
+BOX_VALUES = {"rectangular": "rect", "hexagonal": "hexa"}
+HEXAGONAL_ENGINES = ("gromacs", "namd")  # the page: only CHARMM, NAMD and GROMACS support the hexagonal box
 ION_PLACEMENT = {"distance": "dist", "monte_carlo": "mc"}
 LIPID_METHODS = ("replacement", "insertion")
 
@@ -183,24 +189,76 @@ def parse_composition(text):
     return [(name, float(amount)) for name, amount in zip(names, amounts)]
 
 
-def orientation_fields(form, orientation):
-    """Step 2: how the protein is placed relative to the membrane normal."""
-    if orientation not in ALIGN_OPTIONS:
+def _page_residues(form):
+    """(segid, resid) -> residue name from the step-2 residue list (pick_residue(resid, 'RES', 'SEGID'))."""
+    residues = {}
+    for cell in form.select('[onclick^="pick_residue"]'):
+        match = re.match(r"pick_residue\(\s*'?([^,']+)'?\s*,\s*'([^']*)'\s*,\s*'([^']*)'\s*\)", cell.get("onclick", ""))
+        if match:
+            residues[(match[3], match[1])] = match[2]
+    return residues
+
+
+def orientation_fields(form, orientation, options=None):
+    """Step 2: how the protein is placed relative to the membrane normal.
+
+    ``orientation`` is preparation.orientation (ppm | prepared); ``options`` is
+    membrane.orientation: method (principal_axis | vector, replacing it),
+    vector, ppm_chains, rotate_x_deg, rotate_y_deg, translate_z_A, flip,
+    pore_water (protein | cylinder) and pore_radius_A. Field names were
+    recorded from the step-2 page of the CLI runs (2026-12-04).
+    """
+    options = options or {}
+    method = options.get("method", orientation)
+    if method not in ALIGN_OPTIONS:
         raise ToolError(key="config.orientation")
     _require(form, ["align_option"], "orientation")
-    value = ALIGN_OPTIONS[orientation]
+    value = ALIGN_OPTIONS[method]
     if value not in _radio_values(form, "align_option"):
         raise ToolError(f"The website offers no orientation option {value}.", key="membrane.option_missing",
                         params={"step": "orientation", "field": "align_option", "value": value},
                         category="remote_contract")
     fields = {"align_option": value}
-    if orientation == "ppm":
-        # PPM runs on every protein chain the page lists; the page checks them all.
+    if method == "ppm":
+        # PPM runs on the listed protein chains; the page checks them all.
         chains = [field.get("name") for field in form.select('input[type="checkbox"][name^="ppm_chains["]')]
         if not chains:
             raise ToolError("PPM 2.0 lists no protein chains.", key="membrane.form_changed",
                             params={"step": "orientation", "fields": "ppm_chains[...]"}, category="remote_contract")
-        fields.update({name: "on" for name in chains})
+        wanted = options.get("ppm_chains")
+        if wanted is not None:
+            missing = sorted(set(wanted) - {name[len("ppm_chains["):-1] for name in chains})
+            if missing:
+                raise ToolError(key="membrane.chain_unavailable", params={"chains": ", ".join(missing)}, category="remote_contract")
+        fields.update({name: "on" if wanted is None or name[len("ppm_chains["):-1] in wanted else [] for name in chains})
+    if method == "vector":
+        _require(form, [f"align[{i}][{part}]" for i in (0, 1) for part in ("segid", "residue", "resid")], "orientation")
+        residues = _page_residues(form)
+        for index, item in enumerate(options["vector"]):
+            segid, resid = item.split(":")
+            if (segid, resid) not in residues:
+                raise ToolError(key="membrane.residue_unavailable", params={"residue": item}, category="remote_contract")
+            fields.update({f"align[{index}][segid]": segid, f"align[{index}][residue]": residues[(segid, resid)],
+                           f"align[{index}][resid]": resid})
+    adjustments = (("rotate_x_deg", "rotate_x_checked", "rxdeg"), ("rotate_y_deg", "rotate_y_checked", "rydeg"),
+                   ("translate_z_A", "translate_checked", "zdist"))
+    for key, checkbox, text in adjustments:
+        if key in options:
+            _require(form, [checkbox, text], "orientation")
+            fields.update({checkbox: "1", text: _number(options[key])})
+    if options.get("flip"):
+        _require(form, ["flip_checked"], "orientation")
+        fields["flip_checked"] = "1"
+    pore = options.get("pore_water")
+    if pore:
+        _require(form, ["fill_checked", "filltype"] + (["crad"] if pore == "cylinder" else []), "orientation")
+        value = {"protein": "rot", "cylinder": "cyl"}[pore]
+        if value not in _radio_values(form, "filltype"):
+            raise ToolError(key="membrane.option_missing", params={"step": "orientation", "field": "filltype", "value": value},
+                            category="remote_contract")
+        fields.update({"fill_checked": "1", "filltype": value})
+        if pore == "cylinder":
+            fields["crad"] = _number(options["pore_radius_A"])
     return fields
 
 
@@ -217,16 +275,40 @@ def size_fields(form, membrane):
     """
     _require(form, ["lipid_option", "hetero_xy_option", "hetero_z_option", "hetero_wdist", "hetero_boxtype"], "size")
     mode = membrane.get("size", "counts")
-    fields = {"lipid_option": "hetero", "hetero_boxtype": "rect",
-              "hetero_z_option": "wdist", "hetero_wdist": _number(membrane["water_padding_A"])}
+    box = BOX_VALUES[membrane.get("box", "rectangular")]
+    fields = {"lipid_option": "hetero", "hetero_boxtype": box}
+    if "hydration_number" in membrane:
+        _require(form, ["hetero_nhydration"], "size")
+        if "nhydration" not in _radio_values(form, "hetero_z_option"):
+            raise ToolError(key="membrane.option_missing", params={"step": "size", "field": "hetero_z_option", "value": "nhydration"},
+                            category="remote_contract")
+        fields.update(hetero_z_option="nhydration", hetero_nhydration=str(membrane["hydration_number"]))
+    else:
+        fields.update(hetero_z_option="wdist", hetero_wdist=_number(membrane["water_padding_A"]))
+    for side in ("upper", "lower"):
+        control = f"prot_projection_{side}"
+        if side in membrane.get("protein_projection", []):
+            _require(form, [control], "size")
+            fields[control] = "on"
+    for key, control in (("optimized_dag_charges", "optimized_dag"), ("optimized_tag_charges", "optimized_tag")):
+        if membrane.get(key):
+            _require(form, [control], "size")
+            fields[control] = "on"
+    for name, area in membrane.get("lipid_areas", {}).items():
+        key = _lipid_key(name)
+        for kind in ("ratio", "number"):
+            control = f"lipid_{kind}[area][{key}]"
+            if control not in _names(form):
+                raise ToolError(key="membrane.lipid_unavailable", params={"names": name.upper()}, category="remote_contract")
+            fields[control] = _number(area)
     if mode == "counts":
         fields["hetero_xy_option"] = "nlipid"
         if "hetero_xvsy" in _names(form):
             fields["hetero_xvsy"] = "1"
     else:
         fields.update(hetero_xy_option="ratio", hetero_lx=_number(membrane["length_A"]))
-    if "rect" not in _option_values(form, "hetero_boxtype"):
-        raise ToolError(key="membrane.option_missing", params={"step": "size", "field": "hetero_boxtype", "value": "rect"},
+    if box not in _option_values(form, "hetero_boxtype"):
+        raise ToolError(key="membrane.option_missing", params={"step": "size", "field": "hetero_boxtype", "value": box},
                         category="remote_contract")
     expected = []
     for leaflet in ("upper", "lower"):

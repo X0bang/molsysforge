@@ -33,6 +33,36 @@ def _web(membrane, ions, simulation):
     ensemble = simulation.get('ensemble')
     if ensemble == 'npgt':
         ensemble = t('settings.npgt', tension=_number(simulation.get('surface_tension')))
+    orientation = membrane.get('orientation') or {}
+    if orientation:
+        parts = []
+        if orientation.get('method'):
+            parts.append(t('settings.align.' + orientation['method']) +
+                         (' ' + ' → '.join(orientation.get('vector') or []) if orientation.get('method') == 'vector' else ''))
+        if orientation.get('ppm_chains'):
+            parts.append(t('settings.ppm_chains', chains=', '.join(orientation['ppm_chains'])))
+        for key in ('rotate_x_deg', 'rotate_y_deg', 'translate_z_A'):
+            if orientation.get(key) is not None:
+                parts.append(t('settings.' + key, value=_exact(orientation[key])))
+        if orientation.get('flip'):
+            parts.append(t('settings.flip'))
+        if orientation.get('pore_water'):
+            parts.append(t('settings.pore_water.' + orientation['pore_water'], radius=_exact(orientation.get('pore_radius_A'))))
+        lines.append(t('report.web_orientation', parts=t('settings.separator').join(parts)))
+    extras = []
+    if membrane.get('box') == 'hexagonal':
+        extras.append(t('settings.box_hexagonal'))
+    if membrane.get('hydration_number'):
+        extras.append(t('settings.hydration', number=membrane['hydration_number']))
+    if membrane.get('protein_projection'):
+        extras.append(t('settings.projection', sides=', '.join(membrane['protein_projection'])))
+    if membrane.get('lipid_areas'):
+        extras.append(t('settings.lipid_areas', areas=', '.join(f'{name} {_exact(value)} Å²' for name, value in membrane['lipid_areas'].items())))
+    for key in ('optimized_dag_charges', 'optimized_tag_charges'):
+        if membrane.get(key):
+            extras.append(t('settings.' + key))
+    if extras:
+        lines.append(t('report.web_size_extras', parts=t('settings.separator').join(extras)))
     if membrane.get('method') == 'insertion' or membrane.get('check_penetration') is False:
         lines.append(t('report.web_membrane_build', method=t('settings.lipid_method.' + membrane['method'])
                        if membrane.get('method') in ('replacement', 'insertion') else t('settings.not_recorded'),

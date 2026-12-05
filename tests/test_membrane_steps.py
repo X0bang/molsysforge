@@ -19,12 +19,27 @@ ORIENTATION = "".join(f'<input type="radio" name="align_option" value="{n}">' fo
     '<input type="checkbox" name="ppm_chains[PROA]" value="on" checked>'
     '<input type="checkbox" name="ppm_chains[PROB]" value="on" checked>'
     '<input type="text" name="rxdeg"><input type="radio" name="filltype" value="rot" checked>')
+# The rest of the step-2 form of the CLI runs (2026-12-04): vector rows, residue list, positioning, pore water.
+ORIENTATION_FULL = ORIENTATION + (
+    '<input type="radio" name="row" value="0" checked><input type="radio" name="row" value="1">'
+    + "".join(f'<input type="text" name="align[{i}][{part}]" value="">' for i in (0, 1) for part in ("segid", "residue", "resid"))
+    + "<table><tr><td onclick=\"pick_residue(23, 'VAL', 'PROA')\">VAL</td>"
+      "<td onclick=\"pick_residue(250, 'LEU', 'PROA')\">LEU</td></tr></table>"
+    + '<input type="checkbox" name="rotate_x_checked" value="1"><input type="checkbox" name="rotate_y_checked" value="1">'
+      '<input type="text" name="rydeg"><input type="checkbox" name="translate_checked" value="1"><input type="text" name="zdist">'
+      '<input type="checkbox" name="flip_checked" value="1"><input type="checkbox" name="fill_checked" value="1">'
+      '<input type="radio" name="filltype" value="cyl"><input type="text" name="crad">')
 
 LIPIDS = "".join(f'<input type="text" name="lipid_{kind}[{leaf}][{name}]" value="0">'
-                 for name in ("pope", "popg", "popc") for leaf in ("upper", "lower") for kind in ("ratio", "number"))
+                 for name in ("pope", "popg", "popc") for leaf in ("upper", "lower") for kind in ("ratio", "number")) + "".join(
+    f'<input type="text" name="lipid_{kind}[area][{name}]" value="{area}">'
+    for name, area in (("pope", "58.8"), ("popg", "64"), ("popc", "68.3")) for kind in ("ratio", "number"))
 SIZE = ('<input type="radio" name="lipid_option" value="hetero" checked>'
         '<select name="hetero_boxtype"><option value="rect" selected>Rectangular</option><option value="hexa">Hexagonal</option></select>'
         '<input type="radio" name="hetero_z_option" value="wdist" checked><input type="text" name="hetero_wdist" value="22.5">'
+        '<input type="radio" name="hetero_z_option" value="nhydration"><input type="text" name="hetero_nhydration" value="50">'
+        '<input type="checkbox" name="prot_projection_upper"><input type="checkbox" name="prot_projection_lower">'
+        '<input type="checkbox" name="optimized_dag"><input type="checkbox" name="optimized_tag">'
         '<input type="radio" name="hetero_xy_option" value="ratio" checked><input type="radio" name="hetero_xy_option" value="nlipid">'
         '<input type="text" name="hetero_lx"><input type="text" name="hetero_xvsy" value="1">'
         '<input type="hidden" name="toparea" value="625.47566">' + LIPIDS)
@@ -54,6 +69,32 @@ class MembraneStepTests(unittest.TestCase):
         self.assertEqual(fields, {"align_option": "4", "ppm_chains[PROA]": "on", "ppm_chains[PROB]": "on"})
         self.assertEqual(steps.orientation_fields(form(ORIENTATION, 2), "prepared"), {"align_option": "1"})
 
+    def test_vector_alignment_positioning_and_pore_water(self):
+        page = form(ORIENTATION_FULL, 2)
+        options = {"method": "vector", "vector": ["PROA:23", "PROA:250"], "rotate_x_deg": 5, "translate_z_A": -1.5,
+                   "flip": True, "pore_water": "cylinder", "pore_radius_A": 8}
+        sent = dict(merged_form_data(page, steps.orientation_fields(page, "ppm", options)))
+        self.assertEqual([sent[f"align[{i}][{part}]"] for i in (0, 1) for part in ("segid", "residue", "resid")],
+                         ["PROA", "VAL", "23", "PROA", "LEU", "250"])
+        self.assertEqual((sent["align_option"], sent["rotate_x_checked"], sent["rxdeg"], sent["zdist"], sent["flip_checked"]),
+                         ("3", "1", "5", "-1.5", "1"))
+        self.assertEqual((sent["fill_checked"], sent["filltype"], sent["crad"]), ("1", "cyl", "8"))
+        # The page keeps its PPM chain boxes checked (only hidden); a browser posts them with any method.
+        self.assertEqual(sent["ppm_chains[PROA]"], "on")
+        self.assertEqual(steps.orientation_fields(page, "prepared", {"method": "principal_axis"})["align_option"], "2")
+        with self.assertRaises(ToolError) as caught:
+            steps.orientation_fields(page, "ppm", {**options, "vector": ["PROA:23", "PROA:999"]})
+        self.assertEqual(caught.exception.key, "membrane.residue_unavailable")
+
+    def test_ppm_chain_subset_unchecks_the_others(self):
+        page = form(ORIENTATION_FULL, 2)
+        sent = dict(merged_form_data(page, steps.orientation_fields(page, "ppm", {"ppm_chains": ["PROB"], "pore_water": "protein"})))
+        self.assertEqual((sent.get("ppm_chains[PROA]"), sent["ppm_chains[PROB]"]), (None, "on"))
+        self.assertEqual((sent["fill_checked"], sent["filltype"]), ("1", "rot"))
+        with self.assertRaises(ToolError) as caught:
+            steps.orientation_fields(page, "ppm", {"ppm_chains": ["PROC"]})
+        self.assertEqual(caught.exception.key, "membrane.chain_unavailable")
+
     def test_missing_orientation_option_stops_before_submitting(self):
         page = form('<input type="radio" name="align_option" value="1">', 2)
         with self.assertRaises(ToolError) as caught:
@@ -78,6 +119,24 @@ class MembraneStepTests(unittest.TestCase):
         self.assertEqual((fields["hetero_xy_option"], fields["hetero_lx"]), ("ratio", "100"))
         self.assertEqual(fields["lipid_ratio[upper][popc]"], "1")
         self.assertNotIn("lipid_number[upper][popc]", fields)
+
+    def test_step_three_extras(self):
+        membrane = {"size": "length", "length_A": 100, "upper": "POPC=1", "lower": "POPC=1", "box": "hexagonal",
+                    "hydration_number": 40, "protein_projection": ["lower"], "optimized_dag_charges": True,
+                    "lipid_areas": {"POPC": 65}}
+        page = form(SIZE, 3)
+        sent = dict(merged_form_data(page, steps.size_fields(page, membrane)))
+        self.assertEqual((sent["hetero_boxtype"], sent["hetero_z_option"], sent["hetero_nhydration"]), ("hexa", "nhydration", "40"))
+        self.assertEqual((sent.get("prot_projection_upper"), sent["prot_projection_lower"], sent["optimized_dag"]), (None, "on", "on"))
+        self.assertNotIn("optimized_tag", sent)
+        self.assertEqual((sent["lipid_ratio[area][popc]"], sent["lipid_number[area][popc]"], sent["lipid_ratio[area][pope]"]),
+                         ("65", "65", "58.8"))
+        with self.assertRaises(ToolError) as caught:
+            steps.size_fields(page, {**membrane, "lipid_areas": {"DOPC": 70}})
+        self.assertEqual(caught.exception.key, "membrane.lipid_unavailable")
+        with self.assertRaises(ToolError) as caught:
+            steps.size_fields(form(SIZE.replace('<option value="hexa">Hexagonal</option>', ""), 3), membrane)
+        self.assertEqual(caught.exception.params["value"], "hexa")
 
     def test_unknown_lipid_and_fractional_count_are_refused(self):
         with self.assertRaises(ToolError) as caught:

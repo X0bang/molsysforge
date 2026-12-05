@@ -231,10 +231,48 @@ class BuildConfigTests(unittest.TestCase):
         self.assertEqual(self.load(self.web(simulation={"force_field": "amber", "engines": ["amber", "gromacs", "namd"],
                                                         "amber": {"protein": "FF14SB"}}))["simulation"]["engines"], ["amber", "gromacs", "namd"])
 
+    def test_web_step_two_and_three_options(self):
+        counts = {"size": "counts", "upper": "POPC=100", "lower": "POPC:CHL1=80:20"}
+        membrane = self.load(self.web(membrane={
+            **counts, "box": "hexagonal", "hydration_number": 40, "protein_projection": ["lower", "upper"],
+            "optimized_tag_charges": True, "lipid_areas": {"CHL1": 40},
+            "orientation": {"method": "vector", "vector": ["PROA:23", "PROA:250"], "rotate_y_deg": 10, "flip": True,
+                            "pore_water": "cylinder", "pore_radius_A": 8}}))["membrane"]
+        self.assertEqual(membrane["orientation"], {"method": "vector", "vector": ["PROA:23", "PROA:250"], "rotate_y_deg": 10,
+                                                   "flip": True, "pore_water": "cylinder", "pore_radius_A": 8})
+        self.assertEqual((membrane["box"], membrane["hydration_number"], membrane["protein_projection"], membrane["lipid_areas"]),
+                         ("hexagonal", 40, ["upper", "lower"], {"CHL1": 40}))
+        self.assertNotIn("water_padding_A", membrane)
+        self.assertEqual(self.load(self.web(membrane={**counts, "orientation": {"ppm_chains": ["PROA"]}}))
+                         ["membrane"]["orientation"], {"ppm_chains": ["PROA"]})
+        cases = {
+            "config.web_choice": {**counts, "box": "octahedral"},
+            "config.water_conflict": {**counts, "hydration_number": 40, "water_padding_A": 20},
+            "config.hydration_number": {**counts, "hydration_number": 5},
+            "config.lipid_area": {**counts, "lipid_areas": {"DOPC": 70}},
+            "config.align_vector": {**counts, "orientation": {"method": "vector"}},
+            "config.pore_radius": {**counts, "orientation": {"pore_water": "cylinder"}},
+            "config.ppm_chains_method": {**counts, "orientation": {"method": "principal_axis", "ppm_chains": ["PROA"]}},
+            "config.web_number": {**counts, "orientation": {"rotate_x_deg": "ten"}},
+        }
+        for key, raw in cases.items():
+            with self.subTest(key=key), self.assertRaises(ToolError) as caught:
+                self.load(self.web(membrane=raw))
+            self.assertEqual(caught.exception.key, key)
+        with self.assertRaises(ToolError) as caught:  # PPM chains need PPM
+            self.load({**self.web(membrane={**counts, "orientation": {"ppm_chains": ["PROA"]}}),
+                       "preparation": {"orientation": "prepared"}})
+        self.assertEqual(caught.exception.key, "config.ppm_chains_method")
+        with self.assertRaises(ToolError) as caught:  # hexagonal boxes: CHARMM, NAMD and GROMACS only
+            self.load(self.web(membrane={**counts, "box": "hexagonal"}, simulation={"engines": ["gromacs", "openmm"]}))
+        self.assertEqual(caught.exception.key, "config.engines_force_field")
+
     def test_web_only_options_are_refused_for_the_api_builder(self):
         for raw in ({**self.raw, "membrane": {**self.raw["membrane"], "size": "counts"}},
                     {**self.raw, "ions": {"placement": "distance"}}, {**self.raw, "simulation": {}},
-                    {**self.raw, "ions": {"salts": []}}, {**self.raw, "membrane": {**self.raw["membrane"], "method": "insertion"}}):
+                    {**self.raw, "ions": {"salts": []}}, {**self.raw, "membrane": {**self.raw["membrane"], "method": "insertion"}},
+                    {**self.raw, "membrane": {**self.raw["membrane"], "box": "hexagonal"}},
+                    {**self.raw, "membrane": {**self.raw["membrane"], "orientation": {"flip": True}}}):
             with self.subTest(raw=raw), self.assertRaises(ToolError) as caught:
                 self.load(raw)
             self.assertEqual(caught.exception.key, "config.web_only")

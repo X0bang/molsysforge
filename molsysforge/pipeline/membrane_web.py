@@ -30,7 +30,7 @@ def _form(html):
 
 def _fields(stage, form, config, html=""):
     if stage == "orientation":
-        return steps.orientation_fields(form, config["preparation"]["orientation"])
+        return steps.orientation_fields(form, config["preparation"]["orientation"], config["membrane"].get("orientation"))
     if stage == "size":
         return steps.size_fields(form, config["membrane"])
     if stage == "components":

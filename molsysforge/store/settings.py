@@ -67,7 +67,15 @@ def _settings(config):
         result['ions']['placement'] = _choice(ions.get('placement'), ('distance', 'monte_carlo'))
         result['ions']['salts'] = _salts(ions)
         result['membrane'].update(method=_choice(membrane.get('method', 'replacement'), ('replacement', 'insertion')),
-                                  check_penetration=_flag(membrane.get('check_penetration', True)))
+                                  check_penetration=_flag(membrane.get('check_penetration', True)),
+                                  box=_choice(membrane.get('box', 'rectangular'), ('rectangular', 'hexagonal')),
+                                  hydration_number=membrane.get('hydration_number') if type(membrane.get('hydration_number')) is int else None,
+                                  protein_projection=[side for side in membrane.get('protein_projection', []) if side in ('upper', 'lower')]
+                                  if isinstance(membrane.get('protein_projection', []), list) else [],
+                                  lipid_areas={str(name): _number(value) for name, value in _dict(membrane.get('lipid_areas')).items()},
+                                  optimized_dag_charges=membrane.get('optimized_dag_charges') is True,
+                                  optimized_tag_charges=membrane.get('optimized_tag_charges') is True,
+                                  orientation=_orientation(membrane.get('orientation')))
         result['simulation'] = {
             'force_field': _choice(simulation.get('force_field'), ('c36m', 'c36', 'amber')),
             'engines': [engine for engine in engines if engine in WEB_ENGINES] if isinstance(engines, list) else [],
@@ -85,6 +93,22 @@ def _settings(config):
             result['simulation']['amber'] = {key: amber.get(key) if isinstance(amber.get(key), str) else None
                                              for key in ('protein', 'lipid', 'water', 'ligand', 'ligand_charge')}
             result['simulation']['amber']['ion_12_6_4'] = _flag(amber.get('ion_12_6_4'))
+    return result
+
+
+def _orientation(value):
+    """membrane.orientation with only the documented keys and plain values."""
+    allowed = {'method': ('principal_axis', 'vector'), 'pore_water': ('protein', 'cylinder')}
+    result = {}
+    for key, item in _dict(value).items():
+        if key in allowed:
+            result[key] = _choice(item, allowed[key])
+        elif key in ('vector', 'ppm_chains') and isinstance(item, list):
+            result[key] = [str(entry) for entry in item if isinstance(entry, str)]
+        elif key in ('rotate_x_deg', 'rotate_y_deg', 'translate_z_A', 'pore_radius_A'):
+            result[key] = item if isinstance(item, (int, float)) and not isinstance(item, bool) and math.isfinite(item) else None
+        elif key == 'flip':
+            result[key] = _flag(item)
     return result
 
 

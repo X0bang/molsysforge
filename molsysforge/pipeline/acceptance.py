@@ -375,6 +375,27 @@ def _amber_check(root, forcefield, amber):
                         "itype": forcefield.get("itype"), "antechamber_charges": charges}}
 
 
+def _size_checks(root, membrane):
+    """step3_size.str: box type and, with a water thickness, WBOXZ (seen 2026-12-04/05: BOXTYPE = RECT, WBOXZ = 22.5)."""
+    values = {}
+    path = root / "step3_size.str"
+    for line in _lines(path) if path.is_file() else []:
+        match = re.fullmatch(r"\s*SET\s+(\w+)\s*=\s*(\S+)\s*", line, re.I)
+        if match:
+            values[match[1].upper()] = match[2]
+    box = membrane.get("box", "rectangular")
+    checks = {"box": {"passed": values.get("BOXTYPE", "").upper()[:4] == {"rectangular": "RECT", "hexagonal": "HEXA"}[box],
+                      "requested": box, "archive": values.get("BOXTYPE"), "crystal": values.get("XTLTYPE")}}
+    if "hydration_number" not in membrane:
+        try:
+            thickness = float(values.get("WBOXZ"))
+        except (TypeError, ValueError):
+            thickness = None
+        checks["water_thickness"] = {"passed": thickness is not None and abs(thickness - membrane["water_padding_A"]) < 1e-6,
+                                     "requested_A": membrane["water_padding_A"], "archive_A": thickness}
+    return checks
+
+
 def check_lipid_penetration(system_dir):
     """The website's lipid penetration check (step4_lipid_pentest.out): a review item, never blocking."""
     root = _root(system_dir)
@@ -469,6 +490,16 @@ def check_web_settings(system_dir, config, leaflets=None):
                                    "cal2cam_stream": (root / "cal2cam.str").is_file()}
     if simulation["force_field"] == "amber":
         checks["amber"] = _amber_check(root, forcefield, simulation.get("amber") or {})
+    checks.update(_size_checks(root, membrane))
+    # Step-2 adjustments and step-3 extras whose archive form has not been observed yet.
+    pending = {"orientation": membrane.get("orientation"), "hydration_number": membrane.get("hydration_number"),
+               "protein_projection": membrane.get("protein_projection"), "lipid_areas": membrane.get("lipid_areas"),
+               "optimized_dag_charges": membrane.get("optimized_dag_charges"),
+               "optimized_tag_charges": membrane.get("optimized_tag_charges")}
+    for name, value in pending.items():
+        if value:
+            checks[name] = {"passed": True, "status": "not_verified", "requested": value}
+            unverified.append(name)
     if membrane.get("method", "replacement") == "insertion":
         checks["lipid_method"] = {"passed": True, "status": "not_verified", "requested": "insertion"}
         unverified.append("lipid_method")

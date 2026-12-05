@@ -69,7 +69,8 @@ def validate_model_options(membrane, ions, preparation, *, ligand_resname="LIG",
     config = {"ligand_resname": ligand_resname, "membrane": membrane, "ions": ions,
               "preparation": validate_preparation(preparation, allow_fragments=allow_fragments)}
     if builder == "web":
-        config["membrane"], config["ions"], config["simulation"] = validate_web_model(membrane, ions, simulation or {})
+        config["membrane"], config["ions"], config["simulation"] = validate_web_model(
+            membrane, ions, simulation or {}, config["preparation"]["orientation"])
         config["builder"] = "web"
         return config
     normalized = api_config(config, None)
@@ -78,7 +79,8 @@ def validate_model_options(membrane, ions, preparation, *, ligand_resname="LIG",
 
 
 BUILDERS = ("api", "web")
-WEB_ONLY = {"membrane": ("size", "length_A", "method", "check_penetration"),
+WEB_ONLY = {"membrane": ("size", "length_A", "method", "check_penetration", "orientation", "box", "hydration_number",
+                         "protein_projection", "optimized_dag_charges", "optimized_tag_charges", "lipid_areas"),
             "ions": ("placement", "salts")}
 
 
@@ -131,6 +133,111 @@ def _web_ions(raw, help_step):
     return {"placement": placement, "salts": rows}
 
 
+def _web_membrane_extras(raw, result, help_step):
+    """Step-2 orientation details and step-3 size options of builder: web (recorded only when set)."""
+    from molsysforge.remote import membrane_steps as steps
+    extras = {}
+    if "orientation" in raw:
+        extras["orientation"] = _web_orientation(raw["orientation"], help_step)
+    box = raw.get("box", "rectangular")
+    if box not in steps.BOX_TYPES:
+        raise ToolError(key="config.web_choice", params={"name": "membrane.box", "choices": ", ".join(steps.BOX_TYPES)},
+                        next_step=help_step)
+    if box != "rectangular":
+        extras["box"] = box
+    if "hydration_number" in raw:
+        if "water_padding_A" in raw:
+            raise ToolError(key="config.water_conflict", next_step=help_step)
+        value = raw["hydration_number"]
+        if type(value) is not int or value < 10:
+            raise ToolError(key="config.hydration_number", next_step=help_step)
+        extras["hydration_number"] = value
+        result.pop("water_padding_A")  # Z is set by the hydration number instead
+    projection = raw.get("protein_projection", [])
+    if (not isinstance(projection, list) or len(set(map(str, projection))) != len(projection)
+            or any(side not in ("upper", "lower") for side in projection)):
+        raise ToolError(key="config.web_choice", params={"name": "membrane.protein_projection", "choices": "[upper, lower]"},
+                        next_step=help_step)
+    if projection:
+        extras["protein_projection"] = [side for side in ("upper", "lower") if side in projection]
+    for name in ("optimized_dag_charges", "optimized_tag_charges"):
+        value = raw.get(name, False)
+        if type(value) is not bool:
+            raise ToolError(key="config.web_flag", params={"name": "membrane." + name}, next_step=help_step)
+        if value:
+            extras[name] = True
+    areas = raw.get("lipid_areas", {})
+    names = {name for leaflet in ("upper", "lower") for name, _ in steps.parse_composition(result[leaflet])}
+    if not isinstance(areas, dict):
+        raise ToolError(key="config.lipid_area", params={"name": "?"}, next_step=help_step)
+    clean = {}
+    for name, value in areas.items():
+        if name not in names or isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 < value < 1000:
+            raise ToolError(key="config.lipid_area", params={"name": str(name)}, next_step=help_step)
+        clean[name] = value
+    if clean:
+        extras["lipid_areas"] = dict(sorted(clean.items()))
+    return extras
+
+
+def _web_orientation(raw, help_step):
+    """membrane.orientation: the step-2 alignment method and positioning adjustments."""
+    from molsysforge.remote import membrane_steps as steps
+    raw = mapping(raw, ["method", "vector", "ppm_chains", "rotate_x_deg", "rotate_y_deg", "translate_z_A", "flip",
+                        "pore_water", "pore_radius_A"], "membrane.orientation")
+    result = {}
+    method = raw.get("method")
+    if method is not None:
+        if method not in steps.ALIGN_METHODS:
+            raise ToolError(key="config.web_choice", params={"name": "membrane.orientation.method",
+                            "choices": ", ".join(steps.ALIGN_METHODS)}, next_step=help_step)
+        result["method"] = method
+    vector = raw.get("vector")
+    if (vector is None) != (method != "vector"):
+        raise ToolError(key="config.align_vector", next_step=help_step)
+    if vector is not None:
+        residues = []
+        for item in vector if isinstance(vector, list) and len(vector) == 2 else [None]:
+            match = re.fullmatch(r"([A-Za-z0-9]{1,4}):(-?\d+[A-Za-z]?)", str(item)) if isinstance(item, str) else None
+            if not match:
+                raise ToolError(key="config.align_vector", next_step=help_step)
+            residues.append(f"{match[1]}:{match[2]}")
+        if residues[0] == residues[1]:
+            raise ToolError(key="config.align_vector", next_step=help_step)
+        result["vector"] = residues
+    chains = raw.get("ppm_chains")
+    if chains is not None:
+        if (not isinstance(chains, list) or not chains or len(set(map(str, chains))) != len(chains)
+                or any(not isinstance(chain, str) or not re.fullmatch(r"[A-Za-z0-9]{1,4}", chain) for chain in chains)):
+            raise ToolError(key="config.web_choice", params={"name": "membrane.orientation.ppm_chains",
+                            "choices": "[PROA, ...]"}, next_step=help_step)
+        if method is not None:
+            raise ToolError(key="config.ppm_chains_method", next_step=help_step)
+        result["ppm_chains"] = list(chains)
+    for name in ("rotate_x_deg", "rotate_y_deg", "translate_z_A"):
+        if name in raw:
+            value = raw[name]
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not -1000 < value < 1000:
+                raise ToolError(key="config.web_number", params={"name": "membrane.orientation." + name}, next_step=help_step)
+            result[name] = value
+    flip = raw.get("flip", False)
+    if type(flip) is not bool:
+        raise ToolError(key="config.web_flag", params={"name": "membrane.orientation.flip"}, next_step=help_step)
+    if flip:
+        result["flip"] = True
+    pore = raw.get("pore_water")
+    if pore is not None:
+        if pore not in ("protein", "cylinder"):
+            raise ToolError(key="config.web_choice", params={"name": "membrane.orientation.pore_water",
+                            "choices": "protein, cylinder"}, next_step=help_step)
+        result["pore_water"] = pore
+    if (pore == "cylinder") != ("pore_radius_A" in raw):
+        raise ToolError(key="config.pore_radius", next_step=help_step)
+    if pore == "cylinder":
+        result["pore_radius_A"] = number(raw["pore_radius_A"], "pore_radius_A", positive=True)
+    return result
+
+
 def _amber(raw, engines, help_step):
     """simulation.amber: the page's AMBER force-field choices, with its engine limits."""
     from molsysforge.remote import membrane_steps as steps
@@ -161,7 +268,7 @@ def _amber(raw, engines, help_step):
     return result
 
 
-def validate_web_model(membrane, ions, simulation):
+def validate_web_model(membrane, ions, simulation, orientation="ppm"):
     """Membrane, ion and step-6 options of the website Membrane Builder (``builder: web``).
 
     ``membrane.size`` must be explicit because it decides what the numbers in
@@ -172,7 +279,8 @@ def validate_web_model(membrane, ions, simulation):
     from molsysforge.remote import membrane_steps as steps
     help_step = "molsysforge build -h"
     membrane = mapping(membrane, ["upper", "lower", "size", "length_A", "water_padding_A", "allow_unknown_lipids", "margin_A",
-                                  "method", "check_penetration"], "membrane")
+                                  "method", "check_penetration", "orientation", "box", "hydration_number", "protein_projection",
+                                  "optimized_dag_charges", "optimized_tag_charges", "lipid_areas"], "membrane")
     if "margin_A" in membrane:
         raise ToolError(key="config.api_only", params={"name": "membrane.margin_A"}, next_step=help_step)
     allow_unknown = membrane.get("allow_unknown_lipids", False)
@@ -197,6 +305,9 @@ def validate_web_model(membrane, ions, simulation):
         raise ToolError(key="config.web_flag", params={"name": "membrane.check_penetration"}, next_step=help_step)
     if not penetration:
         result["check_penetration"] = False
+    result.update(_web_membrane_extras(membrane, result, help_step))
+    if "ppm_chains" in result.get("orientation", {}) and orientation != "ppm":
+        raise ToolError(key="config.ppm_chains_method", next_step=help_step)
     if size == "counts":
         if "length_A" in membrane:
             raise ToolError(key="config.length_required", next_step=help_step)
@@ -257,6 +368,9 @@ def validate_web_model(membrane, ions, simulation):
     elif "amber" in simulation:
         raise ToolError(key="config.simulation_value", params={"name": "amber", "choices": "force_field: amber"},
                         next_step=help_step)
+    if result.get("box") == "hexagonal" and set(engines) - set(steps.HEXAGONAL_ENGINES):
+        raise ToolError(key="config.engines_force_field", params={
+            "option": "box: hexagonal", "choices": ", ".join(steps.HEXAGONAL_ENGINES)}, next_step=help_step)
     if result_simulation.get("multisite_calcium"):
         from molsysforge.chem.ions import salt_rows
         if not any(row["cation"] == "CAL" for row in salt_rows(ions)):
@@ -360,7 +474,7 @@ def _load_build_config(path):
     if builder == "web":
         result["builder"] = "web"
         result["membrane"], result["ions"], result["simulation"] = validate_web_model(
-            raw.get("membrane"), raw.get("ions"), raw.get("simulation"))
+            raw.get("membrane"), raw.get("ions"), raw.get("simulation"), result["preparation"]["orientation"])
         return result
     for section, names in WEB_ONLY.items():
         for name in names:
