@@ -33,7 +33,7 @@ Each system is also checked for integrity: net charge, normal termination of eve
 
 The web references are not used as the ligand reference, because their ligand topology does not match their coordinates: the atom order in the uploaded PDB differs from that in the Ligand Reader topology. The positive controls do not use Ligand Reader, and their ligand is compared with the CLI's directly.
 
-**Decision rule.** The tolerance for each metric is max(floor, 3 × replicate noise). The replicate noise is the larger of two differences: between two web builds from identical input, and between two identical CLI requests. The registered size floors are 3% for box xy and 5% for lipid and water counts. After the comparison, these floors were set to 20% for the seven reference pairs. `summary.json` reports both evaluations. The positive-control criteria were fixed before the control builds and were not changed; for these pairs the replicate noise is taken between pos-wt-1 and pos-wt-2 and between cli-wt-1 and cli-wt-2.
+**Decision rule.** The tolerance for each metric is max(floor, 3 × replicate noise). The replicate noise is the larger of two differences: between two web builds from identical input, and between two identical CLI requests. The registered size floors are 3% for box xy and 5% for lipid and water counts. The positive-control criteria were also fixed before the control builds; for these pairs the replicate noise is taken between pos-wt-1 and pos-wt-2 and between cli-wt-1 and cli-wt-2.
 
 ## Results
 
@@ -55,7 +55,7 @@ The web references are not used as the ligand reference, because their ligand to
 - **Placement:** Cα RMSD is 0.10–0.14 Å and tilt differs by at most 0.07°. Depth also lies within tolerance.
 - **Membrane environment:** area per lipid, POPE fraction, hydration and ion concentration lie within tolerance in every pair (Fig. 1e).
 
-**System size.** The size of the system follows the membrane input mode. The web interface takes a lipid count per leaflet; the Quick Bilayer API used by the CLI takes a lateral margin, set here to 22 Å. Relative to the web references, the CLI systems are 3–7% larger in box xy, with 5–17% more lipids and 6–15% more water molecules. Packing density is the same. All seven pairs pass under the 20% floor. Box xy and lipid counts exceed the registered floors in every pair (Fig. 1f). When the website is given the CLI's lipid counts, the two systems are the same size: the positive controls differ from the CLI systems by 0% in box dimensions and lipid counts and by at most 0.06% in water count.
+**System size.** The size of the system follows the membrane input mode. The web interface takes a lipid count per leaflet; the Quick Bilayer API used by the CLI takes a lateral margin, set here to 22 Å. Relative to the web references, the CLI systems are 3–7% larger in box xy, with 5–17% more lipids and 6–15% more water molecules. Packing density is the same. Box xy, lipid counts and water count therefore exceed the registered floors in every pair (Fig. 1f), while every density metric passes. When the website is given the CLI's lipid counts, the two systems are the same size: the positive controls differ from the CLI systems by 0% in box dimensions and lipid counts and by at most 0.06% in water count.
 
 **Ligand fidelity.** All eight CLI systems reproduce the input bond graph and the configuration of all 11 double bonds. The pose RMSD is 0.12–0.43 Å (Fig. 1g, h). The three web positive controls also reproduce the input: no bond longer than 2 Å, no changed double bond, pose RMSD 0.20–0.32 Å. Their ligand topology and parameters are identical to the CLI's (same atom names, types, partial charges and bonds). The broken ligands of the web references therefore come from their manual Ligand Reader step, not from the website itself.
 
@@ -72,9 +72,8 @@ The web references are not used as the ligand reference, because their ligand to
 | cli-var-1 / ref-var-1 | 0.12 Å | 0.01° | 1.1% / 2.5% | 0.8% | 5.1% | 9.1% / 12.8% | 10.1% |
 | cli-var-2 / ref-var-2 | 0.13 Å | 0.00° | 0.1% / 2.2% | 0.5% | 7.2% | 14.3% / 16.7% | 14.9% |
 | cli-var-3 / ref-var-3 | 0.13 Å | 0.07° | 1.1% / 0.2% | 1.2% | 4.4% | 9.9% / 9.1% | 8.4% |
-| Tolerance | 0.5 Å | 3° | 3% | 5% | 3% (20%) | 5% (20%) | 5% (20%) |
+| Tolerance | 0.5 Å | 3° | 3% | 5% | 3% | 5% | 5% |
 
-Size tolerances are given as registered, with the amended value in parentheses.
 
 **Positive control.** All five pairs pass every registered criterion, including the size metrics under the original 3% and 5% floors, and all three controls pass integrity and the ligand check against the input (Fig. 1e–h).
 

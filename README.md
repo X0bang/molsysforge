@@ -41,7 +41,7 @@ molsysforge was previously named charmm-gui-cli. To upgrade an existing installa
 
 ## Accuracy
 
-Systems built by molsysforge are consistent with those assembled manually through the CHARMM-GUI web interface. See the [benchmark](benchmark/README.md) for details.
+Systems built by molsysforge match those assembled manually through the CHARMM-GUI web interface in identity, protein placement and membrane environment. System size differs because the Quick Bilayer API sizes the membrane by a lateral margin; given the same lipid counts, the website builds systems of the same size. See the [benchmark](benchmark/README.md) for details.
 
 <p align="center"><img src="benchmark/figures/figure1.png" width="880" alt="Benchmark figure: CLI and manual CHARMM-GUI builds of identical input"></p>
 

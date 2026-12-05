@@ -41,7 +41,7 @@ molsysforge 原名 charmm-gui-cli。已有安装在新源码目录中运行一�
 
 ## 准确性
 
-molsysforge 构建的体系与 CHARMM-GUI 网页端手动构建的体系一致，详见 [benchmark](benchmark/README.zh-CN.md)。
+molsysforge 构建的体系与 CHARMM-GUI 网页端手动构建的体系在身份、蛋白定位和膜环境上一致。体系规模不同，因为 Quick Bilayer API 按横向 margin 确定膜的大小；使用相同脂质数时，网页端构建的体系规模相同。详见 [benchmark](benchmark/README.zh-CN.md)。
 
 <p align="center"><img src="benchmark/figures/figure1.png" width="880" alt="Benchmark 主图：相同输入下 CLI 与 CHARMM-GUI 网页端手动构建的对比"></p>
 

@@ -14,24 +14,6 @@
    "date": "2026-12-01",
    "reason": "Reference audit found the ligand topology of all five web references inconsistent with their coordinates (atom-name mismatch between the uploaded PDB and the Ligand Reader RTF). See reference_audit.json.",
    "change": "Ligand metrics are no longer compared CLI-vs-web. Every system, web or CLI, is judged against the input SDF with the ligand_vs_input metrics below. Web references remain the comparison target for protein, placement and environment metrics."
-  },
-  {
-   "date": "2026-12-01 22:15",
-   "reason": "All seven CLI-vs-web pairs exceeded the size floors only (box xy 3-7%, lipid counts 5-17%, water count 6-15%), while every density metric (area per lipid, waters per lipid, salt per water, POPE fraction) passed. The difference comes from the request (web: explicit lipid counts; CLI Quick Bilayer API: lateral margin 22 A), not from the build.",
-   "change": {
-    "floors_before": {
-     "box_xy_A": 0.03,
-     "lipids_upper": 0.05,
-     "lipids_lower": 0.05,
-     "water_count": 0.05
-    },
-    "floors_after": {
-     "box_xy_A": 0.2,
-     "lipids_upper": 0.2,
-     "lipids_lower": 0.2,
-     "water_count": 0.2
-    }
-   }
   }
  ],
  "replicate_noise": {
@@ -79,23 +61,22 @@
   "protein_tilt_deg": 3.0,
   "protein_depth_A": 1.0,
   "ligand_depth_A": 1.0,
-  "box_xy_A": 0.2,
+  "box_xy_A": 0.03,
   "box_z_A": 0.05,
-  "lipids_upper": 0.2,
-  "lipids_lower": 0.2,
+  "lipids_upper": 0.05,
+  "lipids_lower": 0.05,
   "area_per_lipid_upper_A2": 0.03,
   "area_per_lipid_lower_A2": 0.03,
   "pope_fraction_upper": 0.01,
   "pope_fraction_lower": 0.01,
-  "water_count": 0.2,
+  "water_count": 0.05,
   "waters_per_lipid": 0.05,
   "salt_pairs_per_1000_water": 0.1
  },
  "pairs": {
   "cli-wt-1-vs-ref-wt-b": {
-   "passed_amended_floors": true,
-   "passed_original_floors": false,
-   "failed_original_floors": [
+   "passed": false,
+   "failed_metrics": [
     "box_xy_A",
     "lipids_upper",
     "lipids_lower",
@@ -223,9 +204,9 @@
     },
     "box_xy_A": {
      "difference": 0.032362,
-     "tolerance": 0.2,
+     "tolerance": 0.03,
      "kind": "relative",
-     "passed": true,
+     "passed": false,
      "status": null
     },
     "box_z_A": {
@@ -237,16 +218,16 @@
     },
     "lipids_upper": {
      "difference": 0.052738,
-     "tolerance": 0.2,
+     "tolerance": 0.05,
      "kind": "relative",
-     "passed": true,
+     "passed": false,
      "status": null
     },
     "lipids_lower": {
      "difference": 0.086957,
-     "tolerance": 0.2,
+     "tolerance": 0.05,
      "kind": "relative",
-     "passed": true,
+     "passed": false,
      "status": null
     },
     "area_per_lipid_upper_A2": {
@@ -279,9 +260,9 @@
     },
     "water_count": {
      "difference": 0.0639,
-     "tolerance": 0.2,
+     "tolerance": 0.05,
      "kind": "relative",
-     "passed": true,
+     "passed": false,
      "status": null
     },
     "waters_per_lipid": {
@@ -301,9 +282,8 @@
    }
   },
   "cli-wt-2-vs-ref-wt-b": {
-   "passed_amended_floors": true,
-   "passed_original_floors": false,
-   "failed_original_floors": [
+   "passed": false,
+   "failed_metrics": [
     "box_xy_A",
     "lipids_upper",
     "lipids_lower",
@@ -431,9 +411,9 @@
     },
     "box_xy_A": {
      "difference": 0.032362,
-     "tolerance": 0.2,
+     "tolerance": 0.03,
      "kind": "relative",
-     "passed": true,
+     "passed": false,
      "status": null
     },
     "box_z_A": {
@@ -445,16 +425,16 @@
     },
     "lipids_upper": {
      "difference": 0.052738,
-     "tolerance": 0.2,
+     "tolerance": 0.05,
      "kind": "relative",
-     "passed": true,
+     "passed": false,
      "status": null
     },
     "lipids_lower": {
      "difference": 0.086957,
-     "tolerance": 0.2,
+     "tolerance": 0.05,
      "kind": "relative",
-     "passed": true,
+     "passed": false,
      "status": null
     },
     "area_per_lipid_upper_A2": {
@@ -487,9 +467,9 @@
     },
     "water_count": {
      "difference": 0.06428,
-     "tolerance": 0.2,
+     "tolerance": 0.05,
      "kind": "relative",
-     "passed": true,
+     "passed": false,
      "status": null
     },
     "waters_per_lipid": {
@@ -509,9 +489,8 @@
    }
   },
   "cli-wt-1-vs-ref-wt-a": {
-   "passed_amended_floors": true,
-   "passed_original_floors": false,
-   "failed_original_floors": [
+   "passed": false,
+   "failed_metrics": [
     "box_xy_A",
     "lipids_upper",
     "lipids_lower",
@@ -639,9 +618,9 @@
     },
     "box_xy_A": {
      "difference": 0.032362,
-     "tolerance": 0.2,
+     "tolerance": 0.03,
      "kind": "relative",
-     "passed": true,
+     "passed": false,
      "status": null
     },
     "box_z_A": {
@@ -653,16 +632,16 @@
     },
     "lipids_upper": {
      "difference": 0.052738,
-     "tolerance": 0.2,
+     "tolerance": 0.05,
      "kind": "relative",
-     "passed": true,
+     "passed": false,
      "status": null
     },
     "lipids_lower": {
      "difference": 0.086957,
-     "tolerance": 0.2,
+     "tolerance": 0.05,
      "kind": "relative",
-     "passed": true,
+     "passed": false,
      "status": null
     },
     "area_per_lipid_upper_A2": {
@@ -695,9 +674,9 @@
     },
     "water_count": {
      "difference": 0.063611,
-     "tolerance": 0.2,
+     "tolerance": 0.05,
      "kind": "relative",
-     "passed": true,
+     "passed": false,
      "status": null
     },
     "waters_per_lipid": {
@@ -717,9 +696,8 @@
    }
   },
   "cli-wt-2-vs-ref-wt-a": {
-   "passed_amended_floors": true,
-   "passed_original_floors": false,
-   "failed_original_floors": [
+   "passed": false,
+   "failed_metrics": [
     "box_xy_A",
     "lipids_upper",
     "lipids_lower",
@@ -847,9 +825,9 @@
     },
     "box_xy_A": {
      "difference": 0.032362,
-     "tolerance": 0.2,
+     "tolerance": 0.03,
      "kind": "relative",
-     "passed": true,
+     "passed": false,
      "status": null
     },
     "box_z_A": {
@@ -861,16 +839,16 @@
     },
     "lipids_upper": {
      "difference": 0.052738,
-     "tolerance": 0.2,
+     "tolerance": 0.05,
      "kind": "relative",
-     "passed": true,
+     "passed": false,
      "status": null
     },
     "lipids_lower": {
      "difference": 0.086957,
-     "tolerance": 0.2,
+     "tolerance": 0.05,
      "kind": "relative",
-     "passed": true,
+     "passed": false,
      "status": null
     },
     "area_per_lipid_upper_A2": {
@@ -903,9 +881,9 @@
     },
     "water_count": {
      "difference": 0.063991,
-     "tolerance": 0.2,
+     "tolerance": 0.05,
      "kind": "relative",
-     "passed": true,
+     "passed": false,
      "status": null
     },
     "waters_per_lipid": {
@@ -925,9 +903,8 @@
    }
   },
   "cli-var-1-vs-ref-var-1": {
-   "passed_amended_floors": true,
-   "passed_original_floors": false,
-   "failed_original_floors": [
+   "passed": false,
+   "failed_metrics": [
     "box_xy_A",
     "lipids_upper",
     "lipids_lower",
@@ -1055,9 +1032,9 @@
     },
     "box_xy_A": {
      "difference": 0.051157,
-     "tolerance": 0.2,
+     "tolerance": 0.03,
      "kind": "relative",
-     "passed": true,
+     "passed": false,
      "status": null
     },
     "box_z_A": {
@@ -1069,16 +1046,16 @@
     },
     "lipids_upper": {
      "difference": 0.091451,
-     "tolerance": 0.2,
+     "tolerance": 0.05,
      "kind": "relative",
-     "passed": true,
+     "passed": false,
      "status": null
     },
     "lipids_lower": {
      "difference": 0.12766,
-     "tolerance": 0.2,
+     "tolerance": 0.05,
      "kind": "relative",
-     "passed": true,
+     "passed": false,
      "status": null
     },
     "area_per_lipid_upper_A2": {
@@ -1111,9 +1088,9 @@
     },
     "water_count": {
      "difference": 0.100754,
-     "tolerance": 0.2,
+     "tolerance": 0.05,
      "kind": "relative",
-     "passed": true,
+     "passed": false,
      "status": null
     },
     "waters_per_lipid": {
@@ -1133,9 +1110,8 @@
    }
   },
   "cli-var-2-vs-ref-var-2": {
-   "passed_amended_floors": true,
-   "passed_original_floors": false,
-   "failed_original_floors": [
+   "passed": false,
+   "failed_metrics": [
     "box_xy_A",
     "lipids_upper",
     "lipids_lower",
@@ -1263,9 +1239,9 @@
     },
     "box_xy_A": {
      "difference": 0.072315,
-     "tolerance": 0.2,
+     "tolerance": 0.03,
      "kind": "relative",
-     "passed": true,
+     "passed": false,
      "status": null
     },
     "box_z_A": {
@@ -1277,16 +1253,16 @@
     },
     "lipids_upper": {
      "difference": 0.143133,
-     "tolerance": 0.2,
+     "tolerance": 0.05,
      "kind": "relative",
-     "passed": true,
+     "passed": false,
      "status": null
     },
     "lipids_lower": {
      "difference": 0.166667,
-     "tolerance": 0.2,
+     "tolerance": 0.05,
      "kind": "relative",
-     "passed": true,
+     "passed": false,
      "status": null
     },
     "area_per_lipid_upper_A2": {
@@ -1319,9 +1295,9 @@
     },
     "water_count": {
      "difference": 0.14921,
-     "tolerance": 0.2,
+     "tolerance": 0.05,
      "kind": "relative",
-     "passed": true,
+     "passed": false,
      "status": null
     },
     "waters_per_lipid": {
@@ -1341,9 +1317,8 @@
    }
   },
   "cli-var-3-vs-ref-var-3": {
-   "passed_amended_floors": true,
-   "passed_original_floors": false,
-   "failed_original_floors": [
+   "passed": false,
+   "failed_metrics": [
     "box_xy_A",
     "lipids_upper",
     "lipids_lower",
@@ -1471,9 +1446,9 @@
     },
     "box_xy_A": {
      "difference": 0.044371,
-     "tolerance": 0.2,
+     "tolerance": 0.03,
      "kind": "relative",
-     "passed": true,
+     "passed": false,
      "status": null
     },
     "box_z_A": {
@@ -1485,16 +1460,16 @@
     },
     "lipids_upper": {
      "difference": 0.099174,
-     "tolerance": 0.2,
+     "tolerance": 0.05,
      "kind": "relative",
-     "passed": true,
+     "passed": false,
      "status": null
     },
     "lipids_lower": {
      "difference": 0.091106,
-     "tolerance": 0.2,
+     "tolerance": 0.05,
      "kind": "relative",
-     "passed": true,
+     "passed": false,
      "status": null
     },
     "area_per_lipid_upper_A2": {
@@ -1527,9 +1502,9 @@
     },
     "water_count": {
      "difference": 0.083632,
-     "tolerance": 0.2,
+     "tolerance": 0.05,
      "kind": "relative",
-     "passed": true,
+     "passed": false,
      "status": null
     },
     "waters_per_lipid": {
