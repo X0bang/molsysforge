@@ -56,7 +56,7 @@ class GuidedHelpTests(unittest.TestCase):
             for name in commands.choices:
                 self.assertRegex(output.getvalue(), r"(?m)^    " + re.escape(name) + r"\s")
             self.assertEqual(parser.format_help(), before)
-            self.assertGreater(len(output.getvalue()), len(before))
+            self.assertNotRegex(before, r"(?m)^    inspect\s")  # only --help-all lists the utilities
 
     def test_global_help_language_and_literal_separator(self):
         for args in (["--help-all"], ["build", "--help-all"]):

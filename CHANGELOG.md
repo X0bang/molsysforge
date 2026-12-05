@@ -7,6 +7,7 @@
 - The pre-0.7 top-level import aliases (`molsysforge.auth`, `molsysforge.workflow`, `molsysforge.store.managed` and 39 others) and their registry `_compat.py`. Import from the canonical subpackages (`molsysforge.store.auth`, `molsysforge.pipeline.workflow`, ...).
 - `web-inspect`, `web-upload` and `web-step`, form debugging commands that could post to CHARMM-GUI outside the task records. `web-login` stays.
 - `jobs clean`, `jobs restore` and `jobs remember`. A task already in a `.charmm-gui-trash` quarantine can be moved back by hand.
+- The version-1 website handoff: `prepare`, `plan`, `run`, the top-level `resume`, `status`, `attach` and `download`, and the `version: 1` example configurations. `build` uploads and prepares the structures itself; a build YAML must use `version: 2`. A run started with `run` before 0.12.0 can still be finished with molsysforge 0.11.0.
 
 ### Changed
 

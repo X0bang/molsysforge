@@ -199,8 +199,6 @@ Do not mix YAML with direct structure/modeling parameters such as `--protein`, `
 
 The current `version: 2` YAML supports the separate protein PDB plus ligand entry point and does not support moving every CLI option into the configuration; complex selection, SMILES for anything but a `.pdbqt` ligand (`ligand_smiles`), `--components` multi-component systems and the like need the corresponding direct entry point/component manifest. For batches or parameter sweeps, use the [batch manifest](BATCH.md) and the [sweep manifest](SWEEP.md). To build the membrane through the website Membrane Builder instead of the Quick Bilayer API (lipid counts, ion placement, force field, HMR and other step-6 options), set `builder: web`; see [Website Membrane Builder](WEB-BUILDER.md) (experimental).
 
-Version 1 `plan/run/resume` is only for source tasks that have completed PDB Reader/CGenFF; it cannot upload local structures and should not be confused with version 2 `build / jobs resume`. Version 1's `ligand_parameters_ready` is a user statement, not evidence that remote preparation succeeded.
-
 ## Official tokens and custom login locations
 
 ### Session renewal for long jobs
@@ -276,10 +274,9 @@ molsysforge --token-file ~/.charmmgui_token build system.yaml \
 
 ```bash
 molsysforge account list
-molsysforge status 1234567890 --diagnostic
 ```
 
-`account list` reads the local JWT lifetime without verifying its signature; `status JOBID` reads a job's remote state read-only. (`auth` still works in 0.12 but is deprecated.) A newly uploaded task with `status=null` does not mean preparation is complete.
+`account list` reads the local JWT lifetime without verifying its signature. (`auth` still works in 0.12 but is deprecated.)
 
 ## Standalone validation or adding a GROMACS check
 

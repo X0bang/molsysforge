@@ -160,13 +160,11 @@ class PackageArchitectureTests(unittest.TestCase):
         with self.assertRaises(ToolError):
             yaml.load("same: 1\nsame: 2\n", Loader=configuration.UniqueLoader)
 
-    def test_readonly_inspect_and_plan_dispatch_use_actual_implementations(self):
-        archive, path = self.root / "model.tgz", self.root / "plan.yaml"
+    def test_readonly_inspect_dispatch_uses_actual_implementation(self):
+        archive = self.root / "model.tgz"
         archive.write_bytes(archive_bytes({"step5_assembly.pdb": pdb("LIG")}))
-        atomic_write(path, yaml.safe_dump(config()))
         for language in ("zh", "en"):
-            for args, expected_key in ((["inspect", str(archive), "--ligand", "LIG"], "passed"),
-                                       (["plan", str(path)], "ready_to_submit")):
+            for args, expected_key in ((["inspect", str(archive), "--ligand", "LIG"], "passed"),):
                 stdout, stderr = io.StringIO(), io.StringIO()
                 with self.subTest(args=args, language=language), contextlib.redirect_stdout(stdout), \
                         contextlib.redirect_stderr(stderr), patch("requests.Session.request", side_effect=AssertionError("No POST or GET")):
@@ -179,7 +177,7 @@ class PackageArchitectureTests(unittest.TestCase):
         session = self.root / "test.token"
         atomic_write(session, token())
         for language in ("zh", "en"):
-            for args in (["auth", "--jobid", "234"], ["status", "234"], ["status", "234", "--diagnostic"]):
+            for args in (["auth", "--jobid", "234"],):
                 stdout, stderr = io.StringIO(), io.StringIO()
                 with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr), \
                         patch("requests.Session.request", side_effect=AssertionError("No network")), \

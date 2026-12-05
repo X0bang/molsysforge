@@ -29,7 +29,7 @@ Local regression covers English/Python 3.13 and Chinese/Python 3.10, and additio
 | Background and queues | Real locks/worker process launch, stable PID, watch interruption not stopping tasks, deferral on lock conflicts, pending-state recovery, sealing and reuse of source preparation |
 | Tasks and products | Single directory, move/relink, backups of edited notes, invalidation of damaged evidence, restoring the model from the original archive, private download staging and visible previews |
 | Continuing a named precheck | check → build in the same directory, no repeated chemical processing, one-time modeling settings, sealing of inputs/source files, move and cleanup recovery, refusal of tampering before authentication, priority of unknown submissions, explicit scope of precheck reports and PNGs |
-| Task index and quarantine | forget's default read-only plan, backup and recovery; clean/restore non-overwriting whole moves, protection of running/unknown-submission/dependency cases, receipt and identity verification after faults |
+| Task index | forget's default read-only plan, refusal of running and unknown-submission tasks, recheck under the task lock, forgetting a task whose directory is gone; relink identity check |
 | Reports and status | Diagnostics for current/old tasks, separation of the last remote record from the local process, specific failures/missing files, time format and requested/applied sources |
 | Release and installation | Source allowlist, source/package module agreement, wheel RECORD/license, update SHA256, no entry switch on failure, old installations kept |
 

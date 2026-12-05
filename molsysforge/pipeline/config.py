@@ -1,44 +1,7 @@
-"""Strict user configuration mapped only to known remote form fields."""
+"""The Quick Bilayer request built from a normalized API configuration."""
 
-import math
-from difflib import get_close_matches
-from pathlib import Path
-import re
-
-import yaml
-
-from molsysforge.store.identifiers import job_id
-from molsysforge.store.auth import ToolError
 from molsysforge.chem.structure import analyze_pdb
-from ..chem.lipids import KNOWN_LIPIDS
-from ..store.configuration import UniqueLoader, unique_mapping, bind_config_error
-
-
-from molsysforge.store.configuration import mapping, number, composition, validate_config
-
-def load_config(path):
-    try:
-        return _load_config(path)
-    except ToolError as error:
-        bind_config_error(error, path, command="plan")
-        raise
-
-
-def _load_config(path):
-    path = Path(path).expanduser()
-    try:
-        value = yaml.load(path.read_text(encoding="utf-8"), Loader=UniqueLoader)
-    except yaml.YAMLError as error:
-        mark = getattr(error, "problem_mark", None)
-        raise ToolError("Invalid YAML configuration.", key="config.yaml", params={
-            "path": str(path), "line": mark.line + 1 if mark else 1,
-            "column": mark.column + 1 if mark else 1}) from None
-    except UnicodeError:
-        raise ToolError("Invalid YAML configuration.", key="config.encoding", params={"path": str(path)}) from None
-    config = validate_config(value)
-    if config["input_pdb"]:
-        config["input_pdb"] = str((path.parent / config["input_pdb"]).resolve())
-    return config
+from molsysforge.store.configuration import UniqueLoader, mapping, number, composition, validate_config  # noqa: F401 (re-exported)
 
 
 def payload_for(config):

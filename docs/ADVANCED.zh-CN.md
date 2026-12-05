@@ -199,8 +199,6 @@ HTML 输出文件需尚未存在。网络中断或 Ctrl-C 后恢复原任务，�
 
 当前 `version: 2` YAML 支持独立蛋白 PDB 加配体入口，不支持把所有 CLI 选项任意搬进配置；复合物选择、`.pdbqt` 配体以外的 SMILES（`.pdbqt` 用 `ligand_smiles`）、`--components` 多组分等需使用对应直接入口/组分清单。批量或参数扫描分别使用 [批量清单](BATCH.zh-CN.md) 和 [扫描清单](SWEEP.zh-CN.md)。要改用官网 Membrane Builder 而不是 Quick Bilayer API 建膜（按脂质个数定尺寸、选择离子放置方式、力场、HMR 等第 6 步选项），设置 `builder: web`，见[网页 Membrane Builder](WEB-BUILDER.zh-CN.md)（实验性）。
 
-版本 1 的 `plan/run/resume` 只用于已完成 PDB Reader/CGenFF 的源任务，不能上传本地结构，不要与版本 2 的 `build / jobs resume` 混淆。版本 1 的 `ligand_parameters_ready` 是用户声明，不是远端准备成功的证据。
-
 ## 官方 token 与自定义登录位置
 
 ### 长任务会话续期
@@ -276,10 +274,9 @@ molsysforge --token-file ~/.charmmgui_token build system.yaml \
 
 ```bash
 molsysforge account list
-molsysforge status 1234567890 --diagnostic
 ```
 
-`account list` 只读取本地 JWT 的有效期，不验证签名；`status JOBID` 以只读方式查询任务的远端状态。（`auth` 在 0.12 仍可用，但已弃用。）`status=null` 的新上传任务不代表准备完成。
+`account list` 只读取本地 JWT 的有效期，不验证签名。（`auth` 在 0.12 仍可用，但已弃用。）
 
 ## 独立验证或补 GROMACS 检查
 

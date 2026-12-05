@@ -26,7 +26,7 @@
 
 [Quick Bilayer 文档](https://www.charmm-gui.org/?doc=api&module=quickb) 明确要求有蛋白的体系从 PDB Reader job ID 开始，并公开 `heteroatoms`、`clone_job`、`ppm` 等参数。文档没有给出足以实现本地复合物上传、配体选择/参数化的完整调用序列。
 
-`heteroatoms=true` 为尝试保留非蛋白组分提供接口依据，但没有证据表明任意配体都能被此接口参数化。必须从准备好的任务出发，并检查实际输出。旧版 `version: 1` 配置中的 `ligand_parameters_ready` 是用户声明；新版 `build` 则检查实际前处理页面状态及当前任务的 PDB/PSF/配体参数链接后才进入建膜，仍须核对下载的实际参数与最终体系。
+`heteroatoms=true` 为尝试保留非蛋白组分提供接口依据，但没有证据表明任意配体都能被此接口参数化。必须从准备好的任务出发，并检查实际输出。旧版 `version: 1` 配置（0.12.0 已删除）中的 `ligand_parameters_ready` 是用户声明；新版 `build` 则检查实际前处理页面状态及当前任务的 PDB/PSF/配体参数链接后才进入建膜，仍须核对下载的实际参数与最终体系。
 
 [HTS 官方膜体系教程](https://www.charmm-gui.org/?doc=demo&id=hts&lesson=2) 展示同一 GPCR 与五个配体复合物的批量建膜，并包括配体参数化、PPM 取向、组装和 MD 输入生成。这确认网页能力，但不构成 HTS 公开 API 的证据。
 
@@ -65,7 +65,7 @@
 - 已使用 Python requests 直接登录官网表单并保存独立 Cookie 会话，无需浏览器，也没有读取用户浏览器 Cookie。API JWT 与 Cookie 可来自同一个账户，但两者不能互换。
 - `login --web` 一次输入密码即可建立 API 与 HTTP 会话；`web-login` 可单独更新 Cookie；两种凭据以 0600 保存，密码不写文件。
 - 已通过 HTTP 上传 CrtW 复合物并完成真实 CGenFF 前处理，取得源 PDB/PSF 与配体 RTF/PRM。前处理成功后再把源 job ID 交给 Quick Bilayer，而不是假设 `heteroatoms=true` 会自动生成配体参数。
-- 增加 `version: 2` 输入配置、`build` 和 `build-resume`：独立蛋白 PDB + 单分子 SDF → 本地化学/坐标检查 → HTTP 上传与参数化 → 官方建膜 API → 下载及后续验证。`version: 1` 的已准备 job ID 路线继续保留。
+- 增加 `version: 2` 输入配置、`build` 和 `build-resume`：独立蛋白 PDB + 单分子 SDF → 本地化学/坐标检查 → HTTP 上传与参数化 → 官方建膜 API → 下载及后续验证。`version: 1` 的已准备 job ID 路线当时继续保留，0.12.0 起已删除。
 - 写请求先保存独占提交意图；POST 遇到 307/308 不重发。来源检查限定官网 HTTPS；下载流式检查 tar 内容和 gzip CRC，失败文件保留。
 - 本节写入时 Quick Bilayer 实测尚在运行，新的完整 `build` 也已启动；**尚未宣称最终下载、GROMACS 编译或端到端验证成功**。最终验收记录应补充实际产物与检查报告。
 

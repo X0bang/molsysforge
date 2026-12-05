@@ -11,7 +11,6 @@ from . import __version__
 from molsysforge.remote.api import Client
 from molsysforge.pipeline.artifacts import inspect_archive
 from molsysforge.store.auth import ToolError, atomic_json, atomic_write, default_token_path, load_token, resolve_cookie_path, token_info
-from molsysforge.pipeline.config import load_config, plan, validate_config
 from molsysforge.pipeline import workflow
 from molsysforge.locales.i18n import set_language, t
 from .presentation.summaries import brief, precheck_summary, report_summary
@@ -91,12 +90,6 @@ def parser():
     auth = commands.add_parser("auth", help=t('help.text.16'))
     auth.add_argument("--check", action="store_true", help=t('help.text.17'))
     auth.add_argument("--jobid", help=t('help.text.18'))
-    check = commands.add_parser("plan", help=t('help.text.19'))
-    check.add_argument("config", type=Path)
-    prepare = commands.add_parser("prepare", help=t('help.text.20'))
-    prepare.add_argument("pdb", type=Path)
-    prepare.add_argument("--ligand", action="append", required=True)
-    prepare.add_argument("--out", required=True, type=Path)
     inputs = commands.add_parser("inputs", help=t('help.text.21'))
     inputs.add_argument("--protein", type=Path, required=True)
     inputs.add_argument("--ligand", type=Path, required=True)
@@ -291,25 +284,6 @@ def parser():
     validate.add_argument("--out", type=Path, required=True, help=t('help.text.81'))
     validate.add_argument("--grompp", action="store_true")
     validate.add_argument("--gmx", default="gmx")
-    run = commands.add_parser("run", help=t('help.text.82'))
-    run.add_argument("config", type=Path)
-    run.add_argument("--out", required=True, type=Path)
-    resume = commands.add_parser("resume", help=t('help.text.83'))
-    resume.add_argument("directory", type=Path)
-    for command in (run, resume):
-        command.add_argument("--wait", action="store_true", help=t("help.legacy_wait"))
-        command.add_argument("--interval", type=int, default=30, help=t("help.interval"))
-        command.add_argument("--max-wait", type=int, default=21600, help=t("help.max_wait"))
-        command.add_argument("--pdb-member", help=t('help.text.94'))
-    status = commands.add_parser("status", help=t('help.text.84'))
-    status.add_argument("jobid")
-    status.add_argument("--diagnostic", action="store_true", help=t('help.text.85'))
-    attach = commands.add_parser("attach", help=t('help.text.86'))
-    attach.add_argument("directory", type=Path)
-    attach.add_argument("--jobid", required=True)
-    download = commands.add_parser("download", help=t('help.text.87'))
-    download.add_argument("jobid")
-    download.add_argument("--out", type=Path, required=True)
     inspect = commands.add_parser("inspect", help=t('help.text.88'))
     inspect.add_argument("archive", type=Path)
     inspect.add_argument("--ligand", action="append", required=True, help=t('help.text.89'))
@@ -338,18 +312,11 @@ def dispatch(args):
         'build-resume': 'build_resume',
         'validate': 'validate',
         'web-login': 'web_login',
-        'prepare': 'prepare',
         'login': 'login',
         'account': 'account',
         'logout': 'logout',
-        'plan': 'plan',
         'inspect': 'inspect',
         'auth': 'auth',
-        'status': 'status',
-        'download': 'download',
-        'attach': 'attach',
-        'run': 'run',
-        'resume': 'resume',
     }
     if args.command in DEPRECATED:
         print(_safe(t("cli.deprecated", command=args.command, replacement=DEPRECATED[args.command])), file=sys.stderr)

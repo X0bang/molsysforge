@@ -18,7 +18,7 @@ from molsysforge.remote.api import API_BASE, AuthError, Client, SubmissionUnknow
 from molsysforge.pipeline.artifacts import inspect_archive
 from molsysforge.store.auth import ToolError, atomic_write, load_token, normalize_token, token_info
 from molsysforge.cli import main
-from molsysforge.pipeline.config import load_config, plan, payload_for
+from molsysforge.pipeline.config import plan, payload_for
 from molsysforge.store.configuration import validate_config
 from molsysforge.pipeline import workflow
 from molsysforge.chem.structure import analyze_pdb
@@ -261,8 +261,11 @@ class ApiTests(TemporaryTest):
 
 
 class ConfigTests(TemporaryTest):
-    def test_incomplete_example_is_a_plan_not_a_submission(self):
-        proposal = plan(load_config(Path(__file__).parents[1] / "examples/membrane-ligand.yaml"))
+    def test_unprepared_config_is_a_plan_not_a_submission(self):
+        value = config()
+        value["source_job_id"] = None
+        value["preparation"]["ligand_parameters_ready"] = False
+        proposal = plan(validate_config(value))
         self.assertFalse(proposal["ready_to_submit"])
         self.assertEqual(len(proposal["blockers"]), 2)
 
@@ -300,10 +303,10 @@ class ConfigTests(TemporaryTest):
                 validate_config(value)
 
     def test_duplicate_yaml_fields_are_rejected(self):
-        path = self.root / "config.yaml"
-        atomic_write(path, "version: 1\nversion: 1\n")
+        import yaml
+        from molsysforge.store.configuration import UniqueLoader
         with self.assertRaisesRegex(ToolError, "unique"):
-            load_config(path)
+            yaml.load("version: 1\nversion: 1\n", Loader=UniqueLoader)
 
     def test_local_pdb_missing_ligand_blocks_submission(self):
         path = self.root / "input.pdb"
@@ -346,19 +349,6 @@ class ArtifactTests(TemporaryTest):
 
 
 class StructureTests(TemporaryTest):
-    def test_prepare_creates_handoff_without_credentials_or_network(self):
-        path = self.root / "input.pdb"
-        atomic_write(path, pdb("LIG"))
-        output = self.root / "preparation"
-        with patch("requests.Session.request") as request, contextlib.redirect_stdout(io.StringIO()):
-            self.assertEqual(main(["prepare", str(path), "--ligand", "LIG", "--out", str(output)]), 0)
-        request.assert_not_called()
-        prepared = load_config(output / "system.yaml")
-        self.assertIsNone(prepared["source_job_id"])
-        self.assertFalse(prepared["preparation"]["ligand_parameters_ready"])
-        self.assertEqual(prepared["input_pdb"], str(path))
-        self.assertTrue((output / "preparation.json").exists())
-
     def test_nan_coordinates_are_rejected(self):
         path = self.root / "invalid.pdb"
         line = pdb("LIG")

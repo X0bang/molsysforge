@@ -22,8 +22,8 @@ DOC_FILES = ("docs/INSTALL.md", "docs/ADVANCED.md", "docs/ARCHITECTURE.md", "doc
              "docs/INSTALL.zh-CN.md", "docs/ADVANCED.zh-CN.md", "docs/ARCHITECTURE.zh-CN.md", "docs/TESTING.zh-CN.md", "docs/RECOVERY.zh-CN.md", "docs/BATCH.zh-CN.md", "docs/SWEEP.zh-CN.md", "docs/PREVIEW.zh-CN.md", "docs/COMPONENTS.zh-CN.md", "docs/I18N-TODO.zh-CN.md", "docs/CONVERSION.zh-CN.md", "docs/FEATURES.zh-CN.md", "docs/WEB-BUILDER.zh-CN.md", "docs/PYTHON-API.zh-CN.md", "docs/MCP.zh-CN.md")
 SCRIPT_FILES = ("scripts/build_release.py", "scripts/install_user.py")
 SKILL_FILES = ("skills/molsysforge/SKILL.md",)
-EXAMPLE_FILES = ("examples/batch.yaml", "examples/crtw-build.yaml", "examples/membrane-ligand.yaml",
-                 "examples/crtw-beta-carotene.yaml", "examples/sweep.yaml", "examples/components.yaml",
+EXAMPLE_FILES = ("examples/batch.yaml", "examples/crtw-build.yaml",
+                 "examples/sweep.yaml", "examples/components.yaml",
                  "examples/default-build.yaml", "examples/web-build.yaml")
 
 

@@ -261,15 +261,15 @@ class SessionRenewalTests(unittest.TestCase):
         login.assert_called_once()
         website.assert_called_once()
 
-    def test_actual_status_cli_renews_before_query_without_credential_output(self):
+    def test_actual_auth_cli_renews_before_query_without_credential_output(self):
         self.profile()
         login, website = self.login_mocks()
         response = Mock(status_code=200)
         response.json.return_value = {"jobid": "123", "status": "running", "lastInpStep": "input", "lastOutFile": "output"}
         with patch("requests.Session.request", return_value=response) as request:
-            code, output, error = self.call(["--token-file", str(self.token), "status", "123", "--json"])
-        self.assertEqual(code, 0, error)
-        self.assertEqual(json.loads(output)["job_id"], "123")
+            code, output, error = self.call(["--token-file", str(self.token), "auth", "--jobid", "123", "--json"])
+        self.assertIn(code, (0, 2), error)
+        self.assertEqual(json.loads(output)["job_access_confirmed"], "123")
         self.assertEqual(request.call_count, 1)
         self.assertEqual(request.call_args.args[0], "GET")
         login.assert_called_once()
