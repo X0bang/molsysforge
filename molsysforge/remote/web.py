@@ -106,12 +106,12 @@ def merged_form_data(form, overrides=None, uploads=()):
     """Record exactly the repeated scalar pairs sent by requests."""
     overrides = overrides or {}
     if not isinstance(overrides, dict):
-        raise ToolError(key="web.overrides_invalid", next_step="molsysforge web-step -h")
+        raise ToolError(key="web.overrides_invalid")
     pairs = [(key, value) for key, value in form_data(form) if key not in overrides and key not in uploads]
     for key, value in overrides.items():
         values = value if isinstance(value, (list, tuple)) else [value]
         if not isinstance(key, str) or any(isinstance(item, (dict, list, tuple)) for item in values):
-            raise ToolError(key="web.overrides_invalid", next_step="molsysforge web-step -h")
+            raise ToolError(key="web.overrides_invalid")
         pairs.extend((key, item) for item in values)
     return pairs
 

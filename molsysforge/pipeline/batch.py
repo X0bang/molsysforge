@@ -264,20 +264,6 @@ def initialize(config_path, directory, *, register=True, progress=None, name=Non
 
 
 def _task_directory(job):
-    """Retained completed children keep their original row path and UUID."""
-    from ..store.quarantine import resolve_directory
-    if ('task_id' not in job and not job.get('started') and not job.get('source_job_id') and not job.get('build_job_id')
-            and job['state'] in ('pending', 'preparing_local', 'local_failed')):
-        # A row that never produced a task cannot own an older quarantined one
-        # that merely used the same path.
-        return Path(job['directory'])
-    retained = resolve_directory(job['directory'], job.get('task_id'))
-    if retained is not None:
-        if retained != Path(job['directory']).resolve():
-            job['retained_directory'] = str(retained)
-        else:
-            job.pop('retained_directory', None)
-        return retained
     return Path(job['directory'])
 
 

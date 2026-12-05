@@ -85,10 +85,10 @@ molsysforge login
 按提示输入邮箱和密码。程序同时建立 API 和官网会话，并保存到 `~/.config/molsysforge/`，凭据文件权限为 0600，密码不保存。换工作目录仍可使用，过期后重新 `login` 即可。
 
 ```bash
-molsysforge auth
+molsysforge account list
 ```
 
-`auth` 默认只查看本地状态，不打印凭据。`web_session_saved` 不等于服务器会话一定仍有效。官方 token 的高级复用方式见 [docs/ADVANCED.md](ADVANCED.zh-CN.md)。
+`account list` 只根据本地文件显示每个已保存账号的登录状态和剩余有效期，不打印凭据；本地保存的会话在服务器上仍可能已过期。官方 token 的高级复用方式见 [docs/ADVANCED.md](ADVANCED.zh-CN.md)。
 
 长任务可使用 `molsysforge login --remember`：密码仅保存到系统凭据库，令牌到期后重新登录 API 和网页；不重发建模 POST。服务器没有可用凭据库时，可设置 `MOLSYSFORGE_PASSWORD_COMMAND` 为返回单行密码的可信命令，再执行 `login --email 邮箱`。命令和密码不写入配置，普通 `login` 不记住密码。`doctor` 显示 JWT 剩余时间（本地解码，不验证服务端状态）；`logout` 清除所选本地会话和对应记住的密码，不删除任务或撤销已发令牌。详见 [会话续期](ADVANCED.zh-CN.md#长任务会话续期)。
 
@@ -270,7 +270,7 @@ molsysforge jobs watch receptor-a
 
 输入选择、配体姿势、氢处理及断链策略在预检时固定。接续时仅传建模参数，不混用 YAML、原始结构、`--hydrogens` 或输入处理选项；不能改任务名或输出目录。第一次 `build --from-check`（即使加了 `--dry-run`，或随后登录检查失败）就会固定膜、离子和末端等设置。相同设置可以重试；不同设置需要新任务。若直接 `jobs resume NAME`，会固定默认设置；需要自定义时先用 `build --from-check`。
 
-预检失败或中断会保留命名任务及诊断，不静默重做或覆盖。修正原文件后使用新的任务名/目录重新预检；不要直接编辑封存的 `inputs/` 或隐藏证据。`jobs clean/restore` 可以可恢复地整理这类任务，但不会把失败预检变成可提交任务。建模前的 `jobs report` 只报告本地检查，预览也是输入结构，不是最终模型；取得最终模型后才可 `jobs export`。
+预检失败或中断会保留命名任务及诊断，不静默重做或覆盖。修正原文件后使用新的任务名/目录重新预检；不要直接编辑封存的 `inputs/` 或隐藏证据。建模前的 `jobs report` 只报告本地检查，预览也是输入结构，不是最终模型；取得最终模型后才可 `jobs export`。
 
 不指定 `check --name` 时，仍使用独立预检目录（默认 `charmm-gui-checks/<时间戳>/`）；这种旧式预检不能用 `--from-check` 接续。YAML、batch、sweep 仍走各自已有的准备/恢复流程，暂不支持把独立预检作为输入引用。
 
@@ -280,12 +280,12 @@ molsysforge jobs watch receptor-a
 molsysforge build \
   --complex bound-complex.pdb --accept-conect-bond-orders --dry-run
 molsysforge login
-molsysforge build-resume
+molsysforge jobs resume
 ```
 
 `--dry-run` 不上传，保存准备好的本地任务。之后恢复会提交该任务，不需要重新处理输入。
 
-遇到登录过期：`login` 后 `build-resume`。遇到写请求响应不确定，程序保留提交意图，不盲目重发以免产生重复任务；此类异常可能仍需人工核对远端任务，不能保证所有网站异常都自动恢复。
+遇到登录过期：`login` 后 `jobs resume`。遇到写请求响应不确定，程序保留提交意图，不盲目重发以免产生重复任务；此类异常可能仍需人工核对远端任务，不能保证所有网站异常都自动恢复。
 
 ### 先预检，再继续同一任务
 
@@ -345,10 +345,10 @@ molsysforge jobs relink receptor-a /new/path/receptor-a
 ```bash
 # 最近任务，无需记住中间文件路径
 molsysforge jobs
-molsysforge build-resume
+molsysforge jobs resume
 
 # 多任务时，也可指定任务目录
-molsysforge build-resume /path/to/run
+molsysforge jobs resume /path/to/run
 
 # 默认后台运行，按需查看日志
 molsysforge build --name receptor-a --protein protein.pdb --ligand bound.sdf
@@ -374,7 +374,7 @@ molsysforge jobs watch receptor-a
 
 ### 后台运行
 
-`build`、`build-resume` 和 `jobs resume` 默认在后台运行。启动前在前台完成本地准备和登录检查；启动后显示任务名、PID、日志和查看命令。关闭终端不影响任务，退出 `watch` 也不会停止建模。
+`build` 和 `jobs resume` 默认在后台运行。启动前在前台完成本地准备和登录检查；启动后显示任务名、PID、日志和查看命令。关闭终端不影响任务，退出 `watch` 也不会停止建模。
 
 ```bash
 molsysforge jobs list
@@ -384,7 +384,7 @@ molsysforge --foreground build system.yaml --name receptor-b
 molsysforge --foreground jobs resume receptor-b  # 脚本/Slurm：等待并返回最终退出码
 ```
 
-`jobs status/list` 区分本地进程与远端记录：没有活动运行锁时，不把旧的 `running` 阶段当成当前仍在执行；未查询官网时，远端阶段标为“上次记录”。旧错误记录也按类别区分远端失败、本地失败、暂停与未知提交。JSON 保留原字段，新增 `execution_summary` 和只读 `submission_evidence`；诊断不修改提交意图或重发请求。
+`jobs status` 开头是 `summary` 块（名称、目录、状态、是否运行、结果、是否通过、是否需复核、警告数、是否有未知提交、下一步、任务号、报告和归档路径）；脚本和 agent 应读这一块，而不是其后的详细字段。`jobs status/list` 区分本地进程与远端记录：没有活动运行锁时，不把旧的 `running` 阶段当成当前仍在执行；未查询官网时，远端阶段标为“上次记录”。旧错误记录也按类别区分远端失败、本地失败、暂停与未知提交。JSON 保留原字段，新增 `execution_summary` 和只读 `submission_evidence`；诊断不修改提交意图或重发请求。
 
 后台进程结束时，macOS 尝试系统通知，Linux 桌面在可用时使用 `notify-send`。通知不发送账户或结构内容；缺少通知服务、无桌面的服务器或发送失败均不影响任务结果。服务器上可用 `jobs watch NAME` 或 `tail -f NAME/run.log` 查看进度；暂不发送邮件或 webhook。
 
@@ -415,7 +415,7 @@ molsysforge jobs resume receptor-a
 molsysforge jobs report receptor-a
 molsysforge jobs report receptor-a --format text
 molsysforge jobs report receptor-a --format html --out result.html
-molsysforge build-resume  # 继续最近任务
+molsysforge jobs resume  # 继续最近任务
 ```
 
 主要输出为任务目录内的 `charmm-gui.tgz`、`model/` 和 `report.txt`；完整 JSON 验收证据在 `.charmm-gui/results/validation.json`。检测到 GROMACS 时自动执行输入编译检查，不运行 MD。
@@ -435,9 +435,7 @@ molsysforge jobs export receptor-a --to ./my-model
 
 验收未通过的任务也可交付诊断报告，报告和终端仍明确显示失败，不会标成通过。尚未完成下载及验收的任务不能导出。成功下载后清理本次 `.download-*` 与 `.normalized-*`；导出及下载恢复时，也会清理与已验证归档字节完全匹配的历史临时副本。失败或不匹配的响应保留用于诊断，不做全目录清理。
 
-不再需要的本地索引可用 `jobs forget NAME` 查看计划，确认后加 `--yes` 归档；任务文件全部保留。可用 `jobs relink NAME /path/to/NAME` 恢复注册。运行中或提交结果不明的任务不能清理索引；此命令不取消官网任务，也不释放模型占用的磁盘空间。
-
-需要连同任务目录一起整理时，`jobs clean NAME` 默认只预览，`--yes` 才将整个不活动任务移到旁边的 `.charmm-gui-trash/<操作编号>/task/`，不复制或永久删除文件。`jobs restore 操作编号` 预览恢复，确认后加 `--yes`；`--to 新目录 --no-register` 可在原位置或名称被占用时只恢复文件。隔离不会释放磁盘空间，不取消官网任务；活动任务、未知提交和未完成批次成员会被保护。详细限制见[恢复说明](RECOVERY.zh-CN.md)。
+不再需要的任务可用 `jobs forget NAME` 查看计划，加 `--yes` 从本地索引中移除；任务文件全部保留，之后可自行删除目录。运行中或提交结果不明的任务会被拒绝。此命令不取消网站任务。移动任务目录后，用 `jobs relink NAME /新/路径` 更新注册。详见[恢复](RECOVERY.zh-CN.md)。
 
 ## 批量、扫描与多组分
 
@@ -483,7 +481,7 @@ export MOLSYSFORGE_LANG=zh  # 中文；改为 en 切换英文
 # unset MOLSYSFORGE_LANG   # 恢复按系统语言自动检测
 ```
 
-全局参数可放在子命令前或后。login、check、build/build-resume、status、update 和 jobs list/status/resume 在交互终端显示易读摘要；重定向、管道、未注册摘要的命令及 `--json` 保持 JSON 输出。JSON 字段名、结构及错误 category 不翻译。`jobs report --format text/html` 可显式选择报告格式。服务器语言为 C 或英文时，可在 `~/.bashrc` 设置 `export MOLSYSFORGE_LANG=zh`，再打开新终端。尚未迁移的旧英文文案见 [清单](I18N-TODO.zh-CN.md)。
+全局参数可放在子命令前或后。login、check、build / jobs resume、status、update 和 jobs list/status/resume 在交互终端显示易读摘要；重定向、管道、未注册摘要的命令及 `--json` 保持 JSON 输出。JSON 字段名、结构及错误 category 不翻译。`jobs report --format text/html` 可显式选择报告格式。服务器语言为 C 或英文时，可在 `~/.bashrc` 设置 `export MOLSYSFORGE_LANG=zh`，再打开新终端。尚未迁移的旧英文文案见 [清单](I18N-TODO.zh-CN.md)。
 
 ## 科学边界与验证
 

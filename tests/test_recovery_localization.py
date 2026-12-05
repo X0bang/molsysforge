@@ -75,26 +75,12 @@ class RecoveryLocalizationTests(unittest.TestCase):
                 auth.assert_not_called()
         self.network.assert_not_called()
 
-    def test_preparation_blockers_are_bilingual_without_changing_legacy_plan_or_error(self):
-        path = self.root / 'API settings.yaml'
+    def test_preparation_blockers_keep_the_legacy_error_and_never_post(self):
         raw = fixtures.config()
         raw['source_job_id'] = None
         raw['preparation']['ligand_parameters_ready'] = False
-        path.write_text(yaml.safe_dump(raw))
         proposal = workflow.plan(raw)
         legacy = 'Preparation incomplete: ' + ' '.join(proposal['blockers'])
-        for language, text in (('zh', '前处理尚未完成'), ('en', 'Preparation is incomplete')):
-            with patch('molsysforge.store.auth.load_token', return_value=(fixtures.token(), str(self.root / 'session.token'))):
-                code, _, error = self.call(['run', str(path), '--out', str(self.root / 'not-created')], language)
-            self.assertEqual(code, 2, error)
-            self.assertIn(text, error)
-            self.assertIn('source_job_id', error)
-            self.assertIn('ligand_parameters_ready: true', error)
-            command = shlex.join(['molsysforge', 'plan', str(path)])
-            self.assertIn(command, error)
-            code, output, _ = self.call(shlex.split(command)[1:], language)
-            self.assertEqual(code, 2)
-            self.assertEqual(json.loads(output)['blockers'], proposal['blockers'])
         client = Mock()
         with self.assertRaises(ToolError) as caught:
             workflow.start(client, raw, self.root / 'new')
@@ -196,7 +182,7 @@ class RecoveryLocalizationTests(unittest.TestCase):
             self.assertEqual(caught.exception.category, 'archive_preparing')
             self.assertTrue(caught.exception.retryable)
             self.assertGreater(caught.exception.retry_after_seconds, 500)
-            self.assertEqual(shlex.split(caught.exception.next_step), ['molsysforge', 'resume', str(directory), '--wait'])
+            self.assertEqual(shlex.split(caught.exception.next_step), ['ls', '-l', str(directory / 'run.json')])
         client.download.assert_not_called()
         client.status.assert_not_called()
         client.submit.assert_not_called()

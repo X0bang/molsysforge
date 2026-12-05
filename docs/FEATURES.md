@@ -85,10 +85,10 @@ molsysforge login
 Enter your email and password when prompted. The program establishes both the API and website sessions and saves them to `~/.config/molsysforge/`; credential files have mode 0600 and the password is not saved. The session keeps working from other directories. When it expires, run `login` again.
 
 ```bash
-molsysforge auth
+molsysforge account list
 ```
 
-By default `auth` only inspects local state and does not print credentials. `web_session_saved` does not mean the server session is still valid. For advanced reuse of an official token, see [docs/ADVANCED.md](ADVANCED.md).
+`account list` shows each saved account's login state and remaining validity from local files only, without printing credentials; a saved session may still have expired on the server. For advanced reuse of an official token, see [docs/ADVANCED.md](ADVANCED.md).
 
 For long jobs, use `molsysforge login --remember`. The password is stored only in the system credential store, and when the token expires the program logs in again to both the API and the website. It does not resend modeling POSTs. On servers without a usable credential store, set `MOLSYSFORGE_PASSWORD_COMMAND` to a trusted command that prints the password on one line, then run `login --email EMAIL`. Neither the command nor the password is written to configuration, and a plain `login` does not remember the password. `doctor` shows the remaining JWT lifetime (decoded locally; server-side state is not checked). `logout` clears the selected local session and the corresponding remembered password; it does not delete tasks or revoke issued tokens. See [session renewal](ADVANCED.md#session-renewal-for-long-jobs).
 
@@ -270,7 +270,7 @@ molsysforge jobs watch receptor-a
 
 Input selection, ligand pose, hydrogen handling and the chain-break policy are fixed at precheck time. When continuing, pass only modeling parameters; do not mix in YAML, raw structures, `--hydrogens` or input-processing options, and the task name or output directory cannot be changed. The first `build --from-check` (even with `--dry-run`, or if the login check then fails) fixes the membrane, ion, terminus and other settings. The same settings can be retried; different settings need a new task. A direct `jobs resume NAME` fixes the default settings, so use `build --from-check` first if you need custom ones.
 
-A failed or interrupted precheck keeps the named task and its diagnostics and is never silently redone or overwritten. After fixing the original files, precheck again with a new task name/directory; do not edit the sealed `inputs/` or hidden evidence directly. `jobs clean/restore` can recoverably tidy such tasks but does not turn a failed precheck into a submittable one. Before modeling, `jobs report` only reports the local check and previews show the input structure rather than the final model; `jobs export` is available only once the final model has been obtained.
+A failed or interrupted precheck keeps the named task and its diagnostics and is never silently redone or overwritten. After fixing the original files, precheck again with a new task name/directory; do not edit the sealed `inputs/` or hidden evidence directly. Before modeling, `jobs report` only reports the local check and previews show the input structure rather than the final model; `jobs export` is available only once the final model has been obtained.
 
 Without `check --name`, the separate precheck directory is still used (default `charmm-gui-checks/<timestamp>/`); such a legacy precheck cannot be continued with `--from-check`. YAML, batch and sweep still use their own preparation/recovery workflows and do not yet support referencing a separate precheck as input.
 
@@ -280,12 +280,12 @@ Backbone breaks are blocked by default. To explicitly accept separate fragments,
 molsysforge build \
   --complex bound-complex.pdb --accept-conect-bond-orders --dry-run
 molsysforge login
-molsysforge build-resume
+molsysforge jobs resume
 ```
 
 `--dry-run` does not upload and saves the prepared local task. A later resume submits that task without reprocessing the inputs.
 
-If the login has expired, run `login`, then `build-resume`. If a write request has an uncertain response, the program keeps the submission intent and does not blindly resend it, to avoid creating duplicate tasks. Such cases may still need a manual check of the remote task; automatic recovery from every website error cannot be guaranteed.
+If the login has expired, run `login`, then `jobs resume`. If a write request has an uncertain response, the program keeps the submission intent and does not blindly resend it, to avoid creating duplicate tasks. Such cases may still need a manual check of the remote task; automatic recovery from every website error cannot be guaranteed.
 
 ### Precheck, then continue the same task
 
@@ -345,10 +345,10 @@ Progress is shown on stderr. Terminal stdout shows a readable summary, while pip
 ```bash
 # Most recent task; no need to remember intermediate paths
 molsysforge jobs
-molsysforge build-resume
+molsysforge jobs resume
 
 # With several tasks, you can also name a task directory
-molsysforge build-resume /path/to/run
+molsysforge jobs resume /path/to/run
 
 # Runs in the background by default; view the log as needed
 molsysforge build --name receptor-a --protein protein.pdb --ligand bound.sdf
@@ -374,7 +374,7 @@ Exit code 0 of a background launch only means that it started; `jobs status NAME
 
 ### Running in the background
 
-`build`, `build-resume` and `jobs resume` run in the background by default. Local preparation and the login check happen in the foreground first; after launch, the task name, PID, log and viewing command are shown. Closing the terminal does not affect the task, and leaving `watch` does not stop modeling.
+`build` and `jobs resume` run in the background by default. Local preparation and the login check happen in the foreground first; after launch, the task name, PID, log and viewing command are shown. Closing the terminal does not affect the task, and leaving `watch` does not stop modeling.
 
 ```bash
 molsysforge jobs list
@@ -384,7 +384,7 @@ molsysforge --foreground build system.yaml --name receptor-b
 molsysforge --foreground jobs resume receptor-b  # scripts/Slurm: wait and return the final exit code
 ```
 
-`jobs status/list` separates local processes from remote records. Without an active run lock, an old `running` stage is not treated as currently running; if the website was not queried, the remote stage is labeled "last recorded". Old error records are also classified as remote failure, local failure, paused or unknown submission. JSON keeps the original fields and adds `execution_summary` and the read-only `submission_evidence`; diagnostics do not modify submission intents or resend requests.
+`jobs status` starts with a `summary` block (name, directory, state, running, outcome, passed, review_required, warning_count, submission_unknown, next_step, job IDs, report and archive paths); scripts and agents should read it rather than the detailed fields below it. `jobs status/list` separates local processes from remote records. Without an active run lock, an old `running` stage is not treated as currently running; if the website was not queried, the remote stage is labeled "last recorded". Old error records are also classified as remote failure, local failure, paused or unknown submission. JSON keeps the original fields and adds `execution_summary` and the read-only `submission_evidence`; diagnostics do not modify submission intents or resend requests.
 
 When a background process ends, macOS attempts a system notification, and Linux desktops use `notify-send` when available. Notifications contain no account or structure content. A missing notification service, a headless server or a failed notification does not affect the task result. On a server, follow progress with `jobs watch NAME` or `tail -f NAME/run.log`; email and webhooks are not supported yet.
 
@@ -415,7 +415,7 @@ molsysforge jobs resume receptor-a
 molsysforge jobs report receptor-a
 molsysforge jobs report receptor-a --format text
 molsysforge jobs report receptor-a --format html --out result.html
-molsysforge build-resume  # continue the most recent task
+molsysforge jobs resume  # continue the most recent task
 ```
 
 The main outputs are `charmm-gui.tgz`, `model/` and `report.txt` in the task directory; the full JSON acceptance evidence is in `.charmm-gui/results/validation.json`. If GROMACS is detected, an input compilation check runs automatically. No MD is run.
@@ -435,9 +435,7 @@ Exports of old tasks keep the original acceptance version in the report. They st
 
 Tasks that fail acceptance can still deliver a diagnostic report; the report and terminal clearly show the failure and never mark it as passed. Tasks whose download and acceptance are unfinished cannot be exported. After a successful download, this run's `.download-*` and `.normalized-*` files are removed; export and download recovery also remove historical temporary copies whose bytes exactly match the verified archive. Failed or mismatched responses are kept for diagnosis, and no whole-directory cleanup is done.
 
-For a local index entry you no longer need, `jobs forget NAME` shows the plan, and adding `--yes` after confirmation archives it; all task files are kept. Use `jobs relink NAME /path/to/NAME` to restore the registration. Indexes of running tasks or tasks with an unknown submission outcome cannot be cleaned. This command does not cancel website jobs or free the disk space used by models.
-
-To tidy up the task directory as well, `jobs clean NAME` only previews by default; `--yes` moves the whole inactive task to `.charmm-gui-trash/<operation-id>/task/` alongside it, without copying or permanently deleting files. `jobs restore OPERATION_ID` previews the restore, and `--yes` performs it; `--to NEW_DIR --no-register` restores only the files when the original location or name is taken. Quarantine does not free disk space or cancel website jobs; active tasks, unknown submissions and members of unfinished batches are protected. For detailed limits, see [recovery](RECOVERY.md).
+For a task you no longer need, `jobs forget NAME` shows the plan and `--yes` removes it from the local index; task files are kept, and you can delete the directory yourself afterwards. Running tasks and tasks with an unknown submission outcome are refused. This command does not cancel website jobs. After moving a task directory, `jobs relink NAME /new/path` updates its registration. See [recovery](RECOVERY.md).
 
 ## Batches, sweeps and multi-component systems
 
@@ -483,7 +481,7 @@ export MOLSYSFORGE_LANG=zh  # Chinese; use en for English
 # unset MOLSYSFORGE_LANG   # restore detection from the system locale
 ```
 
-Global options can go before or after the subcommand. In an interactive terminal, login, check, build/build-resume, status, update and jobs list/status/resume show readable summaries; redirection, pipes, commands without a registered summary and `--json` keep JSON output. JSON field names, structure and error categories are not translated. `jobs report --format text/html` selects the report format explicitly. If the server locale is C or English, add `export MOLSYSFORGE_LANG=zh` to `~/.bashrc` and open a new terminal to use Chinese. Older English messages that have not been migrated are in [this list](I18N-TODO.md).
+Global options can go before or after the subcommand. In an interactive terminal, login, check, build / jobs resume, status, update and jobs list/status/resume show readable summaries; redirection, pipes, commands without a registered summary and `--json` keep JSON output. JSON field names, structure and error categories are not translated. `jobs report --format text/html` selects the report format explicitly. If the server locale is C or English, add `export MOLSYSFORGE_LANG=zh` to `~/.bashrc` and open a new terminal to use Chinese. Older English messages that have not been migrated are in [this list](I18N-TODO.md).
 
 ## Scientific scope and validation
 

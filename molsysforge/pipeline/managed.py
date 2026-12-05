@@ -100,7 +100,22 @@ def inspect_run(target, *, remote_check=False, token_file=None, full_check=False
     result['submission_evidence'] = submission_evidence(directory)
     result['execution_summary'] = describe_execution(result, target=str(target) if target is not None else None,
                                                     legacy_error=manifest.get('last_error'))
-    return result
+    return {"summary": task_summary(result), **result}
+
+
+def task_summary(result):
+    """The few fields that answer "where is this task and what next", first in `jobs status`.
+
+    Everything here is also elsewhere in the status; this block is the one to read.
+    """
+    execution, evidence = result.get("execution_summary", {}), result.get("submission_evidence", {})
+    return {"name": result.get("name"), "directory": str(task_root(Path(result["directory"]))),
+            "state": result.get("state"), "running": bool(execution.get("local_running")),
+            "outcome": execution.get("outcome"), "passed": result.get("passed"),
+            "review_required": result.get("review_required"), "warning_count": result.get("review_warning_count"),
+            "submission_unknown": bool(evidence.get("unknown")), "next_step": execution.get("next_step"),
+            "source_job_id": result.get("source_job_id"), "build_job_id": result.get("build_job_id"),
+            "report_file": result.get("report_file"), "archive": result.get("archive")}
 
 
 def list_runs():

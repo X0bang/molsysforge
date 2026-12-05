@@ -82,7 +82,7 @@ class LayerBoundaryTests(unittest.TestCase):
     def test_all_worker_module_entry_points_resume_offline_with_the_inherited_lock(self):
         # These records deliberately use tiny synthetic archive/cached evidence;
         # success here proves process/layout compatibility, not new chemistry.
-        for module in ("molsysforge.pipeline.background", "molsysforge.background", "molsysforge.store.background"):
+        for module in ("molsysforge.pipeline.background",):
             with self.subTest(module=module):
                 fixture = single_directory.SingleDirectoryTests()
                 fixture.setUp()

@@ -79,7 +79,7 @@ molsysforge update --prefix /path/to/user-software/molsysforge \
 
 两个路径选项必须同时提供；不会覆盖无法识别的现有命令。更新下载 GitHub 源包，并根据原 pip 配置安装依赖，需要网络、venv/ensurepip 和足够磁盘。更新锁防止同一安装根的并发更新。校验、依赖安装或健康检查失败不切换入口；中断时可再次运行更新。临时下载保留在安装根 `updates/`，旧版本/失败安装保留在 `releases/`。不读取或改写登录会话、任务和模型，也不会自动重提任何建模任务。
 
-尚无 `update` 的旧版本先获取新版源码/源包，执行一次 `bash install.sh`。新版本源码/源包也仍可直接执行该安装命令。旧版本可通过其 `venv/bin/molsysforge` 直接运行。安装器不提供旧安装版本的自动删除或卸载。`jobs clean` 仅用于可恢复地隔离任务，不用于清理安装目录，也不释放磁盘空间。
+尚无 `update` 的旧版本先获取新版源码/源包，执行一次 `bash install.sh`。新版本源码/源包也仍可直接执行该安装命令。旧版本可通过其 `venv/bin/molsysforge` 直接运行。安装器不提供旧安装版本的自动删除或卸载。
 
 ## 从 charmm-gui-cli 升级
 

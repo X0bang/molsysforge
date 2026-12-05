@@ -11,7 +11,6 @@ from . import __version__
 from molsysforge.remote.api import Client
 from molsysforge.pipeline.artifacts import inspect_archive
 from molsysforge.store.auth import ToolError, atomic_json, atomic_write, default_token_path, load_token, resolve_cookie_path, token_info
-from molsysforge.pipeline.config import load_config, plan, validate_config
 from molsysforge.pipeline import workflow
 from molsysforge.locales.i18n import set_language, t
 from .presentation.summaries import brief, precheck_summary, report_summary
@@ -88,30 +87,9 @@ def parser():
     web_login = commands.add_parser("web-login", help=t('help.text.11'))
     web_login.add_argument("--email")
     web_login.add_argument("--cookies", type=Path, help=t('help.text.12'))
-    web_inspect = commands.add_parser("web-inspect", help=t('help.text.13'))
-    web_inspect.add_argument("--doc", required=True)
-    web_inspect.add_argument("--out", type=Path, required=True)
-    web_inspect.add_argument("--cookies", type=Path)
-    web_upload = commands.add_parser("web-upload", help=t('help.text.14'))
-    web_upload.add_argument("pdb", type=Path)
-    web_upload.add_argument("--out", type=Path, required=True)
-    web_upload.add_argument("--project", choices=("membrane_bilayer", "pdbreader"), default="membrane_bilayer")
-    web_upload.add_argument("--cookies", type=Path)
-    web_step = commands.add_parser("web-step", help=t('help.text.15'))
-    web_step.add_argument("snapshot", type=Path)
-    web_step.add_argument("--out", type=Path, required=True)
-    web_step.add_argument("--set", dest="fields", action="append", default=[], metavar="NAME=VALUE")
-    web_step.add_argument("--file", dest="files", action="append", default=[], metavar="NAME=PATH")
-    web_step.add_argument("--cookies", type=Path)
     auth = commands.add_parser("auth", help=t('help.text.16'))
     auth.add_argument("--check", action="store_true", help=t('help.text.17'))
     auth.add_argument("--jobid", help=t('help.text.18'))
-    check = commands.add_parser("plan", help=t('help.text.19'))
-    check.add_argument("config", type=Path)
-    prepare = commands.add_parser("prepare", help=t('help.text.20'))
-    prepare.add_argument("pdb", type=Path)
-    prepare.add_argument("--ligand", action="append", required=True)
-    prepare.add_argument("--out", required=True, type=Path)
     inputs = commands.add_parser("inputs", help=t('help.text.21'))
     inputs.add_argument("--protein", type=Path, required=True)
     inputs.add_argument("--ligand", type=Path, required=True)
@@ -130,25 +108,9 @@ def parser():
     job_commands.add_parser("list", help=t('help.text.25'))
     job_forget = job_commands.add_parser("forget", help=t("cleanup.forget_help"))
     job_forget.add_argument("target", help=t('help.text.27'))
-    job_forget.add_argument("--missing", action="store_true", help=t("cleanup.missing_help"))
     confirmation = job_forget.add_mutually_exclusive_group()
     confirmation.add_argument("--yes", action="store_true", help=t("cleanup.yes_help"))
     confirmation.add_argument("--dry-run", action="store_true", help=t("cleanup.dry_run_help"))
-    job_remember = job_commands.add_parser("remember", help=t("cleanup.remember_help"))
-    job_remember.add_argument("path", type=Path, help=t("help.relink_path"))
-    job_clean = job_commands.add_parser('clean', help=t('quarantine.clean_help'))
-    job_clean.add_argument('target', help=t('help.text.27'))
-    job_clean.add_argument('--trash-dir', type=Path, help=t('quarantine.trash_help'))
-    confirm_clean = job_clean.add_mutually_exclusive_group()
-    confirm_clean.add_argument('--yes', action='store_true', help=t('quarantine.yes_help'))
-    confirm_clean.add_argument('--dry-run', action='store_true', help=t('cleanup.dry_run_help'))
-    job_restore = job_commands.add_parser('restore', help=t('quarantine.restore_help'))
-    job_restore.add_argument('operation', help=t('quarantine.operation_help'))
-    job_restore.add_argument('--to', type=Path, help=t('quarantine.to_help'))
-    job_restore.add_argument('--no-register', action='store_true', help=t('quarantine.no_register_help'))
-    confirm_restore = job_restore.add_mutually_exclusive_group()
-    confirm_restore.add_argument('--yes', action='store_true', help=t('quarantine.yes_help'))
-    confirm_restore.add_argument('--dry-run', action='store_true', help=t('cleanup.dry_run_help'))
     job_relink = job_commands.add_parser("relink", help=t("help.relink"))
     job_relink.add_argument("target", help=t("help.relink_name"))
     job_relink.add_argument("path", type=Path, help=t("help.relink_path"))
@@ -172,7 +134,7 @@ def parser():
                             help=t('help.text.31'))
     job_report.add_argument("--out", type=Path, help=t('help.text.32'))
     job_resume = job_commands.add_parser("resume", help=t('help.text.33'))
-    job_resume.add_argument("target", help=t('help.text.27'))
+    job_resume.add_argument("target", nargs="?", help=t("help.resume_target"))
     add_build_runtime_options(job_resume)
     job_attach = job_commands.add_parser("attach", help=t('help.text.34'))
     job_attach.add_argument("target", help=t('help.text.27'))
@@ -322,25 +284,6 @@ def parser():
     validate.add_argument("--out", type=Path, required=True, help=t('help.text.81'))
     validate.add_argument("--grompp", action="store_true")
     validate.add_argument("--gmx", default="gmx")
-    run = commands.add_parser("run", help=t('help.text.82'))
-    run.add_argument("config", type=Path)
-    run.add_argument("--out", required=True, type=Path)
-    resume = commands.add_parser("resume", help=t('help.text.83'))
-    resume.add_argument("directory", type=Path)
-    for command in (run, resume):
-        command.add_argument("--wait", action="store_true", help=t("help.legacy_wait"))
-        command.add_argument("--interval", type=int, default=30, help=t("help.interval"))
-        command.add_argument("--max-wait", type=int, default=21600, help=t("help.max_wait"))
-        command.add_argument("--pdb-member", help=t('help.text.94'))
-    status = commands.add_parser("status", help=t('help.text.84'))
-    status.add_argument("jobid")
-    status.add_argument("--diagnostic", action="store_true", help=t('help.text.85'))
-    attach = commands.add_parser("attach", help=t('help.text.86'))
-    attach.add_argument("directory", type=Path)
-    attach.add_argument("--jobid", required=True)
-    download = commands.add_parser("download", help=t('help.text.87'))
-    download.add_argument("jobid")
-    download.add_argument("--out", type=Path, required=True)
     inspect = commands.add_parser("inspect", help=t('help.text.88'))
     inspect.add_argument("archive", type=Path)
     inspect.add_argument("--ligand", action="append", required=True, help=t('help.text.89'))
@@ -369,24 +312,20 @@ def dispatch(args):
         'build-resume': 'build_resume',
         'validate': 'validate',
         'web-login': 'web_login',
-        'web-inspect': 'web_inspect',
-        'web-upload': 'web_upload',
-        'web-step': 'web_step',
-        'prepare': 'prepare',
         'login': 'login',
         'account': 'account',
         'logout': 'logout',
-        'plan': 'plan',
         'inspect': 'inspect',
         'auth': 'auth',
-        'status': 'status',
-        'download': 'download',
-        'attach': 'attach',
-        'run': 'run',
-        'resume': 'resume',
     }
+    if args.command in DEPRECATED:
+        print(_safe(t("cli.deprecated", command=args.command, replacement=DEPRECATED[args.command])), file=sys.stderr)
     module = import_module(".commands." + handlers[args.command], __package__)
     return module.execute(args)
+
+
+# Commands kept for one more release, with what replaces them.
+DEPRECATED = {"auth": "molsysforge account list", "build-resume": "molsysforge jobs resume NAME"}
 
 
 
@@ -469,17 +408,9 @@ def main(argv=None):
             print(t('check_task.interrupted'), file=sys.stderr)
             print(t('cli.next', action=shlex.join(['ls', '-la', directory]) if directory else 'molsysforge check --help'), file=sys.stderr)
             return 130
-        if args.command == 'jobs' and getattr(args, 'jobs_command', None) in ('clean', 'restore'):
-            import shlex
-            operation = getattr(interrupted, 'cleanup_operation', None) or getattr(args, 'operation', None)
-            action = shlex.join(['molsysforge', 'jobs', 'restore', str(operation), '--dry-run']) if operation else 'molsysforge jobs restore -h'
-            print(t('quarantine.interrupted'), file=sys.stderr)
-            print(t('cli.next', action=action), file=sys.stderr)
-            return 130
         if args.command == 'jobs' and getattr(args, 'jobs_command', None) == 'forget':
             import shlex
-            print(t('cleanup.interrupted', command=shlex.join(['molsysforge','jobs','forget',args.target,
-                  *(['--missing'] if getattr(args,'missing',False) else []),'--dry-run'])), file=sys.stderr)
+            print(t('cleanup.interrupted', command=shlex.join(['molsysforge', 'jobs', 'forget', args.target, '--dry-run'])), file=sys.stderr)
             return 130
         print(t("update.interrupted") if args.command == "update" else t("cli.interrupted") + recovery_guidance("interrupted"), file=sys.stderr)
         return 130

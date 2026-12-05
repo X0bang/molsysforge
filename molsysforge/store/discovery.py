@@ -78,10 +78,6 @@ def discover(record):
 
 def locate(record):
     directory = Path(record["directory"]).expanduser().resolve()
-    from .quarantine import resolve_directory
-    retained = resolve_directory(directory, record.get('task_id'))
-    if retained is not None:
-        return retained
     if (directory / "full-run.json").is_file():
         if record.get("task_id") is not None and not matches(record, directory):
             raise ToolError(key="jobs.identity_invalid", params={"path": str(task_root(directory))}, next_step="molsysforge jobs list")
@@ -97,7 +93,7 @@ def locate(record):
     return discover(record)
 
 
-def relink(name, target, *, _lease=None):
+def relink(name, target):
     from molsysforge.store.workers import metadata
     from molsysforge.store.locking import index_lock, run_lock
     if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}", name):
@@ -107,22 +103,15 @@ def relink(name, target, *, _lease=None):
     directory = target / ".charmm-gui" if (target / ".charmm-gui/full-run.json").is_file() else target
     def registration():
         source = next((path for path in records if path.is_file()), None)
-        if source is not None:
-            return _task_store._read_json(source)
-        from .lifecycle import forgotten_binding
-        record = forgotten_binding(name, directory)
-        if record is None:
+        if source is None:
             raise ToolError(key="jobs.unknown", params={"name": name}, next_step="molsysforge jobs list")
-        return record
+        return _task_store._read_json(source)
     registration()
     names = _task_store._registry() / "names"
     names.mkdir(mode=0o700, parents=True, exist_ok=True)
     with index_lock(names), run_lock(directory):
         record = registration()
-        if _lease is not None:
-            from .lifecycle import _borrowed_lease
-            _borrowed_lease(directory, _lease)
-        elif metadata(directory)["running"]:
+        if metadata(directory)["running"]:
             raise ToolError(key="background.running", next_step="molsysforge jobs list")
         if not matches(record, directory):
             raise ToolError(key="jobs.relink_mismatch", params={"name": name, "path": str(task_root(directory))}, next_step="molsysforge jobs list")
@@ -143,10 +132,6 @@ def source_directory(certificate):
     """Resolve a bound source by its UUID; never substitute an unrelated run."""
     directory = Path(certificate["source_directory"])
     expected = certificate.get("source_task_id")
-    from .quarantine import resolve_directory
-    retained = resolve_directory(directory, expected)
-    if retained is not None:
-        return retained
     if (directory / "full-run.json").is_file():
         if expected is not None and task_id(directory) != expected:
             raise ToolError(key="jobs.identity_invalid", params={"path": str(task_root(directory))}, next_step="molsysforge jobs list")

@@ -56,14 +56,14 @@ class GuidedHelpTests(unittest.TestCase):
             for name in commands.choices:
                 self.assertRegex(output.getvalue(), r"(?m)^    " + re.escape(name) + r"\s")
             self.assertEqual(parser.format_help(), before)
-            self.assertGreater(len(output.getvalue()), len(before))
+            self.assertNotRegex(before, r"(?m)^    inspect\s")  # only --help-all lists the utilities
 
     def test_global_help_language_and_literal_separator(self):
         for args in (["--help-all"], ["build", "--help-all"]):
             code, output, error = self.call(args, "zh")
             self.assertEqual(code, 0, error)
             self.assertIn("全部命令", output)
-            self.assertIn("web-upload", output)
+            self.assertIn("web-login", output)
         code, output, error = self.call(["build", "--", "--help-all", "VALUE_SECRET"])
         self.assertEqual(code, 2)
         self.assertFalse(output)
@@ -99,6 +99,18 @@ class GuidedHelpTests(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn("option combination", error)
         self.assertIn("--no-wait", error)
+
+    def test_deprecated_commands_still_run_and_name_their_replacement(self):
+        import molsysforge.commands.auth as auth
+        error = io.StringIO()
+        with redirect_stdout(io.StringIO()), redirect_stderr(error), patch.object(auth, "execute", return_value=0) as run:
+            self.assertEqual(cli.main(["--lang", "en", "auth"]), 0)
+        run.assert_called_once()
+        self.assertIn("auth is deprecated", error.getvalue())
+        self.assertIn("molsysforge account list", error.getvalue())
+        commands = next(a for a in cli.parser()._actions if isinstance(a, cli.argparse._SubParsersAction))
+        self.assertLessEqual(set(cli.DEPRECATED), set(commands.choices))
+        self.assertEqual(cli.DEPRECATED["build-resume"], "molsysforge jobs resume NAME")
 
     def test_typo_hints_are_command_specific_and_never_echo_values(self):
         cases = [(["build", "--protien", "FILE_SECRET", "--ligand", "LIGAND_SECRET"], "--protien", "--protein", "build -h"),

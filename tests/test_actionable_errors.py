@@ -145,13 +145,7 @@ class ActionableErrorTests(unittest.TestCase):
                 self.assertEqual(code, 0, corrected_error)
                 self.assertEqual(json.loads(output)["state"], "inputs_ready")
 
-    def test_plan_validation_and_mixed_yaml_flags_have_correct_command(self):
-        self.write({"version": 1, "unknown": "VALUE_SECRET"})
-        code, _, error = self.call(["plan", str(self.config)])
-        self.assertEqual(code, 2)
-        self.assertIn(shlex.join(["molsysforge", "plan", str(self.config)]), error)
-        self.assertNotIn("--dry-run", error)
-        self.assertNotIn("VALUE_SECRET", error)
+    def test_mixed_yaml_flags_have_correct_command(self):
         self.write()
         code, _, error = self.call(["build", str(self.config), "--protein", "VALUE_SECRET", "--dry-run"])
         self.assertEqual(code, 2)

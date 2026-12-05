@@ -6,8 +6,8 @@ the command line: sealed inputs, the per-account task limit, background
 workers, and never resending a modeling request whose outcome is unknown.
 Tool arguments are generated from the commands' argparse options.
 
-Not exposed: login and account management (the user signs in), commands that
-move or archive task directories, and the website development commands.
+Not exposed: login and account management (the user signs in) and the
+commands that change the local task index (jobs forget, jobs relink).
 
 Standard library only: newline-delimited JSON-RPC 2.0 on stdin/stdout.
 Everything else the process writes, including child processes, goes to stderr.
@@ -26,10 +26,10 @@ PROTOCOL_VERSIONS = ("2025-06-18", "2025-03-26", "2024-11-05")
 
 INSTRUCTIONS = (
     "Build membrane protein-ligand systems through CHARMM-GUI. Order: check_inputs, start_build, "
-    "task_status until execution_summary.local_running is false, then task_report. "
+    "task_status until summary.running is false, then task_report. "
     "Never log in for the user: on an authentication error ask them to run `molsysforge login`. "
     "Never call start_build again to retry a task: use resume_task, and reconcile_task when "
-    "submission_evidence.unknown is true. Report review_required warnings to the user, not only passed.")
+    "summary.submission_unknown is true. Report review_required warnings to the user, not only passed.")
 
 # name -> (command, description, extra excluded option dests, annotations)
 TOOLS = {
@@ -42,8 +42,8 @@ TOOLS = {
                     "dry_run prepares the task without login or upload.",
                     ("cookies",), {"readOnlyHint": False, "destructiveHint": False, "idempotentHint": False,
                                    "openWorldHint": True}),
-    "task_status": ("jobs status", "Status of one task: state, execution_summary (local_running, outcome, next_step), "
-                    "submission_evidence. remote_check adds a read-only query of the remote job.",
+    "task_status": ("jobs status", "Status of one task. Read its summary block: state, running, outcome, passed, "
+                    "review_required, submission_unknown, next_step. remote_check adds a read-only query of the remote job.",
                     (), {"readOnlyHint": True, "openWorldHint": True}),
     "task_report": ("jobs report", "Final validation of a finished task: passed, review_required and warnings; full=true for all evidence.",
                     ("out",), {"readOnlyHint": True, "openWorldHint": False}),
@@ -57,6 +57,8 @@ TOOLS = {
     "check_installation": ("doctor", "Check the installation, chemistry dependencies and optional GROMACS.", (),
                            {"readOnlyHint": True, "openWorldHint": False}),
 }
+# Arguments a tool requires even where the command has a default (resume never guesses "the latest task").
+REQUIRED = {"resume_task": ["target"]}
 # Global or interactive options that tools never take.
 EXCLUDED = {"help", "help_all", "version", "json", "lang", "foreground", "token_file", "account"}
 
@@ -106,7 +108,7 @@ def tool_list():
             properties, required = {}, []
             for action in _actions(command, excluded):
                 properties[action.dest] = _schema_property(action)
-                if not action.option_strings and action.nargs not in ("?", "*"):
+                if not action.option_strings and action.nargs not in ("?", "*") or action.dest in REQUIRED.get(name, ()):
                     required.append(action.dest)
             properties["account"] = {"type": "string", "description": "Saved account to use (default: the current one)."}
             schema = {"type": "object", "properties": properties, "additionalProperties": False}

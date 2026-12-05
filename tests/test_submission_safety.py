@@ -12,13 +12,12 @@ from unittest.mock import Mock, patch
 
 import yaml
 
-from molsysforge.pipeline import background, batch, build_command, cleanup, delivery, full_build, managed, sweep
+from molsysforge.pipeline import background, batch, build_command, delivery, full_build, managed, sweep
 from molsysforge.remote.reconcile import reconcile
 from molsysforge.store import workers
 from molsysforge.store.auth import ToolError, atomic_json, atomic_write
-from molsysforge.store.discovery import relink
 from molsysforge.store.paths import read_value
-from tests import (test_acceptance, test_batch, test_full_build, test_quarantine, test_reconcile,
+from tests import (test_acceptance, test_batch, test_full_build, test_reconcile,
                    test_single_directory, test_sweep)
 
 
@@ -75,31 +74,6 @@ class ReconcileTargetTests(Base):
         self.assertEqual(reconcile(self.directory, self.web, source_job_id="123")["state"], "response_received")
         receipt = json.loads((self.preparation / "web-run.json").read_text())
         self.assertEqual((receipt["state"], receipt["job_id"]), ("upload_response_received", "123"))
-
-
-class StaleResultTests(Base):
-    def test_new_row_never_adopts_an_older_quarantined_task(self):
-        q = self.fixture(test_quarantine.QuarantineTests, "test_plan_is_strictly_readonly_and_bilingual")
-        parent = q.base / "batch"
-        child = parent / "jobs/first"
-        child.parent.mkdir(parents=True)
-        q.root.rename(child)
-        relink("receptor-a", child)
-        config = {"version": 1, "source": str(q.base / "batch.yaml"), "defaults": {}, "jobs": [{"name": "first", "options": {}}]}
-        atomic_json(parent / "batch.json", {"version": 1, "state": "complete", "created_at": "2026-10-15T00:00:00+00:00", "last_start_unix": 0,
-            "config": config, "config_fingerprint": batch._canonical(config),
-            "jobs": [{"name": "first", "directory": str(child / ".charmm-gui"), "state": "validated", "started": True}]})
-        trash = q.base / "mytrash"
-        trash.mkdir()
-        cleanup.clean("receptor-a", yes=True, trash_dir=trash)
-        shutil.rmtree(parent)
-        path = q.base / "new.yaml"
-        path.write_text(yaml.safe_dump({"version": 1, "defaults": {"protein": "missing.pdb", "ligand": "missing.sdf"}, "jobs": [{"name": "first"}]}))
-        with patch.object(build_command, "execute", side_effect=ToolError("missing input")) as execute:
-            summary = batch.initialize(path, parent)
-        self.assertEqual([job["state"] for job in summary["jobs"]], ["local_failed"])
-        self.assertEqual(execute.call_count, 1)
-        self.assertEqual(batch.status(parent)["validated"], 0)
 
 
 class SealedInputTests(Base):

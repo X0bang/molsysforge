@@ -502,24 +502,6 @@ class NamedPrecheckTests(unittest.TestCase):
             with self.assertRaises(ToolError):
                 checked_inputs.choose_model(directory)
 
-    def test_checked_task_participates_in_recoverable_clean_and_restore(self):
-        code, root, _, error = self.check()
-        self.assertEqual(code, 0, error)
-        seal = (root / '.charmm-gui' / checked_inputs.SEAL).read_bytes()
-        trash = self.root / 'retained-tasks'
-        code, output, error = self.call(['jobs', 'clean', root.name, '--trash-dir', str(trash), '--dry-run'])
-        self.assertEqual(code, 0, error)
-        self.assertTrue(root.is_dir())
-        code, output, error = self.call(['jobs', 'clean', root.name, '--trash-dir', str(trash), '--yes'])
-        self.assertEqual(code, 0, error)
-        operation = json.loads(output)['operation']
-        self.assertFalse(root.exists())
-        code, _, error = self.call(['jobs', 'restore', operation, '--yes'])
-        self.assertEqual(code, 0, error)
-        self.assertEqual((root / '.charmm-gui' / checked_inputs.SEAL).read_bytes(), seal)
-        code, _, error = self.build(root)
-        self.assertEqual(code, 0, error)
-
     def test_authentication_failure_is_not_hidden_by_a_successful_local_check(self):
         code, root, _, error = self.check()
         self.assertEqual(code, 0, error)

@@ -199,8 +199,6 @@ Do not mix YAML with direct structure/modeling parameters such as `--protein`, `
 
 The current `version: 2` YAML supports the separate protein PDB plus ligand entry point and does not support moving every CLI option into the configuration; complex selection, SMILES for anything but a `.pdbqt` ligand (`ligand_smiles`), `--components` multi-component systems and the like need the corresponding direct entry point/component manifest. For batches or parameter sweeps, use the [batch manifest](BATCH.md) and the [sweep manifest](SWEEP.md). To build the membrane through the website Membrane Builder instead of the Quick Bilayer API (lipid counts, ion placement, force field, HMR and other step-6 options), set `builder: web`; see [Website Membrane Builder](WEB-BUILDER.md) (experimental).
 
-Version 1 `plan/run/resume` is only for source tasks that have completed PDB Reader/CGenFF; it cannot upload local structures and should not be confused with version 2 `build/build-resume`. Version 1's `ligand_parameters_ready` is a user statement, not evidence that remote preparation succeeded.
-
 ## Official tokens and custom login locations
 
 ### Session renewal for long jobs
@@ -275,18 +273,17 @@ molsysforge --token-file ~/.charmmgui_token build system.yaml \
 `--token-file` can go before or after the subcommand. Credential precedence is: explicit file or `--account` → `MOLSYSFORGE_ACCOUNT` → `MOLSYSFORGE_TOKEN` environment variable → account chosen with `account use` (otherwise the global session) → legacy `session.token` in the current directory → `~/.charmmgui_token`. If the selected credential is invalid, the account is not switched silently. An environment-variable token is paired with the global cookie by default, and the user must ensure they belong to the same account; if you cannot confirm this, use explicit paths or the default `login`.
 
 ```bash
-molsysforge auth --check --jobid 1234567890
-molsysforge status 1234567890 --diagnostic
+molsysforge account list
 ```
 
-By default `auth` only parses the local JWT format/lifetime and does not verify the signature; `--check` needs a real job ID and verifies availability with read-only remote access. A newly uploaded task with `status=null` does not mean preparation is complete.
+`account list` reads the local JWT lifetime without verifying its signature. (`auth` still works in 0.12 but is deprecated.)
 
 ## Standalone validation or adding a GROMACS check
 
-Ordinary `build/build-resume` already validates automatically, so there is no need to find intermediate paths. If you install GROMACS later, add a compilation check to the task:
+Ordinary `build / jobs resume` already validates automatically, so there is no need to find intermediate paths. If you install GROMACS later, add a compilation check to the task:
 
 ```bash
-molsysforge build-resume /path/to/run --grompp --gmx /path/to/gmx
+molsysforge jobs resume /path/to/run --grompp --gmx /path/to/gmx
 ```
 
 When importing an archive independently, use the low-level command:
@@ -306,10 +303,9 @@ The `--build-config` of this standalone command still requires the original prot
 A network interruption after a write request has been sent does not necessarily mean that the server did not create a task. The program keeps the intent, does not resend automatically, and does not allow the intent to be deleted to force a retry. If, after checking the website's job records, you have determined the API membrane job ID:
 
 ```bash
-molsysforge attach /path/to/run/bilayer --jobid 2345678901
-molsysforge build-resume /path/to/run
+molsysforge jobs attach /path/to/run --jobid 2345678901
+molsysforge jobs resume /path/to/run
 ```
 
 `attach` can only bind an API membrane submission whose ID has not been recorded; it cannot recover an original upload with an unknown ID. Successful access also does not prove that the ID belongs to the original request, so it must be checked manually. The normal workflow needs no browser; abnormal identities/page changes may need manual handling.
 
-`web-inspect/web-upload/web-step` are diagnostic entry points for HTTP forms, not a stable official REST API. Do not publish HTML snapshots, session files or an entire run directory.

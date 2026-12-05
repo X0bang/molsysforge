@@ -69,6 +69,9 @@ class MCPServerTests(unittest.TestCase):
         for hidden in ("wait", "json", "lang", "foreground", "token_file", "cookies"):
             self.assertNotIn(hidden, build)
         self.assertEqual(tools["task_status"]["required"], ["target"])
+        # jobs resume defaults to the latest task; an agent must still name the task it resumes.
+        self.assertIsNone(parser().parse_args(["jobs", "resume"]).target)
+        self.assertEqual(tools["resume_task"]["required"], ["target"])
         self.assertNotIn("confirm_not_submitted", tools["reconcile_task"]["properties"])
         for schema in tools.values():
             self.assertFalse(schema["additionalProperties"])

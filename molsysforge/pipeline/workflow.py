@@ -39,8 +39,6 @@ def _local_action(directory, *, resume=False):
     root = root_for(directory / 'run.json')
     if root is not None and (root / '.charmm-gui/full-run.json').is_file():
         return shlex.join(['molsysforge', 'jobs', 'resume' if resume else 'status', str(root)])
-    if resume:
-        return shlex.join(['molsysforge', 'resume', str(directory), '--wait'])
     return shlex.join(['ls', '-l', str(directory / 'run.json')])
 
 def save(directory, manifest):
@@ -85,7 +83,7 @@ def start(client, config, directory, *, existing_configuration=False):
         if isinstance(proposal.get('local_pdb'), dict) and proposal['local_pdb'].get('missing_ligands'):
             details.append({'key': 'workflow.local_ligands_missing'})
         raise ToolError("Preparation incomplete: " + " ".join(proposal["blockers"]),
-                        key="workflow.preparation_incomplete", details=details, next_step="molsysforge plan -h")
+                        key="workflow.preparation_incomplete", details=details, next_step="molsysforge build -h")
     client.validate_auth()
     directory = Path(directory)
     try:
@@ -213,7 +211,7 @@ def _download_archive(client, directory, manifest, archive, *, wait, deadline, p
 def resume(client, directory, *, wait=False, interval=30, max_wait=21600, pdb_member=None, progress=None):
     if interval < 10 or max_wait <= 0:
         raise ToolError("Polling interval must be >= 10 seconds and max-wait must be positive.",
-                        key="workflow.poll_invalid", next_step="molsysforge resume -h")
+                        key="workflow.poll_invalid", next_step="molsysforge jobs resume -h")
     directory = Path(directory)
     with tracked_run(directory, read) as manifest:
         identifier = manifest.get("job_id")
